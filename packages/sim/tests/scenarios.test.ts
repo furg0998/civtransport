@@ -266,5 +266,36 @@ describe('Branch 2: Simulation Variables, Economy & Tech Tree Scenarios', () => 
 
     expect(trailCost).toBeGreaterThan(dirtCost);
     expect(dirtCost).toBeGreaterThan(cobbleCost);
+
+    // Chaining across an already-connected mountain trail link in Dirt Road mode succeeds at $0
+    const chainExisting = sim.connectHexes({ q: 3, r: -2 }, { q: 4, r: -2 }, false, 'dirt');
+    expect(chainExisting.ok).toBe(true);
+    expect(chainExisting.cost).toBe(0);
+
+    // Extending from an existing trail with a higher grade does not upgrade the starting tile for free
+    expect(sim.connectHexes({ q: 0, r: 1 }, { q: 0, r: 2 }, false, 'trail').ok).toBe(true);
+    expect(sim.getTile({ q: 0, r: 2 })!.roadSurface).toBe('trail');
+    expect(sim.connectHexes({ q: 0, r: 2 }, { q: 1, r: 2 }, false, 'dirt').ok).toBe(true);
+    expect(sim.getTile({ q: 0, r: 2 })!.roadSurface).toBe('trail');
+    expect(sim.getTile({ q: 1, r: 2 })!.roadSurface).toBe('dirt');
+
+    // Cart orders reject pickups located on a Donkey Trail beside a cart road
+    expect(sim.buildStation({ q: 0, r: 2 }).ok).toBe(true);
+    const cart = sim.buyVehicle('horse_cart', { q: 0, r: 0 });
+    expect(cart.ok).toBe(true);
+    expect(
+      sim.assignOrder(cart.vehicle!.id, {
+        origin: { q: 0, r: 2 },
+        destination: { q: 0, r: 0 },
+        cargo: 'wood',
+      }).ok
+    ).toBe(false);
+
+    // Station on marsh uses terrain default ('trail') and unroaded plains station accepts first trail
+    expect(sim.buildStation({ q: -1, r: 3 }).ok).toBe(true);
+    expect(sim.getTile({ q: -1, r: 3 })!.roadSurface).toBe('trail');
+    expect(sim.buildStation({ q: 1, r: 1 }).ok).toBe(true);
+    expect(sim.connectHexes({ q: 0, r: 1 }, { q: 1, r: 1 }, false, 'trail').ok).toBe(true);
+    expect(sim.getTile({ q: 1, r: 1 })!.roadSurface).toBe('trail');
   });
 });
