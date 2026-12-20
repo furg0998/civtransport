@@ -232,6 +232,9 @@ export class GameSimulation {
       this.state.metrics.totalInfrastructureSpent += cost;
     }
 
+    const taHadRoad = ta.roadMask !== 0;
+    const tbHadRoad = tb.roadMask !== 0;
+
     ta.roadMask = addEdge(ta.roadMask, dir);
     tb.roadMask = addEdge(tb.roadMask, oppositeDir(dir));
 
@@ -243,9 +246,9 @@ export class GameSimulation {
       bridge: 3,
     };
 
-    const assignSurface = (t: HexTile) => {
+    const assignSurface = (t: HexTile, hadRoad: boolean) => {
       const target = this.resolveTargetSurface(t, requestedSurface);
-      if (t.roadSurface === 'none') {
+      if (!hadRoad || t.roadSurface === 'none') {
         t.roadSurface = target;
       } else if (
         requestedSurface &&
@@ -259,8 +262,8 @@ export class GameSimulation {
         t.roadOwner = freePublic ? 'public' : 'player';
       }
     };
-    assignSurface(ta);
-    assignSurface(tb);
+    assignSurface(ta, taHadRoad);
+    assignSurface(tb, tbHadRoad);
 
     if (!freePublic) {
       for (const c of this.state.cities) {
@@ -346,7 +349,7 @@ export class GameSimulation {
     this.state.metrics.totalInfrastructureSpent += cost;
     tile.building = 'station';
     if (tile.roadSurface === 'none') {
-      tile.roadSurface = 'dirt';
+      tile.roadSurface = TERRAIN_DEFS[tile.terrain].defaultRoadSurface;
       tile.roadOwner = 'player';
     }
     this.pushEvent('info', `Built transport station`, coord);
