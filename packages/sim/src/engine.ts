@@ -246,11 +246,12 @@ export class GameSimulation {
       bridge: 3,
     };
 
-    const assignSurface = (t: HexTile, hadRoad: boolean) => {
+    const assignSurface = (t: HexTile, hadRoad: boolean, allowUpgrade: boolean) => {
       const target = this.resolveTargetSurface(t, requestedSurface);
       if (!hadRoad || t.roadSurface === 'none') {
         t.roadSurface = target;
       } else if (
+        allowUpgrade &&
         requestedSurface &&
         !TERRAIN_DEFS[t.terrain].requiresBridge &&
         isRoadSurfaceAllowedOnTerrain(t.terrain, requestedSurface) &&
@@ -262,8 +263,8 @@ export class GameSimulation {
         t.roadOwner = freePublic ? 'public' : 'player';
       }
     };
-    assignSurface(ta, taHadRoad);
-    assignSurface(tb, tbHadRoad);
+    assignSurface(ta, taHadRoad, false);
+    assignSurface(tb, tbHadRoad, true);
 
     if (!freePublic) {
       for (const c of this.state.cities) {
