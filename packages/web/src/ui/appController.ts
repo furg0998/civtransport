@@ -114,7 +114,7 @@ export class AppController {
       if (this.selectedHex || this.selectedVehicleId) {
         this.renderContextMenu();
       }
-      if (this.showTechDrawer) {
+      if (this.showTechDrawer && !this.paused) {
         this.renderTechDrawer();
       }
     }
@@ -796,6 +796,8 @@ export class AppController {
       return;
     }
 
+    const prevScrollTop = this.techEl.querySelector('.tech-drawer')?.scrollTop ?? 0;
+
     const s = this.sim.state;
     const activeCiv = CIV_TECHS.find((t) => t.id === s.civActiveResearch);
     const activeCivPct = activeCiv
@@ -859,6 +861,11 @@ export class AppController {
         ${civCards}
       </div>
     `;
+
+    const drawerEl = this.techEl.querySelector('.tech-drawer');
+    if (drawerEl && prevScrollTop > 0) {
+      drawerEl.scrollTop = prevScrollTop;
+    }
 
     this.techEl.querySelector('[data-tech-close]')?.addEventListener('click', () => {
       this.showTechDrawer = false;
