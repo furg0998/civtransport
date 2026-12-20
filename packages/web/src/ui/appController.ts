@@ -490,10 +490,10 @@ export class AppController {
         simulatedRoaded.add(kb);
       }
     }
-    const minVehicleCost = Math.min(...routes.map((r) => VEHICLE_DEFS[r.kind].cost));
-    if (this.sim.state.playerMoney < estimatedRoadCost + minVehicleCost) {
+    const totalVehicleCost = routes.reduce((sum, r) => sum + VEHICLE_DEFS[r.kind].cost, 0);
+    if (this.sim.state.playerMoney < estimatedRoadCost + totalVehicleCost) {
       this.showToast(
-        `Need at least $${estimatedRoadCost + minVehicleCost} for Auto-Start Demo (have $${Math.round(this.sim.state.playerMoney)})`
+        `Need $${estimatedRoadCost + totalVehicleCost} for Auto-Start Demo (have $${Math.round(this.sim.state.playerMoney)})`
       );
       return;
     }
