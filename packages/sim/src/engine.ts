@@ -1082,6 +1082,11 @@ export class GameSimulation {
     if (this.state.civResearchPoints >= def.cost) {
       this.state.civResearchPoints -= def.cost;
       this.state.civTechsUnlocked.push(activeId);
+      if (activeId === 'urban_planning') {
+        for (const c of this.state.cities) {
+          c.housingCapacity += c.houseCount * 3;
+        }
+      }
       this.pushEvent('tech', `Civilisation discovered ${def.name}`);
 
       // Pick next eligible civ tech
