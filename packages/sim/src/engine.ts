@@ -214,6 +214,15 @@ export class GameSimulation {
     if (tile.building !== 'none') {
       return { ok: false, reason: 'Tile already has a building' };
     }
+    const reservedByCity = this.state.cities.some(
+      (c) =>
+        c.activeProject &&
+        c.activeProject.kind !== 'public_road' &&
+        hexEquals(c.activeProject.targetCoord, coord)
+    );
+    if (reservedByCity) {
+      return { ok: false, reason: 'Tile is reserved by an active city construction project' };
+    }
     if (tile.terrain === 'river' || tile.terrain === 'mountain') {
       return { ok: false, reason: 'Cannot build station on river or snow mountain' };
     }
