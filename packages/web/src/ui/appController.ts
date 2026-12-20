@@ -109,12 +109,15 @@ export class AppController {
     this.uiRefreshAccum += dtSec;
     if (this.uiRefreshAccum >= 0.25) {
       this.uiRefreshAccum = 0;
+      const activeEl = document.activeElement;
       this.renderHud();
-      this.renderFleet();
-      if (this.selectedHex || this.selectedVehicleId) {
+      if (!this.fleetEl.contains(activeEl)) {
+        this.renderFleet();
+      }
+      if ((this.selectedHex || this.selectedVehicleId) && !this.menuEl.contains(activeEl)) {
         this.renderContextMenu();
       }
-      if (this.showTechDrawer && !this.paused) {
+      if (this.showTechDrawer && !this.paused && !this.techEl.contains(activeEl)) {
         this.renderTechDrawer();
       }
     }
