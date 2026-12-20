@@ -800,9 +800,10 @@ export class AppController {
             `<button class="hud-btn ${this.orderCargo === c ? 'active' : ''}" data-cargo="${c}">${CARGO_DEFS[c].label}</button>`
         )
         .join('');
+      const repeatLabel = this.orderRepeat ? 'Repeat: On' : 'Repeat: One-time';
       this.bannerEl.innerHTML = `
         <div class="mode-banner">
-          <span>Step 2/2: Pick Cargo ${cargoBtns} then click Destination tile</span>
+          <span>Step 2/2: Pick Cargo ${cargoBtns} <button class="hud-btn ${this.orderRepeat ? 'active' : ''}" data-repeat="toggle">${repeatLabel}</button> then click Destination tile</span>
           <button class="hud-btn" data-banner="done">Cancel</button>
         </div>
       `;
@@ -810,6 +811,10 @@ export class AppController {
 
     this.bannerEl.querySelector('[data-banner="done"]')?.addEventListener('click', () => {
       this.cancelMode();
+    });
+    this.bannerEl.querySelector('[data-repeat="toggle"]')?.addEventListener('click', () => {
+      this.orderRepeat = !this.orderRepeat;
+      this.renderModeBanner();
     });
     this.bannerEl.querySelectorAll('[data-cargo]').forEach((btn) => {
       btn.addEventListener('click', () => {
