@@ -391,6 +391,9 @@ export class AppController {
           <button class="hud-btn" data-speed="3">3x</button>
           <button class="hud-btn" data-speed="10">10x</button>
           <button class="hud-btn" data-action="tech"></button>
+          <button class="hud-btn" data-action="sprites" title="Inspect all 4 transporter sprites up close">
+            Sprites
+          </button>
           <button class="hud-btn primary" data-action="quickstart" title="Build starter roads to Farm, Forest & Quarry and deploy 3 donkeys">
             Auto-Start Demo
           </button>
@@ -412,6 +415,11 @@ export class AppController {
         this.showTechDrawer = !this.showTechDrawer;
         this.renderHud();
         this.renderTechDrawer();
+      });
+      this.hudEl.querySelector('[data-action="sprites"]')?.addEventListener('click', () => {
+        const url = new URL(window.location.href);
+        url.searchParams.set('sprites', '1');
+        window.location.href = url.toString();
       });
       this.hudEl.querySelector('[data-action="quickstart"]')?.addEventListener('click', () => {
         this.runQuickStartDemo();
