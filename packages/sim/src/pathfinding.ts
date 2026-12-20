@@ -84,7 +84,9 @@ export function findRoadRoute(
   const startTile = tiles.get(startKey);
   const goalTile = tiles.get(goalKey);
   if (!startTile || !goalTile) return null;
-  if (!canVehicleEnterTile(goalTile, vehicleKind)) return null;
+  if (!canVehicleEnterTile(startTile, vehicleKind) || !canVehicleEnterTile(goalTile, vehicleKind)) {
+    return null;
+  }
 
   const openSet = new Set<string>([startKey]);
   const cameFrom = new Map<string, string>();
