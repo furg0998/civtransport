@@ -278,6 +278,14 @@ export class GameSimulation {
   public assignOrder(vehicleId: string, order: VehicleOrder): ActionResult {
     const vehicle = this.state.vehicles.find((v) => v.id === vehicleId);
     if (!vehicle) return { ok: false, reason: 'Vehicle not found' };
+    if (hexEquals(order.origin, order.destination)) {
+      return { ok: false, reason: 'Origin and destination must be different tiles' };
+    }
+    const destCity = this.getCityAt(order.destination);
+    const destTile = this.getTile(order.destination);
+    if (!destCity && destTile?.building !== 'station') {
+      return { ok: false, reason: 'Destination must be a city or transport station' };
+    }
 
     const deliveryRoute = findRoadRoute(
       this.state.tiles,
