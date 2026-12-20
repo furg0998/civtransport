@@ -18,52 +18,165 @@ import {
 interface TerrainPalette {
   top: string;
   bottom: string;
-  skirt: string;
+  skirtLight: string;
+  skirtMid: string;
+  skirtDark: string;
+  rimHighlight: string;
   stroke: string;
 }
 
 const PALETTES: Record<TerrainType, TerrainPalette> = {
   plains: {
-    top: '#91be68',
+    top: '#95c46b',
     bottom: '#76a44e',
-    skirt: '#58783c',
+    skirtLight: '#6b8f48',
+    skirtMid: '#58783c',
+    skirtDark: '#476330',
+    rimHighlight: 'rgba(230, 246, 178, 0.34)',
     stroke: 'rgba(65, 92, 42, 0.22)',
   },
   forest: {
     top: '#75a356',
-    bottom: '#5c8a41',
-    skirt: '#446830',
+    bottom: '#59873e',
+    skirtLight: '#527a3a',
+    skirtMid: '#43662f',
+    skirtDark: '#355224',
+    rimHighlight: 'rgba(198, 228, 148, 0.26)',
     stroke: 'rgba(46, 72, 32, 0.24)',
   },
   hills: {
-    top: '#a8b06c',
-    bottom: '#8a9252',
-    skirt: '#696c3f',
+    top: '#aeb670',
+    bottom: '#8a9250',
+    skirtLight: '#82864d',
+    skirtMid: '#6b6e3f',
+    skirtDark: '#555832',
+    rimHighlight: 'rgba(238, 240, 176, 0.36)',
     stroke: 'rgba(84, 86, 48, 0.28)',
   },
   mountain: {
-    top: '#8a9096',
-    bottom: '#6d747a',
-    skirt: '#51575e',
-    stroke: 'rgba(54, 60, 66, 0.34)',
+    top: '#8c9399',
+    bottom: '#697178',
+    skirtLight: '#6e767d',
+    skirtMid: '#555d64',
+    skirtDark: '#41484f',
+    rimHighlight: 'rgba(218, 226, 232, 0.38)',
+    stroke: 'rgba(50, 56, 63, 0.36)',
   },
   marsh: {
-    top: '#6b8563',
-    bottom: '#526b4f',
-    skirt: '#3d523c',
+    top: '#6b8662',
+    bottom: '#4f694b',
+    skirtLight: '#4c6549',
+    skirtMid: '#3d533c',
+    skirtDark: '#2f4230',
+    rimHighlight: 'rgba(176, 206, 160, 0.22)',
     stroke: 'rgba(44, 64, 46, 0.28)',
   },
   river: {
-    top: '#5ca4c7',
-    bottom: '#4185aa',
-    skirt: '#2e6585',
+    top: '#5da6c9',
+    bottom: '#3f83a8',
+    skirtLight: '#397596',
+    skirtMid: '#2e6482',
+    skirtDark: '#24516b',
+    rimHighlight: 'rgba(196, 236, 250, 0.34)',
     stroke: 'rgba(35, 86, 115, 0.3)',
   },
 };
 
+export type MountainVariant =
+  | 'alpine_horn'
+  | 'twin_crags'
+  | 'stepped_slate'
+  | 'pine_scree'
+  | 'glacial_spires';
+
+export const MOUNTAIN_VARIANTS: readonly MountainVariant[] = [
+  'alpine_horn',
+  'twin_crags',
+  'stepped_slate',
+  'pine_scree',
+  'glacial_spires',
+];
+
+/**
+ * Deterministic proper 5-coloring of the axial hex grid so adjacent mountain
+ * tiles never repeat the same silhouette archetype.
+ */
+export function getMountainVariant(
+  tile: Pick<HexTile, 'q' | 'r' | 'decorSeed'>
+): MountainVariant {
+  const idx = (((tile.q * 2 + tile.r) % 5) + 5) % 5;
+  return MOUNTAIN_VARIANTS[idx];
+}
+
 function seededRand(seed: number, idx: number): number {
   const x = Math.sin(seed * 12.9898 + idx * 78.233) * 43758.5453;
   return x - Math.floor(x);
+}
+
+function drawBoulder(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  r: number,
+  mossy = false
+): void {
+  // Ground shadow
+  ctx.fillStyle = 'rgba(26, 32, 28, 0.28)';
+  ctx.beginPath();
+  ctx.ellipse(x + r * 0.25, y + r * 0.35, r * 1.15, r * 0.55, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Shaded left rock body
+  ctx.fillStyle = mossy ? '#5e6b58' : '#58616a';
+  ctx.beginPath();
+  ctx.moveTo(x - r, y + r * 0.2);
+  ctx.lineTo(x - r * 0.55, y - r * 0.65);
+  ctx.lineTo(x + r * 0.2, y - r * 0.8);
+  ctx.lineTo(x + r, y + r * 0.15);
+  ctx.lineTo(x + r * 0.3, y + r * 0.55);
+  ctx.lineTo(x - r * 0.5, y + r * 0.5);
+  ctx.closePath();
+  ctx.fill();
+
+  // Sunlit right-top facet
+  ctx.fillStyle = mossy ? '#859678' : '#8c969f';
+  ctx.beginPath();
+  ctx.moveTo(x - r * 0.15, y - r * 0.7);
+  ctx.lineTo(x + r * 0.2, y - r * 0.8);
+  ctx.lineTo(x + r, y + r * 0.15);
+  ctx.lineTo(x + r * 0.25, y + r * 0.35);
+  ctx.lineTo(x - r * 0.1, y - r * 0.1);
+  ctx.closePath();
+  ctx.fill();
+
+  // Crisp highlight rim
+  ctx.fillStyle = mossy ? 'rgba(210, 224, 178, 0.45)' : 'rgba(232, 238, 242, 0.42)';
+  ctx.beginPath();
+  ctx.moveTo(x + r * 0.1, y - r * 0.72);
+  ctx.lineTo(x + r * 0.65, y - r * 0.25);
+  ctx.lineTo(x + r * 0.15, y - r * 0.2);
+  ctx.closePath();
+  ctx.fill();
+}
+
+function drawGrassTuft(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  scale = 1,
+  color = 'rgba(72, 112, 42, 0.52)'
+): void {
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 1.05 * scale;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(x, y);
+  ctx.lineTo(x - 2.6 * scale, y - 4.2 * scale);
+  ctx.moveTo(x, y);
+  ctx.lineTo(x + 0.4 * scale, y - 5.2 * scale);
+  ctx.moveTo(x, y);
+  ctx.lineTo(x + 3.0 * scale, y - 3.8 * scale);
+  ctx.stroke();
 }
 
 export function drawHexBase(
@@ -75,20 +188,33 @@ export function drawHexBase(
   const corners = hexCorners(center.x, center.y);
   const pal = PALETTES[tile.terrain];
 
-  // 2.5D Elevation skirt on lower 3 edges (c1 -> c2 -> c3 -> c4)
+  // Faceted 3-face 2.5D elevation skirt on lower 3 edges (c0->c1, c1->c2, c2->c3)
   const skirtDepth = Math.max(6, tile.elevation * ELEVATION_PX + 7);
-  ctx.beginPath();
-  ctx.moveTo(corners[0].x, corners[0].y);
-  ctx.lineTo(corners[1].x, corners[1].y);
-  ctx.lineTo(corners[2].x, corners[2].y);
-  ctx.lineTo(corners[3].x, corners[3].y);
-  ctx.lineTo(corners[3].x, corners[3].y + skirtDepth);
-  ctx.lineTo(corners[2].x, corners[2].y + skirtDepth);
-  ctx.lineTo(corners[1].x, corners[1].y + skirtDepth);
-  ctx.lineTo(corners[0].x, corners[0].y + skirtDepth);
-  ctx.closePath();
-  ctx.fillStyle = pal.skirt;
-  ctx.fill();
+  const skirtFaces: Array<[number, number, string]> = [
+    [0, 1, pal.skirtLight],
+    [1, 2, pal.skirtMid],
+    [2, 3, pal.skirtDark],
+  ];
+  for (const [a, b, fill] of skirtFaces) {
+    ctx.beginPath();
+    ctx.moveTo(corners[a].x, corners[a].y);
+    ctx.lineTo(corners[b].x, corners[b].y);
+    ctx.lineTo(corners[b].x, corners[b].y + skirtDepth);
+    ctx.lineTo(corners[a].x, corners[a].y + skirtDepth);
+    ctx.closePath();
+    ctx.fillStyle = fill;
+    ctx.fill();
+  }
+
+  // Subtle vertical crease lines between skirt bevel faces
+  ctx.strokeStyle = 'rgba(20, 26, 22, 0.2)';
+  ctx.lineWidth = 0.8;
+  for (const idx of [1, 2]) {
+    ctx.beginPath();
+    ctx.moveTo(corners[idx].x, corners[idx].y);
+    ctx.lineTo(corners[idx].x, corners[idx].y + skirtDepth);
+    ctx.stroke();
+  }
 
   // Top hex face with warm directional sunlight gradient
   const grad = ctx.createLinearGradient(
@@ -112,51 +238,190 @@ export function drawHexBase(
   ctx.lineWidth = 1;
   ctx.stroke();
 
-  // Subtle terrain surface details
+  // Warm upper-rim bevel highlight on northern edges (c3 -> c4 -> c5 -> c0)
+  ctx.beginPath();
+  ctx.moveTo(corners[3].x, corners[3].y);
+  ctx.lineTo(corners[4].x, corners[4].y);
+  ctx.lineTo(corners[5].x, corners[5].y);
+  ctx.lineTo(corners[0].x, corners[0].y);
+  ctx.strokeStyle = pal.rimHighlight;
+  ctx.lineWidth = 1.1;
+  ctx.stroke();
+
+  // Terrain surface details
   if (tile.terrain === 'plains' && tile.building === 'none') {
-    ctx.fillStyle = 'rgba(255, 246, 196, 0.25)';
+    // Soft meadow grass tufts
+    for (let i = 0; i < 3; i++) {
+      const ox = (seededRand(tile.decorSeed, i + 20) - 0.5) * 48;
+      const oy = (seededRand(tile.decorSeed, i + 30) - 0.5) * 28;
+      drawGrassTuft(ctx, center.x + ox, center.y + oy, 0.85, 'rgba(74, 114, 44, 0.42)');
+    }
+    // Delicate wildflower specks
+    const flowerColors = [
+      'rgba(255, 248, 206, 0.65)',
+      'rgba(252, 224, 116, 0.6)',
+      'rgba(244, 220, 236, 0.5)',
+    ];
     for (let i = 0; i < 4; i++) {
-      const ox = (seededRand(tile.decorSeed, i) - 0.5) * 44;
+      const ox = (seededRand(tile.decorSeed, i) - 0.5) * 46;
       const oy = (seededRand(tile.decorSeed, i + 10) - 0.5) * 28;
+      ctx.fillStyle = flowerColors[i % flowerColors.length];
       ctx.beginPath();
-      ctx.arc(center.x + ox, center.y + oy, 1.4, 0, Math.PI * 2);
+      ctx.arc(center.x + ox, center.y + oy, 1.35, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  } else if (tile.terrain === 'forest') {
+    // Dappled mossy woodland floor patches
+    for (let i = 0; i < 3; i++) {
+      const ox = (seededRand(tile.decorSeed, i + 40) - 0.5) * 40;
+      const oy = (seededRand(tile.decorSeed, i + 50) - 0.5) * 24;
+      ctx.fillStyle = 'rgba(42, 70, 32, 0.22)';
+      ctx.beginPath();
+      ctx.ellipse(center.x + ox, center.y + oy, 12, 6, 0.15, 0, Math.PI * 2);
       ctx.fill();
     }
   } else if (tile.terrain === 'river') {
-    // Gentle animated water shimmer
-    ctx.strokeStyle = 'rgba(220, 245, 255, 0.35)';
-    ctx.lineWidth = 1.4;
-    const waveOffset = Math.sin(timeSec * 1.8 + tile.q + tile.r) * 4;
+    // Subtle shallow sandy bank shimmer along outer rim
+    ctx.strokeStyle = 'rgba(182, 214, 178, 0.24)';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(corners[4].x + 3, corners[4].y + 1);
+    ctx.lineTo(corners[5].x, corners[5].y + 3);
+    ctx.lineTo(corners[0].x - 3, corners[0].y + 1);
+    ctx.stroke();
+
+    // Deeper cerulean water ribbon through center
+    ctx.fillStyle = 'rgba(32, 86, 120, 0.28)';
+    ctx.beginPath();
+    ctx.ellipse(center.x, center.y + 1, 28, 17, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Gentle animated water ripples & sunlight sparkles
+    ctx.strokeStyle = 'rgba(222, 246, 255, 0.42)';
+    ctx.lineWidth = 1.35;
+    const waveOffset = Math.sin(timeSec * 1.8 + tile.q * 0.9 + tile.r * 1.3) * 4;
     for (let i = -1; i <= 1; i++) {
+      const shift = i === 0 ? waveOffset : -waveOffset * 0.65;
       ctx.beginPath();
-      ctx.moveTo(center.x - 14 + waveOffset * 0.5, center.y + i * 9);
+      ctx.moveTo(center.x - 15 + shift * 0.4, center.y + i * 9);
       ctx.quadraticCurveTo(
-        center.x + waveOffset,
-        center.y + i * 9 - 2.5,
-        center.x + 14 + waveOffset * 0.5,
+        center.x + shift,
+        center.y + i * 9 - 2.8,
+        center.x + 15 + shift * 0.4,
         center.y + i * 9
       );
       ctx.stroke();
     }
+    const glintAlpha = 0.25 + 0.25 * Math.sin(timeSec * 2.6 + tile.decorSeed);
+    ctx.fillStyle = `rgba(245, 253, 255, ${glintAlpha.toFixed(2)})`;
+    ctx.beginPath();
+    ctx.arc(center.x + 8, center.y - 6, 1.6, 0, Math.PI * 2);
+    ctx.arc(center.x - 10, center.y + 6, 1.3, 0, Math.PI * 2);
+    ctx.fill();
   } else if (tile.terrain === 'marsh') {
-    // Dark peat pools & reeds
-    ctx.fillStyle = 'rgba(42, 68, 56, 0.45)';
-    ctx.beginPath();
-    ctx.ellipse(center.x - 8, center.y + 4, 13, 6, -0.2, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.beginPath();
-    ctx.ellipse(center.x + 11, center.y - 5, 9, 4.5, 0.2, 0, Math.PI * 2);
-    ctx.fill();
+    // Organic reflective peat pools
+    const drawPool = (px: number, py: number, rx: number, ry: number, rot: number) => {
+      // Wet muddy shoreline rim
+      ctx.fillStyle = 'rgba(66, 86, 58, 0.55)';
+      ctx.beginPath();
+      ctx.ellipse(px, py, rx + 2.2, ry + 1.4, rot, 0, Math.PI * 2);
+      ctx.fill();
+      // Deep bog water
+      ctx.fillStyle = '#2d4b44';
+      ctx.beginPath();
+      ctx.ellipse(px, py, rx, ry, rot, 0, Math.PI * 2);
+      ctx.fill();
+      // Sky reflection sheen
+      ctx.fillStyle = 'rgba(132, 178, 172, 0.34)';
+      ctx.beginPath();
+      ctx.ellipse(px + rx * 0.16, py - ry * 0.15, rx * 0.58, ry * 0.45, rot, 0, Math.PI * 2);
+      ctx.fill();
+    };
+    const flip = seededRand(tile.decorSeed, 1) > 0.5 ? 1 : -1;
+    drawPool(center.x - 10 * flip, center.y + 5, 14, 6.8, -0.22 * flip);
+    drawPool(center.x + 12 * flip, center.y - 6, 10.5, 5.2, 0.25 * flip);
+    drawPool(center.x + 4 * flip, center.y + 13, 8, 3.8, 0.08 * flip);
+
+    // Mossy hummock tufts
+    for (let i = 0; i < 3; i++) {
+      const ox = (seededRand(tile.decorSeed, i + 12) - 0.5) * 44;
+      const oy = (seededRand(tile.decorSeed, i + 22) - 0.5) * 24;
+      ctx.fillStyle = 'rgba(116, 146, 88, 0.48)';
+      ctx.beginPath();
+      ctx.ellipse(center.x + ox, center.y + oy, 5.5, 2.8, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
   } else if (tile.terrain === 'hills') {
-    // Rounded sunlit rolling hillock
-    ctx.fillStyle = 'rgba(130, 140, 74, 0.55)';
+    // Layered sunlit rolling hillocks (Settlers meadow-ochre style)
+    const flip = seededRand(tile.decorSeed, 2) > 0.5 ? 1 : -1;
+    const drawHillock = (hx: number, hy: number, rx: number, ry: number) => {
+      // Soft blended base shadow
+      ctx.fillStyle = 'rgba(72, 78, 38, 0.22)';
+      ctx.beginPath();
+      ctx.ellipse(hx + 1.5, hy + 1.5, rx * 1.03, ry * 0.36, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Hill mound with warm sunlit gradient & soft curved base
+      const hGrad = ctx.createLinearGradient(hx - rx * 0.4, hy - ry, hx + rx * 0.5, hy + ry * 0.25);
+      hGrad.addColorStop(0, '#c7cf84');
+      hGrad.addColorStop(0.55, '#a0aa5f');
+      hGrad.addColorStop(1, 'rgba(130, 138, 74, 0.85)');
+      ctx.fillStyle = hGrad;
+      ctx.beginPath();
+      ctx.ellipse(hx, hy, rx, ry, 0, Math.PI, Math.PI * 2);
+      ctx.quadraticCurveTo(hx, hy + ry * 0.22, hx - rx, hy);
+      ctx.closePath();
+      ctx.fill();
+
+      // Sunlit crest rim
+      ctx.strokeStyle = 'rgba(240, 244, 180, 0.38)';
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.ellipse(hx, hy, rx * 0.86, ry * 0.84, 0, Math.PI * 1.16, Math.PI * 1.86);
+      ctx.stroke();
+    };
+
+    if (tile.building === 'none' && tile.roadMask === 0) {
+      drawHillock(center.x - 10 * flip, center.y + 3, 23, 12.5);
+      drawHillock(center.x + 13 * flip, center.y - 3, 17, 9.5);
+      drawHillock(center.x + 2 * flip, center.y + 10, 16, 7.5);
+      drawBoulder(ctx, center.x - 20 * flip, center.y + 9, 3.4, true);
+      if (seededRand(tile.decorSeed, 5) > 0.4) {
+        drawBoulder(ctx, center.x + 21 * flip, center.y + 6, 2.7, true);
+      }
+      drawGrassTuft(ctx, center.x - 4 * flip, center.y - 7, 0.8, 'rgba(92, 102, 46, 0.46)');
+    } else {
+      // Keep center flatter so roads & quarries sit cleanly
+      drawHillock(center.x - 16 * flip, center.y - 8, 14, 8.5);
+      drawHillock(center.x + 16 * flip, center.y + 9, 13, 7.5);
+    }
+  } else if (tile.terrain === 'mountain') {
+    // Textured rocky granite plinth & wider scree apron grounding the massif
+    const rockGrad = ctx.createRadialGradient(
+      center.x,
+      center.y + 2,
+      6,
+      center.x,
+      center.y + 2,
+      40
+    );
+    rockGrad.addColorStop(0, 'rgba(48, 54, 62, 0.45)');
+    rockGrad.addColorStop(0.7, 'rgba(68, 74, 82, 0.25)');
+    rockGrad.addColorStop(1, 'rgba(84, 90, 96, 0)');
+    ctx.fillStyle = rockGrad;
     ctx.beginPath();
-    ctx.ellipse(center.x - 4, center.y + 2, 22, 11, 0, Math.PI, Math.PI * 2);
+    ctx.ellipse(center.x, center.y + 3, 40, 22, 0, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = 'rgba(186, 196, 122, 0.35)';
-    ctx.beginPath();
-    ctx.ellipse(center.x + 8, center.y - 2, 14, 7, 0, Math.PI, Math.PI * 2);
-    ctx.fill();
+
+    // Scattered warm-grey gravel/scree flecks around base
+    for (let i = 0; i < 8; i++) {
+      const ox = (seededRand(tile.decorSeed, i + 60) - 0.5) * 64;
+      const oy = (seededRand(tile.decorSeed, i + 70) - 0.5) * 34;
+      ctx.fillStyle = i % 2 === 0 ? 'rgba(182, 190, 196, 0.36)' : 'rgba(58, 64, 72, 0.38)';
+      ctx.beginPath();
+      ctx.ellipse(center.x + ox, center.y + oy, 4.8, 2.3, 0.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
   }
 }
 
@@ -224,34 +489,679 @@ export function drawHexRoads(
   ctx.fill();
 }
 
-function drawPineTree(ctx: CanvasRenderingContext2D, x: number, y: number, scale = 1): void {
+function drawPineTree(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  scale = 1,
+  alpine = false
+): void {
+  const s = scale;
   // Ground shadow
-  ctx.fillStyle = 'rgba(28, 46, 22, 0.32)';
+  ctx.fillStyle = 'rgba(24, 40, 20, 0.32)';
   ctx.beginPath();
-  ctx.ellipse(x + 3 * scale, y + 2 * scale, 6 * scale, 3 * scale, 0, 0, Math.PI * 2);
+  ctx.ellipse(x + 2.8 * s, y + 2 * s, 6.2 * s, 2.9 * s, 0, 0, Math.PI * 2);
   ctx.fill();
 
   // Trunk
-  ctx.fillStyle = '#5c3d24';
-  ctx.fillRect(x - 1.3 * scale, y - 4 * scale, 2.6 * scale, 5 * scale);
+  ctx.fillStyle = '#5a3b22';
+  ctx.fillRect(x - 1.3 * s, y - 4.2 * s, 2.6 * s, 5.2 * s);
 
-  // Layered pine canopy
-  ctx.fillStyle = '#2d5c2c';
+  const darkGreen = alpine ? '#21482c' : '#265329';
+  const midGreen = alpine ? '#2d5e37' : '#336b32';
+  const lightGreen = alpine ? '#447b47' : '#4a8a3e';
+
+  // 3 stacked conical pine tiers for classic Settlers fullness
+  const tiers = [
+    { topY: -10.5, botY: -3.2, halfW: 7.4 },
+    { topY: -15.2, botY: -8.0, halfW: 5.9 },
+    { topY: -20.2, botY: -13.2, halfW: 4.1 },
+  ];
+
+  for (const t of tiers) {
+    // Full shaded silhouette
+    ctx.fillStyle = darkGreen;
+    ctx.beginPath();
+    ctx.moveTo(x, y + t.topY * s);
+    ctx.lineTo(x + t.halfW * s, y + t.botY * s);
+    ctx.lineTo(x, y + (t.botY + 1.2) * s);
+    ctx.lineTo(x - t.halfW * s, y + t.botY * s);
+    ctx.closePath();
+    ctx.fill();
+
+    // Sunlit right bough facet
+    ctx.fillStyle = midGreen;
+    ctx.beginPath();
+    ctx.moveTo(x, y + t.topY * s);
+    ctx.lineTo(x + t.halfW * s, y + t.botY * s);
+    ctx.lineTo(x + 0.5 * s, y + (t.botY + 1.0) * s);
+    ctx.closePath();
+    ctx.fill();
+
+    // Warm sunlit right rim
+    ctx.fillStyle = lightGreen;
+    ctx.beginPath();
+    ctx.moveTo(x, y + t.topY * s);
+    ctx.lineTo(x + t.halfW * 0.72 * s, y + (t.botY - 0.6) * s);
+    ctx.lineTo(x + t.halfW * 0.18 * s, y + (t.botY - 0.4) * s);
+    ctx.closePath();
+    ctx.fill();
+  }
+}
+
+function drawBroadleafTree(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  scale = 1
+): void {
+  const s = scale;
+  // Ground shadow
+  ctx.fillStyle = 'rgba(24, 42, 20, 0.3)';
   ctx.beginPath();
-  ctx.moveTo(x, y - 18 * scale);
-  ctx.lineTo(x + 7 * scale, y - 3 * scale);
-  ctx.lineTo(x - 7 * scale, y - 3 * scale);
+  ctx.ellipse(x + 3 * s, y + 2 * s, 6.8 * s, 3.1 * s, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Trunk
+  ctx.fillStyle = '#634329';
+  ctx.fillRect(x - 1.5 * s, y - 5.5 * s, 3 * s, 6.5 * s);
+
+  // Shaded lower crown
+  ctx.fillStyle = '#33662b';
+  ctx.beginPath();
+  ctx.arc(x - 2.6 * s, y - 9.5 * s, 5.2 * s, 0, Math.PI * 2);
+  ctx.arc(x + 2.8 * s, y - 9.2 * s, 4.9 * s, 0, Math.PI * 2);
+  ctx.arc(x, y - 12.6 * s, 5.5 * s, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Midtone foliage
+  ctx.fillStyle = '#4b8638';
+  ctx.beginPath();
+  ctx.arc(x + 1.2 * s, y - 10.6 * s, 4.8 * s, 0, Math.PI * 2);
+  ctx.arc(x - 1.5 * s, y - 12.4 * s, 4.4 * s, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Warm sunlit upper-right crown highlight
+  ctx.fillStyle = '#6aa84a';
+  ctx.beginPath();
+  ctx.arc(x + 2.0 * s, y - 13.4 * s, 3.2 * s, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+interface PeakStyle {
+  shadowRock: string;
+  deepShadowRock: string;
+  litRock: string;
+  ridgeHighlight: string;
+  snowShadow: string;
+  snowLit: string;
+  snowRatio: number; // 0 = no snow, 0.45 = deep alpine snowcap
+  mossBase?: string;
+}
+
+function drawFacetedPeak(
+  ctx: CanvasRenderingContext2D,
+  px: number,
+  py: number,
+  w: number,
+  h: number,
+  style: PeakStyle,
+  ridgeShift = 0.06,
+  seed = 1
+): void {
+  const apexX = px + w * ridgeShift;
+  const apexY = py - h;
+  const leftKneeX = px - w * 0.56;
+  const leftKneeY = py - h * 0.42;
+  const rightKneeX = px + w * 0.54;
+  const rightKneeY = py - h * 0.46;
+  const baseMidX = px + w * (ridgeShift * 0.4);
+  const baseMidY = py + 3.5;
+
+  // Soft cast shadow behind/beneath peak
+  ctx.fillStyle = 'rgba(26, 32, 40, 0.28)';
+  ctx.beginPath();
+  ctx.ellipse(px + 2, py + 3.5, w * 0.96, 6.2, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Shaded left slope (cool slate-blue)
+  ctx.fillStyle = style.shadowRock;
+  ctx.beginPath();
+  ctx.moveTo(apexX, apexY);
+  ctx.lineTo(leftKneeX, leftKneeY);
+  ctx.lineTo(px - w, py + 0.5);
+  ctx.lineTo(baseMidX, baseMidY);
   ctx.closePath();
   ctx.fill();
 
-  // Sunlit right highlight
-  ctx.fillStyle = '#3f7a38';
+  // Deeper shadow sub-facet on lower-left gully
+  ctx.fillStyle = style.deepShadowRock;
   ctx.beginPath();
-  ctx.moveTo(x, y - 18 * scale);
-  ctx.lineTo(x + 6.5 * scale, y - 4 * scale);
-  ctx.lineTo(x, y - 5 * scale);
+  ctx.moveTo(apexX, apexY);
+  ctx.lineTo(px - w * 0.26, py - h * 0.28);
+  ctx.lineTo(px - w * 0.62, py + 1.5);
+  ctx.lineTo(baseMidX, baseMidY);
   ctx.closePath();
   ctx.fill();
+
+  // Sunlit right slope (warm granite)
+  ctx.fillStyle = style.litRock;
+  ctx.beginPath();
+  ctx.moveTo(apexX, apexY);
+  ctx.lineTo(rightKneeX, rightKneeY);
+  ctx.lineTo(px + w, py + 0.5);
+  ctx.lineTo(baseMidX, baseMidY);
+  ctx.closePath();
+  ctx.fill();
+
+  // Warm sunlit highlight bevel along the sunlit ridge spine
+  ctx.fillStyle = style.ridgeHighlight;
+  ctx.beginPath();
+  ctx.moveTo(apexX, apexY);
+  ctx.lineTo(px + w * 0.34, py - h * 0.42);
+  ctx.lineTo(px + w * 0.14, py - h * 0.16);
+  ctx.lineTo(baseMidX, baseMidY - 2);
+  ctx.closePath();
+  ctx.fill();
+
+  // Optional mossy/lichen lower flank for timberline peaks
+  if (style.mossBase) {
+    ctx.fillStyle = style.mossBase;
+    ctx.beginPath();
+    ctx.moveTo(px - w * 0.92, py + 0.5);
+    ctx.lineTo(px - w * 0.52, py - h * 0.24);
+    ctx.lineTo(px - w * 0.14, py - h * 0.12);
+    ctx.lineTo(px + w * 0.46, py - h * 0.22);
+    ctx.lineTo(px + w * 0.92, py + 0.5);
+    ctx.lineTo(baseMidX, baseMidY);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // Subtle dark rock-crack / ridge striation lines
+  ctx.strokeStyle = 'rgba(34, 40, 48, 0.34)';
+  ctx.lineWidth = 0.95;
+  ctx.beginPath();
+  ctx.moveTo(apexX, apexY + 2);
+  ctx.lineTo(baseMidX - 0.5, baseMidY - 1);
+  ctx.moveTo(leftKneeX + 3, leftKneeY + 2);
+  ctx.lineTo(px - w * 0.45, py - 1);
+  ctx.moveTo(rightKneeX - 2, rightKneeY + 3);
+  ctx.lineTo(px + w * 0.48, py - 1);
+  ctx.stroke();
+
+  // Sculpted 2-tone snow cap (cool icy-blue shaded left + bright sunlit right)
+  if (style.snowRatio > 0.05) {
+    const sr = style.snowRatio;
+    const jitter = (seededRand(seed, 3) - 0.5) * 0.06;
+    const leftEdgeX = apexX + (leftKneeX - apexX) * (sr * 1.45);
+    const leftEdgeY = apexY + (leftKneeY - apexY) * (sr * 1.45);
+    const rightEdgeX = apexX + (rightKneeX - apexX) * (sr * 1.5);
+    const rightEdgeY = apexY + (rightKneeY - apexY) * (sr * 1.5);
+    const spineMidX = apexX + (baseMidX - apexX) * (sr * 1.15);
+    const spineMidY = apexY + (baseMidY - apexY) * (sr * 1.15);
+
+    // Shaded left snow
+    ctx.fillStyle = style.snowShadow;
+    ctx.beginPath();
+    ctx.moveTo(apexX, apexY);
+    ctx.lineTo(leftEdgeX, leftEdgeY);
+    ctx.lineTo(apexX - w * (0.18 + jitter), apexY + h * (sr * 0.85));
+    ctx.lineTo(spineMidX, spineMidY);
+    ctx.closePath();
+    ctx.fill();
+
+    // Sunlit right snow
+    ctx.fillStyle = style.snowLit;
+    ctx.beginPath();
+    ctx.moveTo(apexX, apexY);
+    ctx.lineTo(rightEdgeX, rightEdgeY);
+    ctx.lineTo(apexX + w * (0.24 - jitter), apexY + h * (sr * 0.92));
+    ctx.lineTo(apexX + w * 0.08, apexY + h * (sr * 0.72));
+    ctx.lineTo(spineMidX, spineMidY);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // Crisp subtle silhouette outline for readability at all zoom levels
+  ctx.strokeStyle = 'rgba(38, 44, 52, 0.42)';
+  ctx.lineWidth = 0.9;
+  ctx.beginPath();
+  ctx.moveTo(px - w, py + 0.5);
+  ctx.lineTo(leftKneeX, leftKneeY);
+  ctx.lineTo(apexX, apexY);
+  ctx.lineTo(rightKneeX, rightKneeY);
+  ctx.lineTo(px + w, py + 0.5);
+  ctx.stroke();
+}
+
+function drawMountainMassif(
+  ctx: CanvasRenderingContext2D,
+  tile: HexTile,
+  x: number,
+  y: number
+): void {
+  const variant = getMountainVariant(tile);
+  const s = tile.decorSeed;
+  const hJitter = 0.93 + seededRand(s, 11) * 0.14;
+  const hasRoad = tile.roadMask !== 0;
+  // When a road traverses a mountain tile, gently lift/compact the central peak so the pass reads clearly
+  const passShiftY = hasRoad ? -6 : 0;
+  const passScale = hasRoad ? 0.84 : 1;
+
+  const alpineStyle: PeakStyle = {
+    shadowRock: '#596573',
+    deepShadowRock: '#46505c',
+    litRock: '#899299',
+    ridgeHighlight: '#a5adb2',
+    snowShadow: '#cfe0ee',
+    snowLit: '#f8fbff',
+    snowRatio: 0.42,
+  };
+
+  switch (variant) {
+    case 'alpine_horn': {
+      // Dramatic Matterhorn-like central snow-capped alpine peak with flanking spurs
+      drawFacetedPeak(
+        ctx,
+        x - 21,
+        y + 1 + passShiftY,
+        17 * passScale,
+        26 * hJitter * passScale,
+        { ...alpineStyle, snowRatio: 0.34 },
+        -0.08,
+        s + 1
+      );
+      drawFacetedPeak(
+        ctx,
+        x + 20,
+        y + 3 + passShiftY,
+        17 * passScale,
+        24 * hJitter * passScale,
+        { ...alpineStyle, snowRatio: 0.3 },
+        0.1,
+        s + 2
+      );
+      drawFacetedPeak(
+        ctx,
+        x + 1,
+        y + 6 + passShiftY,
+        25 * passScale,
+        46 * hJitter * passScale,
+        alpineStyle,
+        0.05,
+        s
+      );
+      if (!hasRoad) {
+        drawBoulder(ctx, x - 24, y + 12, 3.8);
+        drawBoulder(ctx, x + 23, y + 11, 3.2);
+        drawPineTree(ctx, x - 14, y + 14, 0.58, true);
+        drawPineTree(ctx, x + 15, y + 14, 0.54, true);
+      }
+      break;
+    }
+
+    case 'twin_crags': {
+      // Two asymmetric rocky crags split by a rugged high mountain saddle
+      const cragStyle: PeakStyle = {
+        shadowRock: '#5a6066',
+        deepShadowRock: '#464b52',
+        litRock: '#918c82',
+        ridgeHighlight: '#b0a99c',
+        snowShadow: '#d3dfea',
+        snowLit: '#f5f8fb',
+        snowRatio: 0.28,
+      };
+      // Central rocky saddle bridge
+      ctx.fillStyle = '#686d73';
+      ctx.beginPath();
+      ctx.moveTo(x - 18, y - 3 + passShiftY);
+      ctx.quadraticCurveTo(x, y - 15 * passScale + passShiftY, x + 18, y - 1 + passShiftY);
+      ctx.lineTo(x + 18, y + 9 + passShiftY);
+      ctx.lineTo(x - 18, y + 9 + passShiftY);
+      ctx.closePath();
+      ctx.fill();
+      // Snow patch nestled in the saddle
+      ctx.fillStyle = '#e7eff6';
+      ctx.beginPath();
+      ctx.moveTo(x - 9 * passScale, y - 7 * passScale + passShiftY);
+      ctx.quadraticCurveTo(x, y - 12 * passScale + passShiftY, x + 9 * passScale, y - 6 * passScale + passShiftY);
+      ctx.quadraticCurveTo(x, y - 4 * passScale + passShiftY, x - 9 * passScale, y - 7 * passScale + passShiftY);
+      ctx.closePath();
+      ctx.fill();
+
+      // Taller left-back crag
+      drawFacetedPeak(
+        ctx,
+        x - 14,
+        y + 5 + passShiftY,
+        21 * passScale,
+        39 * hJitter * passScale,
+        cragStyle,
+        -0.12,
+        s + 3
+      );
+      // Sharper right-front crag
+      drawFacetedPeak(
+        ctx,
+        x + 15,
+        y + 8 + passShiftY,
+        20 * passScale,
+        34 * hJitter * passScale,
+        { ...cragStyle, snowRatio: 0.24 },
+        0.14,
+        s + 4
+      );
+      if (!hasRoad) {
+        drawBoulder(ctx, x - 2, y + 14, 3.9);
+        drawBoulder(ctx, x + 8, y + 16, 2.8);
+        drawBoulder(ctx, x - 25, y + 10, 3.0);
+      }
+      break;
+    }
+
+    case 'stepped_slate': {
+      // Rugged asymmetric stratified slate ridge with stepped geological cliff shelves
+      const sy = y + 6 + passShiftY;
+      const sc = passScale;
+      const h = 36 * hJitter * sc;
+
+      // Ground shadow
+      ctx.fillStyle = 'rgba(24, 30, 38, 0.3)';
+      ctx.beginPath();
+      ctx.ellipse(x + 1, sy + 5, 35 * sc, 9 * sc, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Flanking western crag spur anchoring the slate ridge
+      drawFacetedPeak(
+        ctx,
+        x - 21 * sc,
+        sy + 1,
+        15 * sc,
+        22 * hJitter * sc,
+        {
+          shadowRock: '#4c5662',
+          deepShadowRock: '#3d4550',
+          litRock: '#737f8c',
+          ridgeHighlight: '#909ca8',
+          snowShadow: '#cad9e6',
+          snowLit: '#edf4fa',
+          snowRatio: 0.22,
+        },
+        -0.15,
+        s + 12
+      );
+
+      // 3 asymmetric stepped slate tiers (offset right-to-left like natural tilted strata)
+      const tiers = [
+        { cx: x + 2 * sc, yBot: sy + 3, yTop: sy - h * 0.38, wL: 31 * sc, wR: 29 * sc, topL: 24 * sc, topR: 23 * sc, snowH: 3.2 },
+        { cx: x + 4 * sc, yBot: sy - h * 0.33, yTop: sy - h * 0.72, wL: 23 * sc, wR: 22 * sc, topL: 16 * sc, topR: 18 * sc, snowH: 3.8 },
+        { cx: x + 5 * sc, yBot: sy - h * 0.67, yTop: sy - h, wL: 15 * sc, wR: 16 * sc, topL: 9 * sc, topR: 12 * sc, snowH: 4.5 },
+      ];
+
+      for (let i = 0; i < tiers.length; i++) {
+        const t = tiers[i];
+        const ridgeX = t.cx - 2.5 * sc;
+
+        // Shaded left slate cliff
+        ctx.fillStyle = i === 0 ? '#4b5663' : i === 1 ? '#556170' : '#5f6d7d';
+        ctx.beginPath();
+        ctx.moveTo(t.cx - t.wL, t.yBot);
+        ctx.lineTo(t.cx - t.topL, t.yTop);
+        ctx.lineTo(ridgeX, t.yTop + 2.4);
+        ctx.lineTo(ridgeX, t.yBot + 2.4);
+        ctx.closePath();
+        ctx.fill();
+
+        // Sunlit right slate cliff
+        ctx.fillStyle = i === 0 ? '#74818e' : i === 1 ? '#83919e' : '#94a2ae';
+        ctx.beginPath();
+        ctx.moveTo(ridgeX, t.yTop + 2.4);
+        ctx.lineTo(t.cx + t.topR, t.yTop - 1.2);
+        ctx.lineTo(t.cx + t.wR, t.yBot);
+        ctx.lineTo(ridgeX, t.yBot + 2.4);
+        ctx.closePath();
+        ctx.fill();
+
+        // Crisp vertical geological fracture lines
+        ctx.strokeStyle = 'rgba(28, 34, 42, 0.36)';
+        ctx.lineWidth = 0.85;
+        for (let k = -2; k <= 2; k++) {
+          const fx = t.cx + k * (t.topL * 0.42);
+          ctx.beginPath();
+          ctx.moveTo(fx, t.yTop + 2);
+          ctx.lineTo(fx + k * 1.1, t.yBot);
+          ctx.stroke();
+        }
+
+        // Sunlit slanted stratum shelf top
+        ctx.fillStyle = '#b4bec6';
+        ctx.beginPath();
+        ctx.moveTo(t.cx - t.topL, t.yTop);
+        ctx.lineTo(t.cx - t.topL * 0.35, t.yTop - 3.6);
+        ctx.lineTo(t.cx + t.topR * 0.55, t.yTop - 4.2);
+        ctx.lineTo(t.cx + t.topR, t.yTop - 1.2);
+        ctx.lineTo(ridgeX, t.yTop + 2.4);
+        ctx.closePath();
+        ctx.fill();
+
+        // Sculpted windswept snow drift along each ledge shelf
+        ctx.fillStyle = i === 2 ? '#f6faff' : '#dfeaf4';
+        ctx.beginPath();
+        ctx.moveTo(t.cx - t.topL * 0.85, t.yTop - 0.5);
+        ctx.lineTo(t.cx - t.topL * 0.28, t.yTop - t.snowH);
+        ctx.lineTo(t.cx + t.topR * 0.48, t.yTop - t.snowH * 1.08);
+        ctx.lineTo(t.cx + t.topR * 0.9, t.yTop - 1.4);
+        ctx.lineTo(ridgeX, t.yTop + 1.8);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      // Jagged summit crag crowning the right edge of the ridge
+      drawFacetedPeak(
+        ctx,
+        x + 8 * sc,
+        sy - h + 3,
+        10.5 * sc,
+        13 * sc,
+        { ...alpineStyle, snowRatio: 0.52 },
+        0.14,
+        s + 5
+      );
+      if (!hasRoad) {
+        drawBoulder(ctx, x - 24, sy + 8, 3.8);
+        drawBoulder(ctx, x + 22, sy + 8, 3.3);
+        drawPineTree(ctx, x - 14, sy + 11, 0.5, true);
+      }
+      break;
+    }
+
+    case 'pine_scree': {
+      // Timberline granite crag with mossy lower shoulders, scree fan, and lush pine foothills
+      const timberStyle: PeakStyle = {
+        shadowRock: '#636869',
+        deepShadowRock: '#4d5254',
+        litRock: '#9a9486',
+        ridgeHighlight: '#b7b09e',
+        snowShadow: '#d8e3ec',
+        snowLit: '#f6f9fb',
+        snowRatio: 0.25,
+        mossBase: 'rgba(104, 126, 78, 0.48)',
+      };
+      drawFacetedPeak(
+        ctx,
+        x - 17,
+        y + 3 + passShiftY,
+        18 * passScale,
+        28 * hJitter * passScale,
+        { ...timberStyle, snowRatio: 0.16 },
+        -0.1,
+        s + 6
+      );
+      drawFacetedPeak(
+        ctx,
+        x + 5,
+        y + 5 + passShiftY,
+        24 * passScale,
+        39 * hJitter * passScale,
+        timberStyle,
+        0.08,
+        s + 7
+      );
+      // Warm gravel scree fan spilling down the front-right flank
+      ctx.fillStyle = 'rgba(148, 144, 132, 0.55)';
+      ctx.beginPath();
+      ctx.moveTo(x + 9, y - 5 + passShiftY);
+      ctx.lineTo(x + 29, y + 9 + passShiftY);
+      ctx.lineTo(x + 5, y + 13 + passShiftY);
+      ctx.closePath();
+      ctx.fill();
+
+      drawBoulder(ctx, x + 17, y + 10 + passShiftY, 3.5);
+      drawBoulder(ctx, x + 24, y + 12 + passShiftY, 2.5);
+
+      if (!hasRoad) {
+        // Lush alpine conifer skirt ringing the lower foothills
+        drawPineTree(ctx, x - 25, y + 8, 0.64, true);
+        drawPineTree(ctx, x - 15, y + 14, 0.68, true);
+        drawPineTree(ctx, x - 3, y + 15, 0.6, true);
+        drawPineTree(ctx, x + 11, y + 14, 0.62, true);
+        drawPineTree(ctx, x + 24, y + 6, 0.58, true);
+      } else {
+        drawPineTree(ctx, x - 24, y - 1, 0.56, true);
+        drawPineTree(ctx, x + 23, y, 0.54, true);
+      }
+      break;
+    }
+
+    case 'glacial_spires': {
+      // High-alpine cluster of 3 sharp needles with gleaming glacial snowpack & icy couloir
+      const glacialStyle: PeakStyle = {
+        shadowRock: '#4c5c6e',
+        deepShadowRock: '#3b4858',
+        litRock: '#7a8c9e',
+        ridgeHighlight: '#9eb0c0',
+        snowShadow: '#bdd5e8',
+        snowLit: '#f9fcff',
+        snowRatio: 0.56,
+      };
+      // Back-left needle
+      drawFacetedPeak(
+        ctx,
+        x - 18,
+        y + 3 + passShiftY,
+        16 * passScale,
+        36 * hJitter * passScale,
+        glacialStyle,
+        -0.08,
+        s + 8
+      );
+      // Back-right needle
+      drawFacetedPeak(
+        ctx,
+        x + 17,
+        y + 4 + passShiftY,
+        16 * passScale,
+        33 * hJitter * passScale,
+        glacialStyle,
+        0.1,
+        s + 9
+      );
+      // Tallest central crystalline spire
+      drawFacetedPeak(
+        ctx,
+        x,
+        y + 6 + passShiftY,
+        22 * passScale,
+        47 * hJitter * passScale,
+        { ...glacialStyle, snowRatio: 0.6 },
+        0.04,
+        s + 10
+      );
+
+      // Sculpted glacial icefall / snow couloir wedged between front rock buttresses
+      ctx.fillStyle = '#c5dced';
+      ctx.beginPath();
+      ctx.moveTo(x - 11 * passScale, y + 4 + passShiftY);
+      ctx.lineTo(x - 3 * passScale, y - 5 * passScale + passShiftY);
+      ctx.lineTo(x + 6 * passScale, y - 3 * passScale + passShiftY);
+      ctx.lineTo(x + 13 * passScale, y + 6 + passShiftY);
+      ctx.lineTo(x + 3 * passScale, y + 11 + passShiftY);
+      ctx.lineTo(x - 6 * passScale, y + 9 + passShiftY);
+      ctx.closePath();
+      ctx.fill();
+
+      // Sunlit right glacier face
+      ctx.fillStyle = '#f4f9ff';
+      ctx.beginPath();
+      ctx.moveTo(x - 2 * passScale, y - 4 * passScale + passShiftY);
+      ctx.lineTo(x + 6 * passScale, y - 3 * passScale + passShiftY);
+      ctx.lineTo(x + 13 * passScale, y + 6 + passShiftY);
+      ctx.lineTo(x + 3 * passScale, y + 10 + passShiftY);
+      ctx.closePath();
+      ctx.fill();
+
+      // Subtle icy-blue glacier crevasse lines
+      ctx.strokeStyle = 'rgba(92, 134, 168, 0.45)';
+      ctx.lineWidth = 0.9;
+      ctx.beginPath();
+      ctx.moveTo(x - 5 * passScale, y + 3 + passShiftY);
+      ctx.lineTo(x + 3 * passScale, y + 5 + passShiftY);
+      ctx.moveTo(x - 1 * passScale, y + 7 + passShiftY);
+      ctx.lineTo(x + 7 * passScale, y + 8 + passShiftY);
+      ctx.stroke();
+
+      if (!hasRoad) {
+        drawBoulder(ctx, x - 21, y + 11, 3.3);
+        drawBoulder(ctx, x + 21, y + 11, 3.0);
+      }
+      break;
+    }
+  }
+}
+
+function drawMarshReeds(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  timeSec: number,
+  seed: number
+): void {
+  const sway = Math.sin(timeSec * 1.6 + seed * 0.13) * 1.6;
+  const clusters = [
+    { ox: -18, oy: -4 },
+    { ox: 16, oy: 6 },
+    { ox: -4, oy: -12 },
+    { ox: 4, oy: 12 },
+  ];
+  for (let c = 0; c < clusters.length; c++) {
+    const cx = x + clusters[c].ox + (seededRand(seed, c + 80) - 0.5) * 6;
+    const cy = y + clusters[c].oy + (seededRand(seed, c + 90) - 0.5) * 4;
+    ctx.strokeStyle = '#486b3a';
+    ctx.lineWidth = 1.15;
+    ctx.lineCap = 'round';
+    for (let b = -1; b <= 1; b++) {
+      const h = 7 + ((c + b + 3) % 3) * 2.2;
+      const tipX = cx + b * 2.6 + sway * (0.7 + b * 0.15);
+      const tipY = cy - h;
+      ctx.beginPath();
+      ctx.moveTo(cx + b * 1.6, cy);
+      ctx.quadraticCurveTo(cx + b * 2.0 + sway * 0.4, cy - h * 0.5, tipX, tipY);
+      ctx.stroke();
+
+      // Tiny brown cattail head on center stalk
+      if (b === 0) {
+        ctx.strokeStyle = '#5c3c24';
+        ctx.lineWidth = 2.1;
+        ctx.beginPath();
+        ctx.moveTo(tipX - sway * 0.12, tipY + 1.2);
+        ctx.lineTo(tipX - sway * 0.25, tipY + 4.2);
+        ctx.stroke();
+        ctx.strokeStyle = '#486b3a';
+        ctx.lineWidth = 1.15;
+      }
+    }
+  }
 }
 
 function drawHouse(
@@ -307,56 +1217,48 @@ export function drawHexFeatureAndBuilding(
   const center = hexToWorld(tile.q, tile.r, tile.elevation);
   const { x, y } = center;
 
-  // Snow-capped mountain peaks
+  // Multi-variant Settlers-style mountain massifs
   if (tile.terrain === 'mountain') {
-    const drawPeak = (px: number, py: number, w: number, h: number) => {
-      // Shaded left slope
-      ctx.fillStyle = '#616a73';
-      ctx.beginPath();
-      ctx.moveTo(px, py - h);
-      ctx.lineTo(px - w, py);
-      ctx.lineTo(px, py + 3);
-      ctx.closePath();
-      ctx.fill();
-      // Sunlit right slope
-      ctx.fillStyle = '#828d96';
-      ctx.beginPath();
-      ctx.moveTo(px, py - h);
-      ctx.lineTo(px + w, py);
-      ctx.lineTo(px, py + 3);
-      ctx.closePath();
-      ctx.fill();
-      // Year-round snow cap
-      ctx.fillStyle = '#f2f6fa';
-      ctx.beginPath();
-      ctx.moveTo(px, py - h);
-      ctx.lineTo(px + w * 0.42, py - h * 0.56);
-      ctx.lineTo(px + w * 0.1, py - h * 0.64);
-      ctx.lineTo(px - w * 0.12, py - h * 0.52);
-      ctx.lineTo(px - w * 0.4, py - h * 0.58);
-      ctx.closePath();
-      ctx.fill();
-    };
-    drawPeak(x - 14, y - 2, 16, 26);
-    drawPeak(x + 12, y + 3, 15, 22);
-    drawPeak(x + 1, y - 1, 18, 33);
+    drawMountainMassif(ctx, tile, x, y);
     return;
   }
 
-  // Forest trees (skip center if road or building occupies center)
+  // Swaying marsh reeds & cattails
+  if (tile.terrain === 'marsh' && tile.building === 'none') {
+    drawMarshReeds(ctx, x, y, timeSec, tile.decorSeed);
+  }
+
+  // Forest trees with organic deterministic placement & mixed conifers / broadleaf
   if (tile.terrain === 'forest') {
-    const treeOffsets = [
-      { ox: -22, oy: -6, s: 0.9 },
-      { ox: 20, oy: -8, s: 0.85 },
-      { ox: -16, oy: 12, s: 0.95 },
+    const baseSlots = [
+      { ox: -22, oy: -7, s: 0.9 },
+      { ox: 20, oy: -9, s: 0.86 },
+      { ox: -17, oy: 12, s: 0.94 },
       { ox: 18, oy: 11, s: 0.9 },
-      { ox: 0, oy: -16, s: 0.88 },
+      { ox: 1, oy: -16, s: 0.88 },
+      { ox: -27, oy: 3, s: 0.78 },
     ];
     if (tile.building === 'none' && tile.roadMask === 0) {
-      treeOffsets.push({ ox: -3, oy: 3, s: 1.05 });
+      baseSlots.push({ ox: -4, oy: 3, s: 1.04 });
+      baseSlots.push({ ox: 9, oy: -1, s: 0.86 });
     }
-    for (const t of treeOffsets) {
-      drawPineTree(ctx, x + t.ox, y + t.oy, t.s);
+    // Sort back-to-front by Y so overlapping trees stack cleanly
+    const trees = baseSlots
+      .map((slot, i) => {
+        const jx = (seededRand(tile.decorSeed, i + 100) - 0.5) * 6;
+        const jy = (seededRand(tile.decorSeed, i + 120) - 0.5) * 4.5;
+        const js = slot.s * (0.88 + seededRand(tile.decorSeed, i + 140) * 0.24);
+        const broadleaf = seededRand(tile.decorSeed, i + 160) > 0.76;
+        return { x: x + slot.ox + jx, y: y + slot.oy + jy, s: js, broadleaf };
+      })
+      .sort((a, b) => a.y - b.y);
+
+    for (const t of trees) {
+      if (t.broadleaf) {
+        drawBroadleafTree(ctx, t.x, t.y, t.s);
+      } else {
+        drawPineTree(ctx, t.x, t.y, t.s);
+      }
     }
   }
 

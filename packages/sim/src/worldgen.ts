@@ -45,16 +45,17 @@ export function generateWorld(seed = 42, radius = 8): GeneratedWorld {
       const distFromCenter = hexDistance({ q: 0, r: 0 }, { q, r });
       const n1 = Math.sin(q * 0.55 + phase1) * Math.cos(r * 0.55 + phase2);
       const n2 = Math.sin((q + r) * 0.42 - phase1 * 0.7);
-      const h = n1 * 0.6 + n2 * 0.4 + (distFromCenter / radius) * 0.25;
+      const rawH = n1 * 0.6 + n2 * 0.4;
+      const h = rawH + (distFromCenter / radius) * 0.25;
 
       let terrain: TerrainType = 'plains';
       if (distFromCenter <= 1) {
         terrain = 'plains';
-      } else if (h > 0.68 && q >= 1) {
+      } else if (h > 0.72 && distFromCenter >= 4) {
         terrain = 'mountain';
       } else if (h > 0.36) {
         terrain = 'hills';
-      } else if (h < -0.46 && distFromCenter >= 3) {
+      } else if (rawH < -0.52 && distFromCenter >= 3) {
         terrain = 'marsh';
       } else if (n2 > 0.15 || (rng() < 0.32 && distFromCenter >= 2)) {
         terrain = 'forest';
@@ -157,8 +158,17 @@ export function generateWorld(seed = 42, radius = 8): GeneratedWorld {
   setTile({ q: 0, r: -2 }, 'forest', 'none');
 
   setTile({ q: 3, r: -2 }, 'hills', 'quarry');
+  // Scenic eastern alpine massif behind the quarry showcasing multiple mountain variants
+  setTile({ q: 3, r: -3 }, 'mountain', 'none');
+  setTile({ q: 4, r: -4 }, 'mountain', 'none');
   setTile({ q: 4, r: -3 }, 'mountain', 'none');
   setTile({ q: 4, r: -2 }, 'mountain', 'none');
+  setTile({ q: 5, r: -3 }, 'mountain', 'none');
+
+  // Riverside marshlands along the lower river bend
+  setTile({ q: -1, r: 3 }, 'marsh', 'none');
+  setTile({ q: -1, r: 4 }, 'marsh', 'none');
+  setTile({ q: -3, r: 3 }, 'marsh', 'none');
 
   // Secondary resource cluster further out (for expansion & new settlements)
   setTile({ q: 5, r: 1 }, 'plains', 'farm');

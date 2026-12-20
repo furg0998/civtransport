@@ -12,9 +12,17 @@ Warm, sunlit miniature living world rendered in layered 2D with an oblique 2.5D 
 
 ## Layered Rendering Pipeline
 
-1. **Base terrain + elevation skirts:** Directional warm sunlight gradients, animated water ripples on rivers, peat pools on marshes, rounded hillocks on hills.
+1. **Base terrain + faceted elevation skirts:** Directional warm sunlight gradients with 3-face lit bevel skirts on the lower hex edges and subtle upper-rim highlights; meadow grass tufts & wildflowers on plains, dappled mossy floors in forests, rolling sunlit hillocks & mossy boulders on hills, textured granite plinths & scree aprons on mountains, reflective multi-lobed peat pools on marshes, and animated cerulean ripples & sunlight glints on rivers.
 2. **Winding Bezier roads & bridges:** Each tile edge (`center -> edge midpoint`) uses a deterministic quadratic Bezier control point offset by terrain (`plains: 3px`, `forest: 9px`, `hills: 11px`, `mountain: 14px` switchback, `river: 0px` straight timber bridge). Roads render as 3 stacked strokes (earth border, warm sandy track, worn center highlight) or stone-curbed cobble / planked bridges.
-3. **Terrain features & buildings:** Depth-sorted back-to-front (`r` ascending): layered pine trees arranged outside road corridors, snow-capped alpine peaks, red-roofed half-timbered houses, town halls with animated pennants, golden wheat farms, log-stacked lumber camps, terraced stone quarries, and blue-awning transport stations.
+3. **Terrain features & buildings:** Depth-sorted back-to-front (`r` ascending):
+   - **Five deterministic mountain variants** (`terrain === 'mountain'`), selected by a proper axial-hex 5-coloring (`(2q + r) mod 5`) so adjacent peaks never repeat the same silhouette, with per-tile `decorSeed` micro-variation and road-pass compaction when traversed by a road:
+     - `alpine_horn`: Tall Matterhorn-style snow-capped central spire with flanking spurs, faceted sunlit/shaded rock slopes, and alpine foothill pines.
+     - `twin_crags`: Two asymmetric granite crags separated by a snow-dusted high mountain saddle.
+     - `stepped_slate`: Rugged asymmetric stratified slate ridge with stepped geological cliff shelves, fracture lines, and windswept snow ledges.
+     - `pine_scree`: Weathered timberline granite crag with mossy lower shoulders, gravel scree fan, boulders, and a conifer skirt.
+     - `glacial_spires`: High-alpine triple-needle cluster with deep snowpack and a sculpted glacial icefall couloir.
+   - **Mixed woodlands & marshlands:** 3-tiered Settlers conifers mixed with sunlit broadleaf trees arranged outside road/building corridors, plus animated wind-swaying cattails and reeds in marshes.
+   - **Buildings:** Red-roofed half-timbered houses, town halls with animated pennants, golden wheat farms, log-stacked lumber camps, terraced stone quarries, and blue-awning transport stations.
 4. **Animated transporter sprites (`packages/web/src/renderer/sprites.ts`):**
    - Sample the **exact same quadratic Bezier road curve** as the visual road renderer so vehicles follow winding mountain paths seamlessly across hex borders.
    - Directional flip based on `facingDir`, soft elliptical ground shadow, subtle trailing dust puffs, 4-frame sinusoidal leg stride + vertical bobbing, and visible cargo packs colored by resource (`gold` Food, `brown` Wood, `grey` Stone).
