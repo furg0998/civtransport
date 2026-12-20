@@ -282,6 +282,19 @@ export class GameSimulation {
     if (hexEquals(order.origin, order.destination)) {
       return { ok: false, reason: 'Origin and destination must be different tiles' };
     }
+    const originTile = this.getTile(order.origin);
+    const originCanSupply =
+      !!originTile &&
+      (originTile.building === 'station' ||
+        (originTile.productionRate[order.cargo] ?? 0) > 0 ||
+        originTile.stockpile[order.cargo] > 0);
+    if (!originCanSupply) {
+      return {
+        ok: false,
+        reason: `Origin tile does not produce or store ${CARGO_DEFS[order.cargo].label}`,
+      };
+    }
+
     const destCity = this.getCityAt(order.destination);
     const destTile = this.getTile(order.destination);
     if (!destCity && destTile?.building !== 'station') {
