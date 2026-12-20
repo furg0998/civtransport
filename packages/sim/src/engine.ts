@@ -961,8 +961,12 @@ export class GameSimulation {
     const centerTile = this.getTile(site)!;
     centerTile.building = 'city_hall';
     centerTile.cityId = newId;
-    centerTile.roadSurface = 'dirt';
-    centerTile.roadOwner = 'public';
+    if (centerTile.roadSurface === 'none') {
+      centerTile.roadSurface = 'dirt';
+    }
+    if (centerTile.roadOwner === 'none') {
+      centerTile.roadOwner = 'public';
+    }
 
     const newTiles: HexCoord[] = [site];
     let houseCount = 0;
