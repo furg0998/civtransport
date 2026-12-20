@@ -179,6 +179,12 @@ export class AppController {
 
     window.addEventListener('keydown', (e) => {
       const k = e.key.toLowerCase();
+      if (this.spriteViewer) {
+        if (k === 'escape') {
+          this.closeSpriteViewer();
+        }
+        return;
+      }
       this.keysPressed.add(k);
       if (k === 'escape') {
         this.cancelMode();
@@ -359,19 +365,30 @@ export class AppController {
     this.refreshUI();
   }
 
+  private setMapControlsInert(inert: boolean): void {
+    for (const el of [this.hudEl, this.menuEl, this.bannerEl, this.fleetEl, this.techEl]) {
+      el.inert = inert;
+    }
+  }
+
   private openSpriteViewer(): void {
     if (this.spriteViewer) return;
+    this.keysPressed.clear();
+    this.setMapControlsInert(true);
     this.spriteViewerHostEl.classList.add('open');
     this.spriteViewer = new SpriteViewerController(this.spriteViewerHostEl, () => {
       this.closeSpriteViewer();
     });
+    this.spriteViewerHostEl.querySelector<HTMLButtonElement>('[data-action="back"]')?.focus();
   }
 
   private closeSpriteViewer(): void {
     this.spriteViewer = null;
     this.spriteViewerHostEl.classList.remove('open');
     this.spriteViewerHostEl.innerHTML = '';
+    this.setMapControlsInert(false);
     this.renderer.resize();
+    this.hudEl.querySelector<HTMLButtonElement>('[data-action="sprites"]')?.focus();
   }
 
   private showToast(msg: string): void {
