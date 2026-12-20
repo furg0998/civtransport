@@ -26,13 +26,15 @@ type DirectionMode = 'right' | 'left' | 'both';
 
 export class SpriteViewerController {
   private root: HTMLElement;
+  private onBack?: () => void;
   private zoom = 3;
   private direction: DirectionMode = 'right';
   private moving = true;
   private canvases = new Map<string, HTMLCanvasElement>();
 
-  constructor(root: HTMLElement) {
+  constructor(root: HTMLElement, onBack?: () => void) {
     this.root = root;
+    this.onBack = onBack;
     this.renderShell();
   }
 
@@ -130,6 +132,10 @@ export class SpriteViewerController {
     });
 
     this.root.querySelector('[data-action="back"]')?.addEventListener('click', () => {
+      if (this.onBack) {
+        this.onBack();
+        return;
+      }
       const url = new URL(window.location.href);
       url.searchParams.delete('sprites');
       window.location.href = url.toString();

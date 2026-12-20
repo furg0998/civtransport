@@ -15,6 +15,7 @@ import {
 } from '@civtransport/sim';
 import { hexToWorld } from '../renderer/geometry.js';
 import { WorldCanvasRenderer, type RenderOverlayState } from '../renderer/canvasRenderer.js';
+import { SpriteViewerController } from './spriteViewer.js';
 
 type InteractionMode = 'inspect' | 'build_road' | 'pick_origin' | 'pick_destination';
 
@@ -35,6 +36,8 @@ export class AppController {
   private fleetEl: HTMLElement;
   private techEl: HTMLElement;
   private toastEl: HTMLElement;
+  private spriteViewerHostEl: HTMLElement;
+  private spriteViewer: SpriteViewerController | null = null;
 
   private speed = 1;
   private paused = false;
@@ -70,6 +73,7 @@ export class AppController {
       <div class="fleet-strip" id="fleet-strip"></div>
       <div id="tech-drawer-host"></div>
       <div id="toast-host"></div>
+      <div id="sprite-viewer-host"></div>
     `;
 
     this.canvas = this.root.querySelector('#game-canvas') as HTMLCanvasElement;
@@ -79,6 +83,7 @@ export class AppController {
     this.fleetEl = this.root.querySelector('#fleet-strip') as HTMLElement;
     this.techEl = this.root.querySelector('#tech-drawer-host') as HTMLElement;
     this.toastEl = this.root.querySelector('#toast-host') as HTMLElement;
+    this.spriteViewerHostEl = this.root.querySelector('#sprite-viewer-host') as HTMLElement;
 
     this.renderer = new WorldCanvasRenderer(this.canvas, this.sim);
     this.renderer.resize();
@@ -87,6 +92,11 @@ export class AppController {
   }
 
   public tick(timeSec: number, dtSec: number): void {
+    if (this.spriteViewer) {
+      this.spriteViewer.tick(timeSec);
+      return;
+    }
+
     // Camera keyboard pan
     const panSpeed = (340 / this.renderer.camera.zoom) * dtSec;
     if (this.keysPressed.has('w') || this.keysPressed.has('arrowup')) this.renderer.camera.y -= panSpeed;
@@ -349,6 +359,21 @@ export class AppController {
     this.refreshUI();
   }
 
+  private openSpriteViewer(): void {
+    if (this.spriteViewer) return;
+    this.spriteViewerHostEl.classList.add('open');
+    this.spriteViewer = new SpriteViewerController(this.spriteViewerHostEl, () => {
+      this.closeSpriteViewer();
+    });
+  }
+
+  private closeSpriteViewer(): void {
+    this.spriteViewer = null;
+    this.spriteViewerHostEl.classList.remove('open');
+    this.spriteViewerHostEl.innerHTML = '';
+    this.renderer.resize();
+  }
+
   private showToast(msg: string): void {
     this.toastTimer = 2.6;
     this.toastEl.innerHTML = `<div class="toast">${msg}</div>`;
@@ -417,9 +442,7 @@ export class AppController {
         this.renderTechDrawer();
       });
       this.hudEl.querySelector('[data-action="sprites"]')?.addEventListener('click', () => {
-        const url = new URL(window.location.href);
-        url.searchParams.set('sprites', '1');
-        window.location.href = url.toString();
+        this.openSpriteViewer();
       });
       this.hudEl.querySelector('[data-action="quickstart"]')?.addEventListener('click', () => {
         this.runQuickStartDemo();
