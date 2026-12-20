@@ -1,0 +1,1277 @@
+import {
+  addEdge,
+  directionBetween,
+  hasEdge,
+  hexDistance,
+  hexEquals,
+  hexKey,
+  hexNeighbors,
+  oppositeDir,
+  type HexCoord,
+} from './hex.js';
+import {
+  CARGO_DEFS,
+  CITY_NAMES,
+  CIV_TECHS,
+  isRoadSurfaceAllowedOnTerrain,
+  PLAYER_TECHS,
+  ROAD_DEFS,
+  SIM_CONFIG,
+  TERRAIN_DEFS,
+  VEHICLE_DEFS,
+} from './config.js';
+import { canVehicleEnterTile, edgeTraversalCost, findRoadRoute } from './pathfinding.js';
+import type {
+  BuildableRoadSurface,
+  City,
+  CivTechId,
+  ConstructionProject,
+  HexTile,
+  PlayerTechId,
+  ResourceKind,
+  RoadSurface,
+  SimEvent,
+  SimState,
+  Vehicle,
+  VehicleKind,
+  VehicleOrder,
+} from './types.js';
+import { generateWorld } from './worldgen.js';
+
+export interface ActionResult {
+  ok: boolean;
+  reason?: string;
+  cost?: number;
+}
+
+export class GameSimulation {
+  public state: SimState;
+  private stepAccumulator = 0;
+  private monthAccumulator = 0;
+  private nextVehicleId = 1;
+  private nextProjectId = 1;
+  private nextEventId = 1;
+
+  constructor(seed = 42, radius = 8) {
+    const world = generateWorld(seed, radius);
+    this.state = {
+      seed,
+      radius,
+      elapsedSeconds: 0,
+      monthIndex: 0,
+      year: 1,
+      monthOfYear: 1,
+      playerMoney: SIM_CONFIG.STARTING_MONEY,
+      tiles: world.tiles,
+      cities: world.cities,
+      vehicles: [],
+      civTechsUnlocked: [],
+      civResearchPoints: 0,
+      civActiveResearch: 'granaries',
+      playerTechsUnlocked: [],
+      metrics: {
+        totalDeliveries: 0,
+        totalUnitsDelivered: { food: 0, wood: 0, stone: 0 },
+        totalRevenue: 0,
+        totalInfrastructureSpent: 0,
+        totalVehicleSpent: 0,
+        totalUpkeepSpent: 0,
+      },
+      recentEvents: [],
+    };
+  }
+
+  public getTile(coord: HexCoord): HexTile | undefined {
+    return this.state.tiles.get(hexKey(coord));
+  }
+
+  public getCityById(id: string | null): City | undefined {
+    if (!id) return undefined;
+    return this.state.cities.find((c) => c.id === id);
+  }
+
+  public getCityAt(coord: HexCoord): City | undefined {
+    const tile = this.getTile(coord);
+    if (!tile) return undefined;
+    if (tile.cityId) return this.getCityById(tile.cityId);
+    // Also allow delivering to a station directly adjacent to a city
+    if (tile.building === 'station') {
+      for (const n of hexNeighbors(coord)) {
+        const nt = this.getTile(n);
+        if (nt?.cityId) return this.getCityById(nt.cityId);
+      }
+    }
+    return undefined;
+  }
+
+  public hasCivTech(id: CivTechId): boolean {
+    return this.state.civTechsUnlocked.includes(id);
+  }
+
+  public hasPlayerTech(id: PlayerTechId): boolean {
+    return this.state.playerTechsUnlocked.includes(id);
+  }
+
+  public getVehicleCapacity(kind: VehicleKind): number {
+    let cap = VEHICLE_DEFS[kind].capacity;
+    if ((kind === 'donkey' || kind === 'horse') && this.hasPlayerTech('pack_saddles')) {
+      cap = Math.round(cap * 1.3);
+    }
+    if (kind === 'horse_cart' && this.hasPlayerTech('reinforced_axles')) {
+      cap = Math.round(cap * 1.35);
+    }
+    return cap;
+  }
+
+  private resolveTargetSurface(
+    tile: HexTile,
+    requestedSurface?: BuildableRoadSurface
+  ): Exclude<RoadSurface, 'none'> {
+    const tDef = TERRAIN_DEFS[tile.terrain];
+    if (tDef.requiresBridge) return 'bridge';
+    if (requestedSurface) return requestedSurface;
+    return tDef.defaultRoadSurface;
+  }
+
+  public canBuildRoadSegment(
+    from: HexCoord,
+    to: HexCoord,
+    requestedSurface?: BuildableRoadSurface
+  ): ActionResult {
+    const dir = directionBetween(from, to);
+    if (dir === -1) return { ok: false, reason: 'Tiles are not adjacent' };
+    const ta = this.getTile(from);
+    const tb = this.getTile(to);
+    if (!ta || !tb) return { ok: false, reason: 'Tile out of bounds' };
+    if (hasEdge(ta.roadMask, dir) && hasEdge(tb.roadMask, oppositeDir(dir))) {
+      return { ok: true, cost: 0 };
+    }
+
+    if (requestedSurface) {
+      const rDef = ROAD_DEFS[requestedSurface];
+      if (rDef.requiresTech && !this.hasPlayerTech(rDef.requiresTech)) {
+        return { ok: false, reason: `Research Cobblestone Roads to build ${rDef.label}` };
+      }
+      // Check terrain restrictions only on unroaded tiles that will receive the requested surface
+      const tilesToCheck = [ta, tb].filter((t) => t.roadMask === 0);
+      for (const t of tilesToCheck) {
+        if (!isRoadSurfaceAllowedOnTerrain(t.terrain, requestedSurface)) {
+          return {
+            ok: false,
+            reason: `Blocked: ${rDef.label} on ${TERRAIN_DEFS[t.terrain].label}`,
+          };
+        }
+      }
+    }
+
+    const cost = this.getRoadSegmentCost(from, to, requestedSurface);
+    return { ok: true, cost };
+  }
+
+  public getRoadSegmentCost(
+    from: HexCoord,
+    to: HexCoord,
+    requestedSurface?: BuildableRoadSurface
+  ): number {
+    const dir = directionBetween(from, to);
+    if (dir === -1) return Infinity;
+    const ta = this.getTile(from);
+    const tb = this.getTile(to);
+    if (!ta || !tb) return Infinity;
+    if (hasEdge(ta.roadMask, dir) && hasEdge(tb.roadMask, oppositeDir(dir))) {
+      return 0;
+    }
+
+    const calcTileCost = (t: HexTile): number => {
+      let c = TERRAIN_DEFS[t.terrain].roadCost;
+      if (t.terrain === 'river' && this.hasPlayerTech('timber_bridges')) {
+        c = Math.round(c * 0.6);
+      } else if (!TERRAIN_DEFS[t.terrain].requiresBridge) {
+        const surf =
+          t.roadMask !== 0 && t.roadSurface !== 'none'
+            ? t.roadSurface
+            : this.resolveTargetSurface(t, requestedSurface);
+        c = Math.round(c * ROAD_DEFS[surf].costMultiplier);
+      }
+      return c;
+    };
+
+    let cost = 0;
+    if (ta.roadMask === 0) cost += Math.round(calcTileCost(ta) * 0.5);
+    if (tb.roadMask === 0) {
+      cost += calcTileCost(tb);
+    } else {
+      // Adding a new junction edge into an existing road tile
+      cost += Math.round(calcTileCost(tb) * 0.45);
+    }
+    return Math.max(8, cost);
+  }
+
+  public connectHexes(
+    from: HexCoord,
+    to: HexCoord,
+    freePublic = false,
+    requestedSurface?: BuildableRoadSurface
+  ): ActionResult {
+    const dir = directionBetween(from, to);
+    if (dir === -1) return { ok: false, reason: 'Tiles are not adjacent' };
+    const ta = this.getTile(from);
+    const tb = this.getTile(to);
+    if (!ta || !tb) return { ok: false, reason: 'Tile out of bounds' };
+
+    if (hasEdge(ta.roadMask, dir) && hasEdge(tb.roadMask, oppositeDir(dir))) {
+      return { ok: true, cost: 0 };
+    }
+
+    if (!freePublic) {
+      const check = this.canBuildRoadSegment(from, to, requestedSurface);
+      if (!check.ok) return check;
+    }
+
+    const cost = freePublic ? 0 : this.getRoadSegmentCost(from, to, requestedSurface);
+    if (!freePublic && this.state.playerMoney < cost) {
+      return { ok: false, reason: `Need $${cost} to build road`, cost };
+    }
+
+    if (!freePublic) {
+      this.state.playerMoney -= cost;
+      this.state.metrics.totalInfrastructureSpent += cost;
+    }
+
+    const taHadRoad = ta.roadMask !== 0;
+    const tbHadRoad = tb.roadMask !== 0;
+
+    ta.roadMask = addEdge(ta.roadMask, dir);
+    tb.roadMask = addEdge(tb.roadMask, oppositeDir(dir));
+
+    const assignSurface = (t: HexTile, hadRoad: boolean) => {
+      if (!hadRoad || t.roadSurface === 'none') {
+        t.roadSurface = this.resolveTargetSurface(t, requestedSurface);
+      }
+      if (t.roadOwner === 'none') {
+        t.roadOwner = freePublic ? 'public' : 'player';
+      }
+    };
+    assignSurface(ta, taHadRoad);
+    assignSurface(tb, tbHadRoad);
+
+    if (!freePublic) {
+      for (const c of this.state.cities) {
+        const p = c.activeProject;
+        if (
+          p &&
+          p.kind === 'public_road' &&
+          p.roadFromCoord &&
+          ((hexEquals(p.roadFromCoord, from) && hexEquals(p.targetCoord, to)) ||
+            (hexEquals(p.roadFromCoord, to) && hexEquals(p.targetCoord, from)))
+        ) {
+          c.activeProject = null;
+        }
+      }
+    }
+
+    this.repathBlockedVehicles();
+    return { ok: true, cost };
+  }
+
+  public upgradeRoad(coord: HexCoord, targetSurface: 'dirt' | 'cobble'): ActionResult {
+    const tile = this.getTile(coord);
+    if (!tile || tile.roadMask === 0) {
+      return { ok: false, reason: 'No road on this tile' };
+    }
+    if (tile.roadSurface === 'bridge') {
+      return { ok: false, reason: 'Bridges cannot be upgraded' };
+    }
+    if (!isRoadSurfaceAllowedOnTerrain(tile.terrain, targetSurface)) {
+      return {
+        ok: false,
+        reason: `${TERRAIN_DEFS[tile.terrain].label} blocks ${ROAD_DEFS[targetSurface].label}`,
+      };
+    }
+    if (targetSurface === 'cobble' && !this.hasPlayerTech('cobblestone_roads')) {
+      return { ok: false, reason: 'Research Cobblestone Roads first' };
+    }
+    if (targetSurface === 'dirt' && tile.roadSurface !== 'trail') {
+      return { ok: false, reason: 'Only donkey trails can be upgraded to dirt road' };
+    }
+    if (targetSurface === 'cobble' && tile.roadSurface !== 'trail' && tile.roadSurface !== 'dirt') {
+      return { ok: false, reason: 'Already a Wide Road' };
+    }
+    const cost =
+      targetSurface === 'dirt' ? SIM_CONFIG.DIRT_UPGRADE_COST : SIM_CONFIG.COBBLE_UPGRADE_COST;
+    if (this.state.playerMoney < cost) {
+      return { ok: false, reason: `Need $${cost}`, cost };
+    }
+    this.state.playerMoney -= cost;
+    this.state.metrics.totalInfrastructureSpent += cost;
+    tile.roadSurface = targetSurface;
+    this.repathBlockedVehicles();
+    return { ok: true, cost };
+  }
+
+  public upgradeRoadToCobble(coord: HexCoord): ActionResult {
+    return this.upgradeRoad(coord, 'cobble');
+  }
+
+  public buildStation(coord: HexCoord): ActionResult {
+    const tile = this.getTile(coord);
+    if (!tile) return { ok: false, reason: 'Invalid tile' };
+    if (tile.building !== 'none') {
+      return { ok: false, reason: 'Tile already has a building' };
+    }
+    const reservedByCity = this.state.cities.some(
+      (c) =>
+        c.activeProject &&
+        c.activeProject.kind !== 'public_road' &&
+        hexEquals(c.activeProject.targetCoord, coord)
+    );
+    if (reservedByCity) {
+      return { ok: false, reason: 'Tile is reserved by an active city construction project' };
+    }
+    if (tile.terrain === 'river' || tile.terrain === 'mountain') {
+      return { ok: false, reason: 'Cannot build station on river or snow mountain' };
+    }
+    const cost = SIM_CONFIG.STATION_BUILD_COST;
+    if (this.state.playerMoney < cost) {
+      return { ok: false, reason: `Need $${cost}`, cost };
+    }
+    this.state.playerMoney -= cost;
+    this.state.metrics.totalInfrastructureSpent += cost;
+    tile.building = 'station';
+    if (tile.roadSurface === 'none') {
+      tile.roadSurface = TERRAIN_DEFS[tile.terrain].defaultRoadSurface;
+      tile.roadOwner = 'player';
+    }
+    this.pushEvent('info', `Built transport station`, coord);
+    return { ok: true, cost };
+  }
+
+  public buyVehicle(
+    kind: VehicleKind,
+    spawnCoord: HexCoord
+  ): ActionResult & { vehicle?: Vehicle } {
+    const tile = this.getTile(spawnCoord);
+    if (!tile) return { ok: false, reason: 'Invalid tile' };
+    if (tile.roadMask === 0 && tile.building === 'none') {
+      return { ok: false, reason: 'Place transporters on a road, station, or settlement' };
+    }
+    if (!canVehicleEnterTile(tile, kind)) {
+      return {
+        ok: false,
+        reason: `${VEHICLE_DEFS[kind].label} cannot operate on dirt ${TERRAIN_DEFS[tile.terrain].label} roads (upgrade to cobblestone)`,
+      };
+    }
+    const def = VEHICLE_DEFS[kind];
+    if (this.state.playerMoney < def.cost) {
+      return { ok: false, reason: `Need $${def.cost} for ${def.label}`, cost: def.cost };
+    }
+
+    this.state.playerMoney -= def.cost;
+    this.state.metrics.totalVehicleSpent += def.cost;
+
+    const id = `v-${this.nextVehicleId++}`;
+    const vehicle: Vehicle = {
+      id,
+      kind,
+      name: `${def.label} #${this.nextVehicleId - 1}`,
+      pos: { ...spawnCoord },
+      nextPos: null,
+      edgeProgress: 0,
+      facingDir: 0,
+      route: [],
+      routeIndex: 0,
+      cargoKind: null,
+      cargoAmount: 0,
+      cargoOrigin: null,
+      order: null,
+      state: 'idle',
+      stateTimer: 0,
+      tripsCompleted: 0,
+      totalEarned: 0,
+      totalUpkeepPaid: 0,
+      purchaseCost: def.cost,
+    };
+    this.state.vehicles.push(vehicle);
+    this.pushEvent('info', `Purchased ${vehicle.name}`, spawnCoord);
+    return { ok: true, cost: def.cost, vehicle };
+  }
+
+  public assignOrder(vehicleId: string, order: VehicleOrder): ActionResult {
+    const vehicle = this.state.vehicles.find((v) => v.id === vehicleId);
+    if (!vehicle) return { ok: false, reason: 'Vehicle not found' };
+    if (hexEquals(order.origin, order.destination)) {
+      return { ok: false, reason: 'Origin and destination must be different tiles' };
+    }
+    const originTile = this.getTile(order.origin);
+    const originCanSupply =
+      !!originTile &&
+      (originTile.building === 'station' ||
+        (originTile.productionRate[order.cargo] ?? 0) > 0 ||
+        originTile.stockpile[order.cargo] > 0);
+    if (!originCanSupply) {
+      return {
+        ok: false,
+        reason: `Origin tile does not produce or store ${CARGO_DEFS[order.cargo].label}`,
+      };
+    }
+
+    const destCity = this.getCityAt(order.destination);
+    const destTile = this.getTile(order.destination);
+    if (!destCity && destTile?.building !== 'station') {
+      return { ok: false, reason: 'Destination must be a city or transport station' };
+    }
+
+    const deliveryRoute = findRoadRoute(
+      this.state.tiles,
+      order.origin,
+      order.destination,
+      vehicle.kind,
+      this.state.playerTechsUnlocked
+    );
+    if (!deliveryRoute) {
+      return {
+        ok: false,
+        reason: `No valid road route for ${VEHICLE_DEFS[vehicle.kind].label} between origin and destination`,
+      };
+    }
+
+    if (vehicle.cargoAmount > 0 && vehicle.cargoKind !== order.cargo) {
+      return {
+        ok: false,
+        reason: `Cannot switch to ${CARGO_DEFS[order.cargo].label} while carrying ${vehicle.cargoAmount} ${vehicle.cargoKind}`,
+      };
+    }
+
+    vehicle.order = { ...order };
+    vehicle.nextPos = null;
+    vehicle.edgeProgress = 0;
+
+    if (vehicle.cargoAmount > 0 && vehicle.cargoKind === order.cargo) {
+      this.routeVehicleTo(vehicle, order.destination, 'to_destination');
+    } else {
+      vehicle.cargoKind = null;
+      vehicle.cargoAmount = 0;
+      vehicle.cargoOrigin = null;
+      this.routeVehicleTo(vehicle, order.origin, 'to_origin');
+    }
+    return { ok: true };
+  }
+
+  public researchPlayerTech(techId: PlayerTechId): ActionResult {
+    if (this.hasPlayerTech(techId)) {
+      return { ok: false, reason: 'Already researched' };
+    }
+    const def = PLAYER_TECHS.find((t) => t.id === techId);
+    if (!def) return { ok: false, reason: 'Unknown tech' };
+    for (const pre of def.prerequisites) {
+      if (!this.hasPlayerTech(pre as PlayerTechId)) {
+        return { ok: false, reason: 'Prerequisites not met' };
+      }
+    }
+    if (this.state.playerMoney < def.cost) {
+      return { ok: false, reason: `Need $${def.cost}`, cost: def.cost };
+    }
+    this.state.playerMoney -= def.cost;
+    this.state.playerTechsUnlocked.push(techId);
+    this.pushEvent('tech', `Unlocked Transport Tech: ${def.name}`);
+    this.repathBlockedVehicles();
+    return { ok: true, cost: def.cost };
+  }
+
+  public sponsorCivTech(): ActionResult {
+    if (!this.state.civActiveResearch) {
+      return { ok: false, reason: 'All civilisation technologies researched' };
+    }
+    const cost = SIM_CONFIG.SPONSOR_CIV_TECH_COST;
+    if (this.state.playerMoney < cost) {
+      return { ok: false, reason: `Need $${cost} to sponsor research`, cost };
+    }
+    this.state.playerMoney -= cost;
+    this.state.civResearchPoints += SIM_CONFIG.SPONSOR_CIV_TECH_POINTS;
+    this.checkCivTechCompletion();
+    return { ok: true, cost };
+  }
+
+  public previewRoute(
+    origin: HexCoord,
+    destination: HexCoord,
+    kind: VehicleKind
+  ): HexCoord[] | null {
+    const res = findRoadRoute(
+      this.state.tiles,
+      origin,
+      destination,
+      kind,
+      this.state.playerTechsUnlocked
+    );
+    return res ? res.path : null;
+  }
+
+  public step(dtSeconds: number): void {
+    if (dtSeconds <= 0) return;
+
+    const FIXED_STEP = 0.025;
+    this.stepAccumulator += dtSeconds;
+    while (this.stepAccumulator >= FIXED_STEP - 1e-9) {
+      this.stepAccumulator = Math.max(0, this.stepAccumulator - FIXED_STEP);
+      this.state.elapsedSeconds += FIXED_STEP;
+
+      // Step vehicles on a fixed timestep so throughput is identical across playback speeds
+      this.stepVehicles(FIXED_STEP);
+
+      // Step economic months on fixed interval
+      this.monthAccumulator += FIXED_STEP;
+      while (this.monthAccumulator >= SIM_CONFIG.SECONDS_PER_MONTH - 1e-9) {
+        this.monthAccumulator = Math.max(0, this.monthAccumulator - SIM_CONFIG.SECONDS_PER_MONTH);
+        this.stepMonth();
+      }
+    }
+  }
+
+  /** Fast-forward N game months in deterministic small steps (ideal for scenario tests). */
+  public simulateMonths(months: number, stepSeconds = 0.5): void {
+    const totalSeconds = months * SIM_CONFIG.SECONDS_PER_MONTH;
+    let remaining = totalSeconds;
+    while (remaining > 0) {
+      const dt = Math.min(stepSeconds, remaining);
+      this.step(dt);
+      remaining -= dt;
+    }
+  }
+
+  private repathBlockedVehicles(): void {
+    for (const v of this.state.vehicles) {
+      if (v.state === 'blocked' && v.order) {
+        if (v.cargoAmount > 0) {
+          this.routeVehicleTo(v, v.order.destination, 'to_destination');
+        } else {
+          this.routeVehicleTo(v, v.order.origin, 'to_origin');
+        }
+      }
+    }
+  }
+
+  private routeVehicleTo(
+    vehicle: Vehicle,
+    target: HexCoord,
+    nextState: 'to_origin' | 'to_destination'
+  ): void {
+    if (hexEquals(vehicle.pos, target)) {
+      vehicle.route = [target];
+      vehicle.routeIndex = 0;
+      vehicle.nextPos = null;
+      vehicle.edgeProgress = 0;
+      vehicle.state = nextState === 'to_origin' ? 'loading' : 'unloading';
+      vehicle.stateTimer = this.getLoadTime(vehicle, target);
+      return;
+    }
+
+    const res = findRoadRoute(
+      this.state.tiles,
+      vehicle.pos,
+      target,
+      vehicle.kind,
+      this.state.playerTechsUnlocked
+    );
+    if (!res || res.path.length < 2) {
+      vehicle.state = 'blocked';
+      vehicle.route = [];
+      vehicle.nextPos = null;
+      return;
+    }
+
+    vehicle.route = res.path;
+    vehicle.routeIndex = 0;
+    vehicle.nextPos = res.path[1];
+    vehicle.edgeProgress = 0;
+    vehicle.facingDir = directionBetween(res.path[0], res.path[1]);
+    vehicle.state = nextState;
+  }
+
+  private getLoadTime(vehicle: Vehicle, coord: HexCoord): number {
+    let t = VEHICLE_DEFS[vehicle.kind].loadTimeSeconds;
+    const tile = this.getTile(coord);
+    if (tile?.building === 'station' && this.hasPlayerTech('waystation_network')) {
+      t *= 0.6;
+    }
+    return t;
+  }
+
+  private stepVehicles(dt: number): void {
+    for (const v of this.state.vehicles) {
+      if (!v.order || v.state === 'idle' || v.state === 'blocked') continue;
+
+      if (v.state === 'loading') {
+        v.stateTimer -= dt;
+        if (v.stateTimer <= 0) {
+          const loaded = this.tryLoadCargo(v, v.order.origin, v.order.cargo);
+          if (loaded > 0) {
+            v.cargoKind = v.order.cargo;
+            v.cargoAmount = loaded;
+            v.cargoOrigin = { ...v.order.origin };
+            this.routeVehicleTo(v, v.order.destination, 'to_destination');
+          } else {
+            // Wait briefly for stockpile to replenish
+            v.stateTimer = 1.0;
+          }
+        }
+        continue;
+      }
+
+      if (v.state === 'unloading') {
+        v.stateTimer -= dt;
+        if (v.stateTimer <= 0) {
+          const fullyUnloaded = this.completeDelivery(v);
+          if (!fullyUnloaded) {
+            // Relay stockpile is full; wait briefly for space to free up
+            v.stateTimer = 1.0;
+          } else if (v.order.repeat) {
+            this.routeVehicleTo(v, v.order.origin, 'to_origin');
+          } else {
+            v.order = null;
+            v.state = 'idle';
+          }
+        }
+        continue;
+      }
+
+      // Moving along route
+      if (!v.nextPos) {
+        if (v.state === 'to_origin') {
+          this.routeVehicleTo(v, v.order.origin, 'to_origin');
+        } else {
+          this.routeVehicleTo(v, v.order.destination, 'to_destination');
+        }
+        continue;
+      }
+
+      const fromTile = this.getTile(v.pos);
+      const toTile = this.getTile(v.nextPos);
+      if (!fromTile || !toTile) {
+        v.state = 'blocked';
+        continue;
+      }
+
+      const edgeCost = edgeTraversalCost(
+        fromTile,
+        toTile,
+        v.kind,
+        this.state.playerTechsUnlocked
+      );
+      const speed = VEHICLE_DEFS[v.kind].speedHexPerSec / Math.max(0.4, edgeCost);
+      v.edgeProgress += speed * dt;
+
+      if (v.edgeProgress >= 1) {
+        v.pos = { ...v.nextPos };
+        v.routeIndex += 1;
+        v.edgeProgress = 0;
+
+        if (v.routeIndex >= v.route.length - 1) {
+          v.nextPos = null;
+          if (v.state === 'to_origin') {
+            v.state = 'loading';
+            v.stateTimer = this.getLoadTime(v, v.pos);
+          } else {
+            v.state = 'unloading';
+            v.stateTimer = this.getLoadTime(v, v.pos) * 0.7;
+          }
+        } else {
+          v.nextPos = v.route[v.routeIndex + 1];
+          const dir = directionBetween(v.pos, v.nextPos);
+          if (dir !== -1) v.facingDir = dir;
+        }
+      }
+    }
+  }
+
+  private tryLoadCargo(vehicle: Vehicle, origin: HexCoord, cargo: ResourceKind): number {
+    const cap = this.getVehicleCapacity(vehicle.kind);
+    const tile = this.getTile(origin);
+    if (!tile) return 0;
+
+    let taken = Math.min(cap, Math.floor(tile.stockpile[cargo]));
+    tile.stockpile[cargo] -= taken;
+
+    // Stations can also pull cargo from adjacent resource producer tiles (never from other stations)
+    if (taken < cap && tile.building === 'station') {
+      for (const n of hexNeighbors(origin)) {
+        if (taken >= cap) break;
+        const nt = this.getTile(n);
+        if (
+          !nt ||
+          (nt.building !== 'farm' && nt.building !== 'lumber_camp' && nt.building !== 'quarry')
+        ) {
+          continue;
+        }
+        const avail = Math.floor(nt.stockpile[cargo]);
+        if (avail > 0) {
+          const pull = Math.min(cap - taken, avail);
+          nt.stockpile[cargo] -= pull;
+          taken += pull;
+        }
+      }
+    }
+
+    return taken;
+  }
+
+  /** Returns true when the vehicle is completely unloaded, false if waiting for relay space. */
+  private completeDelivery(vehicle: Vehicle): boolean {
+    if (!vehicle.order || !vehicle.cargoKind || vehicle.cargoAmount <= 0) return true;
+
+    const cargo = vehicle.cargoKind;
+    const cargoDef = CARGO_DEFS[cargo];
+    const actualOrigin = vehicle.cargoOrigin ?? vehicle.order.origin;
+    const dist = Math.max(1, hexDistance(actualOrigin, vehicle.order.destination));
+
+    const destCity = this.getCityAt(vehicle.order.destination);
+    const originTile = this.getTile(actualOrigin);
+    const destTile = this.getTile(vehicle.order.destination);
+
+    let units = vehicle.cargoAmount;
+    if (!destCity && destTile) {
+      const freeSpace = Math.max(
+        0,
+        Math.floor(SIM_CONFIG.MAX_TILE_STOCKPILE - destTile.stockpile[cargo])
+      );
+      units = Math.min(vehicle.cargoAmount, freeSpace);
+      if (units <= 0) return false;
+    }
+
+    let urgencyBonus = 1.0;
+    if (destCity) {
+      if (cargo === 'food' && destCity.foodLastSurplus < 2) {
+        urgencyBonus = 1.25;
+      } else if (
+        destCity.activeProject &&
+        (destCity.activeProject.quota[cargo] ?? 0) >
+          (destCity.activeProject.delivered[cargo] ?? 0)
+      ) {
+        urgencyBonus = 1.3;
+      }
+    }
+
+    let stationBonus = 1.0;
+    if (
+      this.hasPlayerTech('waystation_network') &&
+      (originTile?.building === 'station' || destTile?.building === 'station')
+    ) {
+      stationBonus = 1.2;
+    }
+
+    // Apply delivery to destination city, or stage cargo at a relay station (payout only on city delivery)
+    if (destCity) {
+      const payout = Math.round(
+        units * (cargoDef.basePayPerUnit + dist * cargoDef.distancePayPerUnitPerHex) *
+          urgencyBonus *
+          stationBonus
+      );
+
+      this.state.playerMoney += payout;
+      vehicle.totalEarned += payout;
+      vehicle.tripsCompleted += 1;
+      this.state.metrics.totalDeliveries += 1;
+      this.state.metrics.totalUnitsDelivered[cargo] += units;
+      this.state.metrics.totalRevenue += payout;
+
+      destCity.totalDeliveriesReceived += units;
+      // 2 civilisation wealth per 100 cargo delivered (per outline 03)
+      const civWealthGain = (units / 100) * SIM_CONFIG.CITY_WEALTH_PER_100_CARGO * 4;
+      destCity.wealth += civWealthGain;
+
+      if (cargo === 'food') {
+        destCity.foodDeliveredThisMonth += units;
+      }
+
+      if (destCity.activeProject) {
+        const needed = destCity.activeProject.quota[cargo] ?? 0;
+        const already = destCity.activeProject.delivered[cargo] ?? 0;
+        if (needed > already) {
+          destCity.activeProject.delivered[cargo] = Math.min(needed, already + units);
+        }
+      }
+
+      this.pushEvent(
+        'delivery',
+        `+$${payout} (${units} ${cargoDef.label})`,
+        vehicle.order.destination,
+        payout
+      );
+    } else if (destTile) {
+      // Staged at a relay station stockpile (bounded by verified freeSpace); paid when delivered to a city
+      destTile.stockpile[cargo] += units;
+      vehicle.tripsCompleted += 1;
+      this.pushEvent(
+        'info',
+        `Staged ${units} ${cargoDef.label} at station`,
+        vehicle.order.destination
+      );
+    }
+
+    vehicle.cargoAmount -= units;
+    if (vehicle.cargoAmount <= 0) {
+      vehicle.cargoAmount = 0;
+      vehicle.cargoKind = null;
+      vehicle.cargoOrigin = null;
+      return true;
+    }
+    return false;
+  }
+
+  private stepMonth(): void {
+    this.state.monthIndex += 1;
+    this.state.year = Math.floor(this.state.monthIndex / SIM_CONFIG.MONTHS_PER_YEAR) + 1;
+    this.state.monthOfYear = (this.state.monthIndex % SIM_CONFIG.MONTHS_PER_YEAR) + 1;
+
+    // 1. Resource tile production
+    const farmMult = this.hasCivTech('granaries') ? 1.15 : 1.0;
+    const woodMult = this.hasCivTech('forestry') ? 1.35 : 1.0;
+    const stoneMult = this.hasCivTech('masonry') ? 1.35 : 1.0;
+
+    for (const tile of this.state.tiles.values()) {
+      if (tile.productionRate.food) {
+        tile.stockpile.food = Math.min(
+          SIM_CONFIG.MAX_TILE_STOCKPILE,
+          tile.stockpile.food + tile.productionRate.food * farmMult
+        );
+      }
+      if (tile.productionRate.wood) {
+        tile.stockpile.wood = Math.min(
+          SIM_CONFIG.MAX_TILE_STOCKPILE,
+          tile.stockpile.wood + tile.productionRate.wood * woodMult
+        );
+      }
+      if (tile.productionRate.stone) {
+        tile.stockpile.stone = Math.min(
+          SIM_CONFIG.MAX_TILE_STOCKPILE,
+          tile.stockpile.stone + tile.productionRate.stone * stoneMult
+        );
+      }
+    }
+
+    // 2. Vehicle monthly upkeep
+    const cartUpkeepMult = this.hasPlayerTech('reinforced_axles') ? 0.75 : 1.0;
+    for (const v of this.state.vehicles) {
+      let upkeep = VEHICLE_DEFS[v.kind].upkeepPerMonth;
+      if (v.kind === 'horse_cart') upkeep *= cartUpkeepMult;
+      this.state.playerMoney = Math.max(0, this.state.playerMoney - upkeep);
+      v.totalUpkeepPaid += upkeep;
+      this.state.metrics.totalUpkeepSpent += upkeep;
+    }
+
+    // 3. City simulation
+    const wealthMult = this.hasCivTech('metallurgy') ? 1.25 : 1.0;
+    const buildSpeedTechMult = this.hasCivTech('masonry') ? 1.25 : 1.0;
+    const resilienceCap =
+      SIM_CONFIG.DEFAULT_RESILIENCE_CAP + (this.hasCivTech('granaries') ? 6 : 0);
+
+    let totalCivPop = 0;
+    let totalWorkshops = 0;
+
+    // Iterate over snapshot since a city may found a new city during the loop
+    const existingCities = [...this.state.cities];
+    for (const city of existingCities) {
+      city.foodResilienceCap = resilienceCap;
+      city.foodLocalProduction =
+        (9.5 + city.houseCount * 0.55) * (this.hasCivTech('granaries') ? 1.15 : 1.0);
+      city.foodDemand = city.population * 0.36;
+
+      const totalFood = city.foodLocalProduction + city.foodDeliveredThisMonth;
+      const surplus = totalFood - city.foodDemand;
+      city.foodLastSurplus = surplus;
+
+      if (surplus >= 0) {
+        // +2 months resilience per uninterrupted surplus year
+        city.foodResilienceMonths = Math.min(
+          city.foodResilienceCap,
+          city.foodResilienceMonths + SIM_CONFIG.RESILIENCE_PER_SURPLUS_YEAR / 12
+        );
+        if (city.population < city.housingCapacity) {
+          const growth =
+            0.35 +
+            Math.min(1.6, surplus * 0.14) +
+            (city.foodResilienceMonths >= 2 ? 0.25 : 0);
+          city.population = Math.min(city.housingCapacity, city.population + growth);
+        }
+      } else {
+        // Shortage consumes food resilience first before hurting population
+        const severity = Math.min(1.0, Math.abs(surplus) / Math.max(1, city.foodDemand));
+        city.foodResilienceMonths = Math.max(0, city.foodResilienceMonths - severity);
+        if (city.foodResilienceMonths <= 0) {
+          city.population = Math.max(10, city.population - 0.5);
+        }
+      }
+
+      city.foodDeliveredThisMonth = 0;
+
+      // Population-driven city wealth
+      city.wealth += (city.population * 0.16 + city.workshopCount * 3.0) * wealthMult;
+
+      // Independent city construction
+      this.stepCityConstruction(city, buildSpeedTechMult);
+
+      // Independent settlement founding
+      this.stepSettlementFounding(city);
+
+      totalCivPop += city.population;
+      totalWorkshops += city.workshopCount;
+    }
+
+    // 4. Independent Civ Tech research
+    if (this.state.civActiveResearch) {
+      this.state.civResearchPoints += totalCivPop * 0.08 + totalWorkshops * 1.4;
+      this.checkCivTechCompletion();
+    }
+  }
+
+  private stepCityConstruction(city: City, techSpeedMult: number): void {
+    if (!city.activeProject) {
+      // Decide next project independently
+      const needsHousing = city.population >= city.housingCapacity - 6;
+      if (needsHousing && city.wealth >= 28) {
+        const site = this.findCityExpansionSite(city);
+        if (site) {
+          city.wealth -= 28;
+          city.activeProject = {
+            id: `proj-${this.nextProjectId++}`,
+            kind: 'house',
+            targetCoord: site,
+            totalMonths: 12,
+            progressMonths: 0,
+            quota: { wood: 24 },
+            delivered: { wood: 0 },
+          };
+        }
+      } else if (
+        city.houseCount >= 3 &&
+        city.workshopCount < Math.floor(city.houseCount / 2) &&
+        city.wealth >= 48
+      ) {
+        const site = this.findCityExpansionSite(city);
+        if (site) {
+          city.wealth -= 48;
+          city.activeProject = {
+            id: `proj-${this.nextProjectId++}`,
+            kind: 'workshop',
+            targetCoord: site,
+            totalMonths: 18,
+            progressMonths: 0,
+            quota: { wood: 24, stone: 18 },
+            delivered: { wood: 0, stone: 0 },
+          };
+        }
+      } else if (city.wealth >= 40) {
+        const roadSite = this.findPublicRoadStep(city);
+        if (roadSite) {
+          city.wealth -= 18;
+          city.activeProject = {
+            id: `proj-${this.nextProjectId++}`,
+            kind: 'public_road',
+            targetCoord: roadSite.to,
+            roadFromCoord: roadSite.from,
+            totalMonths: 6,
+            progressMonths: 0,
+            quota: { stone: 14 },
+            delivered: { stone: 0 },
+          };
+        }
+      }
+      return;
+    }
+
+    const proj = city.activeProject;
+    if (proj.kind === 'public_road' && proj.roadFromCoord) {
+      const fromTile = this.getTile(proj.roadFromCoord);
+      const toTile = this.getTile(proj.targetCoord);
+      const dir = directionBetween(proj.roadFromCoord, proj.targetCoord);
+      if (
+        fromTile &&
+        toTile &&
+        dir !== -1 &&
+        hasEdge(fromTile.roadMask, dir) &&
+        hasEdge(toTile.roadMask, oppositeDir(dir))
+      ) {
+        city.activeProject = null;
+        return;
+      }
+    }
+    let totalQuota = 0;
+    let totalDelivered = 0;
+    for (const key of Object.keys(proj.quota) as ResourceKind[]) {
+      totalQuota += proj.quota[key] ?? 0;
+      totalDelivered += proj.delivered[key] ?? 0;
+    }
+    const fulfillment = totalQuota > 0 ? Math.min(1, totalDelivered / totalQuota) : 0;
+    // Delivering full quota doubles construction speed (e.g. 12 months -> 6 months)
+    const monthlyProgress = (1 + fulfillment) * techSpeedMult;
+    proj.progressMonths += monthlyProgress;
+
+    if (proj.progressMonths >= proj.totalMonths) {
+      this.completeCityProject(city, proj);
+      city.activeProject = null;
+    }
+  }
+
+  private completeCityProject(city: City, proj: ConstructionProject): void {
+    const tile = this.getTile(proj.targetCoord);
+    if (!tile) return;
+
+    if (proj.kind === 'house') {
+      if (tile.building === 'none') {
+        tile.building = 'house';
+        tile.cityId = city.id;
+        city.tiles.push({ ...proj.targetCoord });
+        city.houseCount += 1;
+        city.housingCapacity += this.hasCivTech('urban_planning') ? 15 : 12;
+        this.connectTileToCityRoad(city, proj.targetCoord);
+        this.pushEvent('construction', `${city.name} built a new house`, proj.targetCoord);
+      }
+    } else if (proj.kind === 'workshop') {
+      if (tile.building === 'none') {
+        tile.building = 'workshop';
+        tile.cityId = city.id;
+        city.tiles.push({ ...proj.targetCoord });
+        city.workshopCount += 1;
+        this.connectTileToCityRoad(city, proj.targetCoord);
+        this.pushEvent('construction', `${city.name} built a workshop`, proj.targetCoord);
+      }
+    } else if (proj.kind === 'public_road' && proj.roadFromCoord) {
+      this.connectHexes(proj.roadFromCoord, proj.targetCoord, true);
+      this.pushEvent('construction', `${city.name} extended public road`, proj.targetCoord);
+    }
+  }
+
+  private connectTileToCityRoad(city: City, target: HexCoord): void {
+    for (const n of hexNeighbors(target)) {
+      const nt = this.getTile(n);
+      if (nt && nt.cityId === city.id) {
+        this.connectHexes(n, target, true);
+        return;
+      }
+    }
+  }
+
+  private findCityExpansionSite(city: City): HexCoord | null {
+    const candidates: HexCoord[] = [];
+    const seen = new Set<string>();
+    for (const ct of city.tiles) {
+      for (const n of hexNeighbors(ct)) {
+        const k = hexKey(n);
+        if (seen.has(k)) continue;
+        seen.add(k);
+        const tile = this.getTile(n);
+        if (
+          tile &&
+          tile.building === 'none' &&
+          tile.cityId === null &&
+          TERRAIN_DEFS[tile.terrain].buildableForCity &&
+          hexDistance(n, city.center) <= 3
+        ) {
+          candidates.push(n);
+        }
+      }
+    }
+    if (candidates.length === 0) return null;
+    candidates.sort(
+      (a, b) => hexDistance(a, city.center) - hexDistance(b, city.center)
+    );
+    return candidates[0];
+  }
+
+  private findPublicRoadStep(city: City): { from: HexCoord; to: HexCoord } | null {
+    // Extend a public road one tile outward from city edge if not yet extended
+    for (const ct of city.tiles) {
+      const t = this.getTile(ct);
+      if (!t || t.roadMask === 0) continue;
+      for (const n of hexNeighbors(ct)) {
+        const nt = this.getTile(n);
+        if (
+          nt &&
+          nt.cityId === null &&
+          nt.roadMask === 0 &&
+          (nt.terrain === 'plains' || nt.terrain === 'forest')
+        ) {
+          return { from: ct, to: n };
+        }
+      }
+    }
+    return null;
+  }
+
+  private stepSettlementFounding(city: City): void {
+    if (this.state.cities.length >= SIM_CONFIG.MAX_CITIES) return;
+    if (city.population < 48 || city.wealth < 85) return;
+
+    const rate = this.hasCivTech('urban_planning') ? 14 : 9.5;
+    city.settlerProgress += rate;
+    if (city.settlerProgress < 100) return;
+
+    const site = this.findNewSettlementSite();
+    if (!site) return;
+
+    city.settlerProgress = 0;
+    city.wealth -= 65;
+
+    const newIndex = this.state.cities.length;
+    const newId = `city-${newIndex + 1}`;
+    const newName = CITY_NAMES[newIndex % CITY_NAMES.length];
+
+    const centerTile = this.getTile(site)!;
+    centerTile.building = 'city_hall';
+    centerTile.cityId = newId;
+    if (centerTile.roadSurface === 'none') {
+      centerTile.roadSurface = 'dirt';
+    }
+    if (centerTile.roadOwner === 'none') {
+      centerTile.roadOwner = 'public';
+    }
+
+    const newTiles: HexCoord[] = [site];
+    let houseCount = 0;
+
+    // Place 1 starter house beside the new settlement center
+    for (const n of hexNeighbors(site)) {
+      const nt = this.getTile(n);
+      if (
+        nt &&
+        nt.building === 'none' &&
+        nt.cityId === null &&
+        TERRAIN_DEFS[nt.terrain].buildableForCity
+      ) {
+        nt.building = 'house';
+        nt.cityId = newId;
+        this.connectHexes(site, n, true);
+        newTiles.push(n);
+        houseCount = 1;
+        break;
+      }
+    }
+
+    const newCity: City = {
+      id: newId,
+      name: newName,
+      center: site,
+      tiles: newTiles,
+      population: 16,
+      housingCapacity: 10 + houseCount * (this.hasCivTech('urban_planning') ? 15 : 12),
+      houseCount,
+      workshopCount: 0,
+      wealth: 30,
+      foodLocalProduction: 10,
+      foodDemand: 5.8,
+      foodDeliveredThisMonth: 0,
+      foodLastSurplus: 4.2,
+      foodResilienceMonths: 1.0,
+      foodResilienceCap:
+        SIM_CONFIG.DEFAULT_RESILIENCE_CAP + (this.hasCivTech('granaries') ? 6 : 0),
+      activeProject: null,
+      foundedYear: this.state.year,
+      totalDeliveriesReceived: 0,
+      settlerProgress: 0,
+    };
+
+    this.state.cities.push(newCity);
+    this.pushEvent('settlement', `New settlement founded: ${newName}!`, site);
+  }
+
+  private findNewSettlementSite(): HexCoord | null {
+    let best: HexCoord | null = null;
+    let bestScore = -Infinity;
+
+    for (const tile of this.state.tiles.values()) {
+      if (tile.terrain !== 'plains' || tile.building !== 'none' || tile.cityId !== null) {
+        continue;
+      }
+      const coord = { q: tile.q, r: tile.r };
+
+      // Keep comfortable spacing from existing cities (4..7 hexes)
+      let minDist = Infinity;
+      for (const c of this.state.cities) {
+        const d = hexDistance(coord, c.center);
+        if (d < minDist) minDist = d;
+      }
+      if (minDist < 4 || minDist > 7) continue;
+
+      // Score by nearby fertile/resource tiles & river proximity
+      let score = 0;
+      for (const other of this.state.tiles.values()) {
+        const d = hexDistance(coord, other);
+        if (d > 3) continue;
+        if (other.building === 'farm' || other.building === 'lumber_camp' || other.building === 'quarry') {
+          score += 12 - d * 2;
+        }
+        if (other.terrain === 'river' && d <= 2) score += 6;
+        if (other.terrain === 'plains' && d === 1) score += 3;
+      }
+
+      if (score > bestScore) {
+        bestScore = score;
+        best = coord;
+      }
+    }
+
+    return best;
+  }
+
+  private checkCivTechCompletion(): void {
+    const activeId = this.state.civActiveResearch;
+    if (!activeId) return;
+    const def = CIV_TECHS.find((t) => t.id === activeId);
+    if (!def) return;
+
+    if (this.state.civResearchPoints >= def.cost) {
+      this.state.civResearchPoints -= def.cost;
+      this.state.civTechsUnlocked.push(activeId);
+      if (activeId === 'urban_planning') {
+        for (const c of this.state.cities) {
+          c.housingCapacity += c.houseCount * 3;
+        }
+      }
+      this.pushEvent('tech', `Civilisation discovered ${def.name}`);
+
+      // Pick next eligible civ tech
+      const next = CIV_TECHS.find(
+        (t) =>
+          !this.state.civTechsUnlocked.includes(t.id as CivTechId) &&
+          t.prerequisites.every((p) =>
+            this.state.civTechsUnlocked.includes(p as CivTechId)
+          )
+      );
+      this.state.civActiveResearch = next ? (next.id as CivTechId) : null;
+    }
+  }
+
+  public getProsperityScore(): number {
+    const totalPop = this.state.cities.reduce((sum, c) => sum + c.population, 0);
+    const totalWealth = this.state.cities.reduce((sum, c) => sum + c.wealth, 0);
+    const avgResilience =
+      this.state.cities.reduce((sum, c) => sum + c.foodResilienceMonths, 0) /
+      Math.max(1, this.state.cities.length);
+    return Math.round(
+      totalPop * 1.5 +
+        totalWealth * 0.25 +
+        this.state.cities.length * 35 +
+        avgResilience * 12 +
+        this.state.civTechsUnlocked.length * 25
+    );
+  }
+
+  private pushEvent(
+    kind: SimEvent['kind'],
+    text: string,
+    coord?: HexCoord,
+    amount?: number
+  ): void {
+    this.state.recentEvents.push({
+      id: this.nextEventId++,
+      timeSeconds: this.state.elapsedSeconds,
+      kind,
+      coord,
+      text,
+      amount,
+    });
+    if (this.state.recentEvents.length > 40) {
+      this.state.recentEvents.shift();
+    }
+  }
+}

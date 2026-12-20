@@ -1,0 +1,170 @@
+import type { HexCoord } from './hex.js';
+
+export type TerrainType = 'plains' | 'forest' | 'hills' | 'mountain' | 'marsh' | 'river';
+
+export type ResourceKind = 'food' | 'wood' | 'stone';
+
+export type RoadSurface = 'none' | 'trail' | 'dirt' | 'cobble' | 'bridge';
+
+export type BuildableRoadSurface = 'trail' | 'dirt' | 'cobble';
+
+export type RoadOwner = 'none' | 'public' | 'player';
+
+export type BuildingKind =
+  | 'none'
+  | 'city_hall'
+  | 'house'
+  | 'farm'
+  | 'lumber_camp'
+  | 'quarry'
+  | 'station'
+  | 'workshop';
+
+export type VehicleKind = 'runner' | 'donkey' | 'horse' | 'horse_cart';
+
+export type VehicleState =
+  | 'idle'
+  | 'to_origin'
+  | 'loading'
+  | 'to_destination'
+  | 'unloading'
+  | 'blocked';
+
+export interface HexTile {
+  q: number;
+  r: number;
+  terrain: TerrainType;
+  elevation: number; // 0 = water/marsh, 1 = plains/forest, 2 = hills, 3 = mountain
+  roadMask: number; // 6-bit mask for directions 0..5
+  roadSurface: RoadSurface;
+  roadOwner: RoadOwner;
+  building: BuildingKind;
+  cityId: string | null;
+  stockpile: Record<ResourceKind, number>;
+  productionRate: Partial<Record<ResourceKind, number>>; // units per game month
+  decorSeed: number;
+}
+
+export interface ConstructionProject {
+  id: string;
+  kind: 'house' | 'workshop' | 'public_road';
+  targetCoord: HexCoord;
+  roadFromCoord?: HexCoord;
+  totalMonths: number;
+  progressMonths: number;
+  quota: Partial<Record<ResourceKind, number>>;
+  delivered: Partial<Record<ResourceKind, number>>;
+}
+
+export interface City {
+  id: string;
+  name: string;
+  center: HexCoord;
+  tiles: HexCoord[];
+  population: number;
+  housingCapacity: number;
+  houseCount: number;
+  workshopCount: number;
+  wealth: number;
+  foodLocalProduction: number;
+  foodDemand: number;
+  foodDeliveredThisMonth: number;
+  foodLastSurplus: number;
+  foodResilienceMonths: number;
+  foodResilienceCap: number;
+  activeProject: ConstructionProject | null;
+  foundedYear: number;
+  totalDeliveriesReceived: number;
+  settlerProgress: number; // 0..100, founds new city at 100
+}
+
+export interface VehicleOrder {
+  origin: HexCoord;
+  destination: HexCoord;
+  cargo: ResourceKind;
+  repeat: boolean;
+}
+
+export interface Vehicle {
+  id: string;
+  kind: VehicleKind;
+  name: string;
+  pos: HexCoord;
+  nextPos: HexCoord | null;
+  edgeProgress: number; // 0..1 along current edge
+  facingDir: number; // 0..5
+  route: HexCoord[];
+  routeIndex: number;
+  cargoKind: ResourceKind | null;
+  cargoAmount: number;
+  cargoOrigin: HexCoord | null;
+  order: VehicleOrder | null;
+  state: VehicleState;
+  stateTimer: number;
+  tripsCompleted: number;
+  totalEarned: number;
+  totalUpkeepPaid: number;
+  purchaseCost: number;
+}
+
+export type TechTrack = 'civ' | 'player';
+
+export type CivTechId =
+  | 'granaries'
+  | 'forestry'
+  | 'masonry'
+  | 'urban_planning'
+  | 'metallurgy';
+
+export type PlayerTechId =
+  | 'pack_saddles'
+  | 'timber_bridges'
+  | 'cobblestone_roads'
+  | 'reinforced_axles'
+  | 'waystation_network';
+
+export interface TechDefinition {
+  id: CivTechId | PlayerTechId;
+  track: TechTrack;
+  name: string;
+  description: string;
+  cost: number; // research points for civ, money for player
+  prerequisites: (CivTechId | PlayerTechId)[];
+}
+
+export interface SimEvent {
+  id: number;
+  timeSeconds: number;
+  kind: 'delivery' | 'construction' | 'settlement' | 'tech' | 'info';
+  coord?: HexCoord;
+  text: string;
+  amount?: number;
+}
+
+export interface EconomyMetrics {
+  totalDeliveries: number;
+  totalUnitsDelivered: Record<ResourceKind, number>;
+  totalRevenue: number;
+  totalInfrastructureSpent: number;
+  totalVehicleSpent: number;
+  totalUpkeepSpent: number;
+}
+
+export interface SimState {
+  seed: number;
+  radius: number;
+  elapsedSeconds: number;
+  monthIndex: number; // total elapsed game months
+  year: number; // 1-based
+  monthOfYear: number; // 1..12
+  playerMoney: number;
+  tiles: Map<string, HexTile>;
+  cities: City[];
+  vehicles: Vehicle[];
+  civTechsUnlocked: CivTechId[];
+  civResearchPoints: number;
+  civActiveResearch: CivTechId | null;
+  playerTechsUnlocked: PlayerTechId[];
+  metrics: EconomyMetrics;
+  recentEvents: SimEvent[];
+}
