@@ -1,0 +1,359 @@
+import {
+  directionBetween,
+  hexEquals,
+  hexKey,
+  type GameSimulation,
+  type HexCoord,
+  type HexTile,
+} from '@civtransport/sim';
+import {
+  hexCorners,
+  hexToWorld,
+  pickHexAtWorld,
+  sortTilesForPainter,
+  type Point2D,
+} from './geometry.js';
+import { drawHexBase, drawHexFeatureAndBuilding, drawHexRoads } from './terrainArt.js';
+import { drawVehicleSprite } from './sprites.js';
+
+export interface CameraState {
+  x: number;
+  y: number;
+  zoom: number;
+}
+
+export interface RenderOverlayState {
+  hoveredHex: HexCoord | null;
+  selectedHex: HexCoord | null;
+  selectedVehicleId: string | null;
+  roadAnchorHex: HexCoord | null;
+  roadCostPreview: number | null;
+  routePreview: HexCoord[] | null;
+  orderOriginHex: HexCoord | null;
+  orderMode: 'none' | 'pick_origin' | 'pick_destination';
+}
+
+interface FloatingPopup {
+  id: number;
+  x: number;
+  y: number;
+  text: string;
+  color: string;
+  age: number;
+}
+
+export class WorldCanvasRenderer {
+  private canvas: HTMLCanvasElement;
+  private ctx: CanvasRenderingContext2D;
+  private sim: GameSimulation;
+  public camera: CameraState = { x: 0, y: 0, zoom: 1.05 };
+  private sortedTiles: HexTile[] = [];
+  private popups: FloatingPopup[] = [];
+  private lastSeenEventId = 0;
+  public vehicleScreenPositions = new Map<string, Point2D>();
+
+  constructor(canvas: HTMLCanvasElement, sim: GameSimulation) {
+    this.canvas = canvas;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) throw new Error('Could not acquire 2D canvas context');
+    this.ctx = ctx;
+    this.sim = sim;
+    this.sortedTiles = sortTilesForPainter(sim.state.tiles.values());
+  }
+
+  public setSim(sim: GameSimulation): void {
+    this.sim = sim;
+    this.sortedTiles = sortTilesForPainter(sim.state.tiles.values());
+    this.popups = [];
+    this.lastSeenEventId = 0;
+  }
+
+  public resize(): void {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const rect = this.canvas.getBoundingClientRect();
+    this.canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+    this.canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+    this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  public screenToWorld(sx: number, sy: number): Point2D {
+    const rect = this.canvas.getBoundingClientRect();
+    const cx = rect.width / 2;
+    const cy = rect.height / 2;
+    return {
+      x: (sx - cx) / this.camera.zoom + this.camera.x,
+      y: (sy - cy) / this.camera.zoom + this.camera.y,
+    };
+  }
+
+  public worldToScreen(wx: number, wy: number): Point2D {
+    const rect = this.canvas.getBoundingClientRect();
+    const cx = rect.width / 2;
+    const cy = rect.height / 2;
+    return {
+      x: (wx - this.camera.x) * this.camera.zoom + cx,
+      y: (wy - this.camera.y) * this.camera.zoom + cy,
+    };
+  }
+
+  public pickHexAtScreen(sx: number, sy: number): HexCoord | null {
+    const w = this.screenToWorld(sx, sy);
+    return pickHexAtWorld(w.x, w.y, this.sortedTiles);
+  }
+
+  public pickVehicleAtScreen(sx: number, sy: number): string | null {
+    const w = this.screenToWorld(sx, sy);
+    let bestId: string | null = null;
+    let bestDist = 18 / this.camera.zoom;
+    for (const [id, pos] of this.vehicleScreenPositions.entries()) {
+      const d = Math.hypot(w.x - pos.x, w.y - pos.y);
+      if (d < bestDist) {
+        bestDist = d;
+        bestId = id;
+      }
+    }
+    return bestId;
+  }
+
+  public render(timeSec: number, dtSec: number, overlay: RenderOverlayState): void {
+    const rect = this.canvas.getBoundingClientRect();
+    const ctx = this.ctx;
+
+    // Warm parchment-sea background
+    const bg = ctx.createRadialGradient(
+      rect.width * 0.5,
+      rect.height * 0.45,
+      80,
+      rect.width * 0.5,
+      rect.height * 0.5,
+      Math.max(rect.width, rect.height) * 0.8
+    );
+    bg.addColorStop(0, '#3a6278');
+    bg.addColorStop(1, '#223e4f');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, rect.width, rect.height);
+
+    // Sync new sim events into floating popups
+    for (const ev of this.sim.state.recentEvents) {
+      if (ev.id <= this.lastSeenEventId) continue;
+      this.lastSeenEventId = ev.id;
+      if (ev.coord && (ev.kind === 'delivery' || ev.kind === 'settlement' || ev.kind === 'construction')) {
+        const tile = this.sim.getTile(ev.coord);
+        if (tile) {
+          const p = hexToWorld(tile.q, tile.r, tile.elevation);
+          this.popups.push({
+            id: ev.id,
+            x: p.x,
+            y: p.y - 24,
+            text: ev.text,
+            color:
+              ev.kind === 'delivery'
+                ? '#ffe074'
+                : ev.kind === 'settlement'
+                  ? '#9effa8'
+                  : '#b7e3ff',
+            age: 0,
+          });
+        }
+      }
+    }
+
+    ctx.save();
+    ctx.translate(rect.width / 2, rect.height / 2);
+    ctx.scale(this.camera.zoom, this.camera.zoom);
+    ctx.translate(-this.camera.x, -this.camera.y);
+
+    // Pass 1: Base terrain hexes + elevation skirts
+    for (const tile of this.sortedTiles) {
+      drawHexBase(ctx, tile, timeSec);
+    }
+
+    // Pass 2: Winding roads & bridges
+    for (const tile of this.sortedTiles) {
+      drawHexRoads(ctx, tile, this.sim.state.tiles);
+    }
+
+    // Pass 2.5: Route preview & active vehicle route highlight
+    if (overlay.routePreview && overlay.routePreview.length >= 2) {
+      this.drawRouteHighlight(ctx, overlay.routePreview, '#ffd85e');
+    } else if (overlay.selectedVehicleId) {
+      const v = this.sim.state.vehicles.find((x) => x.id === overlay.selectedVehicleId);
+      if (v && v.route.length >= 2) {
+        this.drawRouteHighlight(ctx, v.route, 'rgba(130, 224, 255, 0.85)');
+      }
+    }
+
+    // Pass 3: Terrain features (trees, snow mountains) & buildings
+    for (const tile of this.sortedTiles) {
+      drawHexFeatureAndBuilding(ctx, tile, timeSec, this.sim.state.cities);
+    }
+
+    // Pass 3.5: Active city construction scaffolding
+    for (const city of this.sim.state.cities) {
+      if (city.activeProject && city.activeProject.kind !== 'public_road') {
+        const pt = this.sim.getTile(city.activeProject.targetCoord);
+        if (pt) {
+          const p = hexToWorld(pt.q, pt.r, pt.elevation);
+          const ratio = Math.min(
+            1,
+            city.activeProject.progressMonths / city.activeProject.totalMonths
+          );
+          ctx.save();
+          ctx.strokeStyle = '#f2c14e';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y - 4, 13, -Math.PI / 2, -Math.PI / 2 + ratio * Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+    }
+
+    // Pass 4: Hover, selection, and road-build preview highlights
+    if (overlay.hoveredHex) {
+      this.drawHexOutline(ctx, overlay.hoveredHex, 'rgba(255, 248, 214, 0.7)', 2.2);
+    }
+    if (overlay.selectedHex) {
+      this.drawHexOutline(ctx, overlay.selectedHex, '#ffda6b', 3);
+    }
+    if (overlay.orderOriginHex) {
+      this.drawHexOutline(ctx, overlay.orderOriginHex, '#72f09c', 3);
+    }
+    if (overlay.roadAnchorHex) {
+      this.drawHexOutline(ctx, overlay.roadAnchorHex, '#63d8ff', 3);
+      if (
+        overlay.hoveredHex &&
+        directionBetween(overlay.roadAnchorHex, overlay.hoveredHex) !== -1
+      ) {
+        this.drawRoadBuildPreview(
+          ctx,
+          overlay.roadAnchorHex,
+          overlay.hoveredHex,
+          overlay.roadCostPreview
+        );
+      }
+    }
+
+    // Pass 5: Animated transporters
+    this.vehicleScreenPositions.clear();
+    for (const v of this.sim.state.vehicles) {
+      const wpos = drawVehicleSprite(
+        ctx,
+        v,
+        this.sim.state.tiles,
+        timeSec,
+        v.id === overlay.selectedVehicleId
+      );
+      this.vehicleScreenPositions.set(v.id, wpos);
+    }
+
+    // Pass 6: Floating delivery & milestone popups
+    for (let i = this.popups.length - 1; i >= 0; i--) {
+      const pop = this.popups[i];
+      pop.age += dtSec;
+      if (pop.age > 2.2) {
+        this.popups.splice(i, 1);
+        continue;
+      }
+      const alpha = Math.max(0, 1 - pop.age / 2.2);
+      const lift = pop.age * 18;
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.font = '700 12px system-ui, -apple-system, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = 'rgba(20, 16, 12, 0.85)';
+      ctx.fillText(pop.text, pop.x + 1, pop.y - lift + 1);
+      ctx.fillStyle = pop.color;
+      ctx.fillText(pop.text, pop.x, pop.y - lift);
+      ctx.restore();
+    }
+
+    ctx.restore();
+  }
+
+  private drawHexOutline(
+    ctx: CanvasRenderingContext2D,
+    coord: HexCoord,
+    color: string,
+    width: number
+  ): void {
+    const tile = this.sim.getTile(coord);
+    if (!tile) return;
+    const center = hexToWorld(tile.q, tile.r, tile.elevation);
+    const corners = hexCorners(center.x, center.y, 50);
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(corners[0].x, corners[0].y);
+    for (let i = 1; i < 6; i++) ctx.lineTo(corners[i].x, corners[i].y);
+    ctx.closePath();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  private drawRoadBuildPreview(
+    ctx: CanvasRenderingContext2D,
+    from: HexCoord,
+    to: HexCoord,
+    cost: number | null
+  ): void {
+    const ta = this.sim.getTile(from);
+    const tb = this.sim.getTile(to);
+    if (!ta || !tb) return;
+    const pA = hexToWorld(ta.q, ta.r, ta.elevation);
+    const pB = hexToWorld(tb.q, tb.r, tb.elevation);
+
+    ctx.save();
+    ctx.strokeStyle = '#63d8ff';
+    ctx.lineWidth = 5;
+    ctx.setLineDash([7, 5]);
+    ctx.beginPath();
+    ctx.moveTo(pA.x, pA.y);
+    ctx.lineTo(pB.x, pB.y);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    if (cost !== null) {
+      const mx = (pA.x + pB.x) / 2;
+      const my = (pA.y + pB.y) / 2 - 14;
+      const label = cost === 0 ? 'Connected' : `Road $${cost}`;
+      ctx.font = '700 11px system-ui, -apple-system, sans-serif';
+      const w = ctx.measureText(label).width + 14;
+      ctx.fillStyle = 'rgba(18, 28, 38, 0.9)';
+      ctx.beginPath();
+      ctx.roundRect(mx - w / 2, my - 9, w, 18, 9);
+      ctx.fill();
+      ctx.fillStyle = cost <= this.sim.state.playerMoney ? '#7cf7b2' : '#ff8c8c';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(label, mx, my);
+    }
+    ctx.restore();
+  }
+
+  private drawRouteHighlight(
+    ctx: CanvasRenderingContext2D,
+    route: HexCoord[],
+    color: string
+  ): void {
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 4;
+    ctx.setLineDash([8, 6]);
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    for (let i = 0; i < route.length; i++) {
+      const t = this.sim.getTile(route[i]);
+      if (!t) continue;
+      const p = hexToWorld(t.q, t.r, t.elevation);
+      if (i === 0) ctx.moveTo(p.x, p.y);
+      else ctx.lineTo(p.x, p.y);
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+}
+
+export { hexEquals };

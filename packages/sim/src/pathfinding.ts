@@ -1,0 +1,135 @@
+import {
+  hasEdge,
+  hexDistance,
+  hexEquals,
+  hexKey,
+  hexNeighbor,
+  oppositeDir,
+  type HexCoord,
+} from './hex.js';
+import { TERRAIN_DEFS, VEHICLE_DEFS } from './config.js';
+import type { HexTile, PlayerTechId, VehicleKind } from './types.js';
+
+export function canVehicleEnterTile(
+  tile: HexTile,
+  vehicleKind: VehicleKind
+): boolean {
+  const vDef = VEHICLE_DEFS[vehicleKind];
+  const tDef = TERRAIN_DEFS[tile.terrain];
+  if (tile.roadMask === 0 && tile.building === 'none') {
+    return false;
+  }
+  if (vDef.needsWideRoadOnRough && !tDef.cartAllowedOnDirt && tile.roadSurface !== 'cobble') {
+    return false;
+  }
+  return true;
+}
+
+export function edgeTraversalCost(
+  fromTile: HexTile,
+  toTile: HexTile,
+  vehicleKind: VehicleKind,
+  playerTechs: PlayerTechId[]
+): number {
+  const tDef = TERRAIN_DEFS[toTile.terrain];
+  const vDef = VEHICLE_DEFS[vehicleKind];
+  let cost = tDef.moveCost;
+
+  const speedMod = vDef.terrainSpeedMod[toTile.terrain] ?? 1.0;
+  cost = cost / speedMod;
+
+  if (toTile.roadSurface === 'cobble') {
+    cost *= 0.72; // +40% speed
+  } else if (toTile.roadSurface === 'bridge' && playerTechs.includes('timber_bridges')) {
+    cost *= 0.83;
+  }
+
+  // Slight hill climb penalty when going up elevation
+  if (toTile.elevation > fromTile.elevation) {
+    cost *= 1.15;
+  }
+
+  return cost;
+}
+
+export interface RouteResult {
+  path: HexCoord[];
+  cost: number;
+}
+
+/**
+ * A* pathfinding over the 6-bit hex road connectivity graph.
+ */
+export function findRoadRoute(
+  tiles: Map<string, HexTile>,
+  origin: HexCoord,
+  destination: HexCoord,
+  vehicleKind: VehicleKind,
+  playerTechs: PlayerTechId[]
+): RouteResult | null {
+  if (hexEquals(origin, destination)) {
+    return { path: [origin], cost: 0 };
+  }
+
+  const startKey = hexKey(origin);
+  const goalKey = hexKey(destination);
+  const startTile = tiles.get(startKey);
+  const goalTile = tiles.get(goalKey);
+  if (!startTile || !goalTile) return null;
+  if (!canVehicleEnterTile(goalTile, vehicleKind)) return null;
+
+  const openSet = new Set<string>([startKey]);
+  const cameFrom = new Map<string, string>();
+  const gScore = new Map<string, number>([[startKey, 0]]);
+  const fScore = new Map<string, number>([[startKey, hexDistance(origin, destination)]]);
+
+  while (openSet.size > 0) {
+    let currentKey = '';
+    let bestF = Infinity;
+    for (const k of openSet) {
+      const f = fScore.get(k) ?? Infinity;
+      if (f < bestF) {
+        bestF = f;
+        currentKey = k;
+      }
+    }
+
+    if (currentKey === goalKey) {
+      const path: HexCoord[] = [];
+      let curr: string | undefined = currentKey;
+      while (curr) {
+        const t = tiles.get(curr)!;
+        path.push({ q: t.q, r: t.r });
+        curr = cameFrom.get(curr);
+      }
+      path.reverse();
+      return { path, cost: gScore.get(goalKey) ?? 0 };
+    }
+
+    openSet.delete(currentKey);
+    const currentTile = tiles.get(currentKey)!;
+
+    for (let dir = 0; dir < 6; dir++) {
+      if (!hasEdge(currentTile.roadMask, dir)) continue;
+      const nextCoord = hexNeighbor(currentTile, dir);
+      const nextKey = hexKey(nextCoord);
+      const nextTile = tiles.get(nextKey);
+      if (!nextTile) continue;
+      if (!hasEdge(nextTile.roadMask, oppositeDir(dir))) continue;
+      if (!canVehicleEnterTile(nextTile, vehicleKind)) continue;
+
+      const tentativeG =
+        (gScore.get(currentKey) ?? Infinity) +
+        edgeTraversalCost(currentTile, nextTile, vehicleKind, playerTechs);
+
+      if (tentativeG < (gScore.get(nextKey) ?? Infinity)) {
+        cameFrom.set(nextKey, currentKey);
+        gScore.set(nextKey, tentativeG);
+        fScore.set(nextKey, tentativeG + hexDistance(nextCoord, destination) * 0.72);
+        openSet.add(nextKey);
+      }
+    }
+  }
+
+  return null;
+}

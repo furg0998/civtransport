@@ -1,0 +1,19 @@
+{
+  "name": "civtransport",
+  "private": true,
+  "version": "0.1.0",
+  "workspaces": [
+    "packages/sim",
+    "packages/web"
+  ],
+  "scripts": {
+    "dev": "npm run dev --workspace=@civtransport/web",
+    "build": "npm run build --workspace=@civtransport/sim && npm run build --workspace=@civtransport/web",
+    "test": "npm run test --workspace=@civtransport/sim",
+    "typecheck": "npm run typecheck --workspace=@civtransport/sim && npm run typecheck --workspace=@civtransport/web"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.3",
+    "vitest": "^3.0.5"
+  }
+}

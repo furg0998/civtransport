@@ -1,0 +1,222 @@
+import { describe, expect, it } from 'vitest';
+import {
+  GameSimulation,
+  hasEdge,
+  hexNeighbor,
+  oppositeDir,
+  type HexCoord,
+  type VehicleKind,
+} from '../src/index.js';
+
+function buildPath(sim: GameSimulation, coords: HexCoord[]): number {
+  let totalCost = 0;
+  for (let i = 0; i < coords.length - 1; i++) {
+    const res = sim.connectHexes(coords[i], coords[i + 1]);
+    expect(res.ok, `Failed connecting ${JSON.stringify(coords[i])} -> ${JSON.stringify(coords[i + 1])}: ${res.reason}`).toBe(true);
+    totalCost += res.cost ?? 0;
+  }
+  return totalCost;
+}
+
+describe('Branch 2: Simulation Variables, Economy & Tech Tree Scenarios', () => {
+  it('Scenario A: Civilisation develops independently without any player input', () => {
+    const sim = new GameSimulation(42, 8);
+    const startPop = sim.state.cities[0].population;
+    const startHouses = sim.state.cities[0].houseCount;
+
+    // Simulate 12 game years (144 months) with zero player intervention
+    sim.simulateMonths(144);
+
+    const capital = sim.state.cities[0];
+    expect(capital.population).toBeGreaterThan(startPop);
+    expect(capital.houseCount).toBeGreaterThanOrEqual(startHouses);
+    expect(sim.state.civTechsUnlocked.length).toBeGreaterThanOrEqual(1);
+    expect(sim.state.playerMoney).toBe(420); // Untouched
+    expect(sim.state.metrics.totalDeliveries).toBe(0);
+  });
+
+  it('Scenario B: Player delivering Food, Wood & Stone accelerates city growth, triggers new settlements, and turns a healthy profit', () => {
+    // Baseline without player
+    const baseline = new GameSimulation(42, 8);
+    baseline.simulateMonths(120); // 10 game years
+
+    // Player-assisted run
+    const assisted = new GameSimulation(42, 8);
+
+    // Connect Capital (0,0) -> Farm (-3,1)
+    buildPath(assisted, [
+      { q: 0, r: 0 },
+      { q: -1, r: 0 },
+      { q: -2, r: 1 },
+      { q: -3, r: 1 },
+    ]);
+
+    // Connect Capital (0,0) -> Lumber Camp (-1,-3)
+    buildPath(assisted, [
+      { q: 0, r: 0 },
+      { q: 0, r: -1 },
+      { q: 0, r: -2 },
+      { q: -1, r: -2 },
+      { q: -1, r: -3 },
+    ]);
+
+    // Connect Capital (0,0) -> Quarry (3,-2)
+    buildPath(assisted, [
+      { q: 0, r: 0 },
+      { q: 1, r: 0 },
+      { q: 2, r: -1 },
+      { q: 3, r: -2 },
+    ]);
+
+    // Buy 3 pack donkeys for food, wood, stone
+    const dFood = assisted.buyVehicle('donkey', { q: 0, r: 0 });
+    const dWood = assisted.buyVehicle('donkey', { q: 0, r: 0 });
+    expect(dFood.ok && dFood.vehicle).toBeTruthy();
+    expect(dWood.ok && dWood.vehicle).toBeTruthy();
+
+    expect(
+      assisted.assignOrder(dFood.vehicle!.id, {
+        origin: { q: -3, r: 1 },
+        destination: { q: 0, r: 0 },
+        cargo: 'food',
+        repeat: true,
+      }).ok
+    ).toBe(true);
+
+    expect(
+      assisted.assignOrder(dWood.vehicle!.id, {
+        origin: { q: -1, r: -3 },
+        destination: { q: 0, r: 0 },
+        cargo: 'wood',
+        repeat: true,
+      }).ok
+    ).toBe(true);
+
+    // Run 12 months to earn initial revenue, then add stone donkey
+    assisted.simulateMonths(12);
+    const dStone = assisted.buyVehicle('donkey', { q: 0, r: 0 });
+    expect(dStone.ok && dStone.vehicle).toBeTruthy();
+    expect(
+      assisted.assignOrder(dStone.vehicle!.id, {
+        origin: { q: 3, r: -2 },
+        destination: { q: 0, r: 0 },
+        cargo: 'stone',
+        repeat: true,
+      }).ok
+    ).toBe(true);
+
+    // Finish 10 game years total
+    assisted.simulateMonths(108);
+
+    const basePop = baseline.state.cities.reduce((s, c) => s + c.population, 0);
+    const assistedPop = assisted.state.cities.reduce((s, c) => s + c.population, 0);
+
+    expect(assistedPop).toBeGreaterThan(basePop);
+    expect(assisted.getProsperityScore()).toBeGreaterThan(baseline.getProsperityScore());
+    expect(assisted.state.cities.length).toBeGreaterThanOrEqual(2); // New settlement founded!
+    expect(assisted.state.metrics.totalUnitsDelivered.food).toBeGreaterThan(0);
+    expect(assisted.state.metrics.totalUnitsDelivered.wood).toBeGreaterThan(0);
+    expect(assisted.state.metrics.totalUnitsDelivered.stone).toBeGreaterThan(0);
+    // Player should be solidly profitable over 10 years
+    expect(assisted.state.playerMoney).toBeGreaterThan(1000);
+  });
+
+  it('Scenario C: Transporter unit economics (Runner, Donkey, Horse, Horse & Cart) all pay back profitably', () => {
+    const kinds: VehicleKind[] = ['runner', 'donkey', 'horse', 'horse_cart'];
+    const results: Record<string, { trips: number; revenue: number; net: number }> = {};
+
+    for (const kind of kinds) {
+      const sim = new GameSimulation(42, 8);
+      // Connect Capital (0,0) -> Farm (-3,1) over plains
+      buildPath(sim, [
+        { q: 0, r: 0 },
+        { q: -1, r: 0 },
+        { q: -2, r: 1 },
+        { q: -3, r: 1 },
+      ]);
+
+      const buy = sim.buyVehicle(kind, { q: 0, r: 0 });
+      expect(buy.ok && buy.vehicle).toBeTruthy();
+
+      const assign = sim.assignOrder(buy.vehicle!.id, {
+        origin: { q: -3, r: 1 },
+        destination: { q: 0, r: 0 },
+        cargo: 'food',
+        repeat: true,
+      });
+      expect(assign.ok).toBe(true);
+
+      // Run 24 game months (2 years)
+      sim.simulateMonths(24);
+      const v = buy.vehicle!;
+      const net = v.totalEarned - v.purchaseCost - v.totalUpkeepPaid;
+      results[kind] = { trips: v.tripsCompleted, revenue: v.totalEarned, net };
+
+      expect(v.tripsCompleted).toBeGreaterThan(0);
+      expect(net).toBeGreaterThan(0);
+    }
+
+    // Carts should earn more total revenue on flat plains than a single runner
+    expect(results.horse_cart.revenue).toBeGreaterThan(results.runner.revenue);
+  });
+
+  it('Scenario D: Tech tree effects (Pack Saddles, Cobblestone Roads on mountains, Granaries resilience cap)', () => {
+    const sim = new GameSimulation(42, 8);
+    sim.state.playerMoney = 1200;
+
+    // Build a mountain road to (4,-2) which is guaranteed mountain in worldgen
+    buildPath(sim, [
+      { q: 0, r: 0 },
+      { q: 1, r: 0 },
+      { q: 2, r: -1 },
+      { q: 3, r: -2 },
+      { q: 4, r: -2 },
+    ]);
+
+    // Donkey can route over dirt mountain road; Horse & Cart cannot yet
+    const donkeyRoute = sim.previewRoute({ q: 0, r: 0 }, { q: 4, r: -2 }, 'donkey');
+    const cartRouteBefore = sim.previewRoute({ q: 0, r: 0 }, { q: 4, r: -2 }, 'horse_cart');
+    expect(donkeyRoute).not.toBeNull();
+    expect(cartRouteBefore).toBeNull();
+
+    // Research Pack Saddles -> Donkey capacity increases by 30%
+    const capBefore = sim.getVehicleCapacity('donkey');
+    expect(sim.researchPlayerTech('pack_saddles').ok).toBe(true);
+    expect(sim.getVehicleCapacity('donkey')).toBeGreaterThan(capBefore);
+
+    // Research Cobblestone Roads & upgrade the mountain tile -> Cart can now traverse it!
+    expect(sim.researchPlayerTech('cobblestone_roads').ok).toBe(true);
+    expect(sim.upgradeRoadToCobble({ q: 4, r: -2 }).ok).toBe(true);
+    const cartRouteAfter = sim.previewRoute({ q: 0, r: 0 }, { q: 4, r: -2 }, 'horse_cart');
+    expect(cartRouteAfter).not.toBeNull();
+
+    // Sponsor Civ Tech until Granaries unlocks -> resilience cap jumps from 6 to 12
+    expect(sim.state.cities[0].foodResilienceCap).toBe(6);
+    sim.sponsorCivTech();
+    sim.sponsorCivTech();
+    sim.simulateMonths(1);
+    expect(sim.hasCivTech('granaries')).toBe(true);
+    expect(sim.state.cities[0].foodResilienceCap).toBe(12);
+  });
+
+  it('Scenario E: 6-bit hex road connectivity always agrees across neighboring tiles', () => {
+    const sim = new GameSimulation(42, 8);
+    buildPath(sim, [
+      { q: 0, r: 0 },
+      { q: 1, r: 0 },
+      { q: 2, r: -1 },
+      { q: 3, r: -2 },
+    ]);
+    sim.simulateMonths(36);
+
+    for (const tile of sim.state.tiles.values()) {
+      for (let dir = 0; dir < 6; dir++) {
+        if (hasEdge(tile.roadMask, dir)) {
+          const neighbor = sim.getTile(hexNeighbor(tile, dir));
+          expect(neighbor).toBeDefined();
+          expect(hasEdge(neighbor!.roadMask, oppositeDir(dir))).toBe(true);
+        }
+      }
+    }
+  });
+});
