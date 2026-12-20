@@ -427,16 +427,41 @@ export class AppController {
       { origin: { q: 3, r: -2 }, cargo: 'stone', kind: 'runner' },
     ];
 
-    // Estimate road + minimum 1 transporter cost before spending player funds
+    // Compute exact sequential road cost (accounting for tiles becoming roaded along the chain)
     let estimatedRoadCost = 0;
-    const simulatedConnected = new Set<string>();
+    const simulatedRoaded = new Set<string>();
+    const simulatedEdges = new Set<string>();
+    const tileRoadCost = (c: HexCoord): number => {
+      const t = this.sim.getTile(c);
+      if (!t) return 0;
+      let cost = TERRAIN_DEFS[t.terrain].roadCost;
+      if (t.terrain === 'river' && this.sim.hasPlayerTech('timber_bridges')) {
+        cost = Math.round(cost * 0.6);
+      }
+      return cost;
+    };
+    const isRoaded = (c: HexCoord): boolean => {
+      const k = `${c.q},${c.r}`;
+      return simulatedRoaded.has(k) || (this.sim.getTile(c)?.roadMask ?? 0) !== 0;
+    };
+
     for (const coords of roadPaths) {
       for (let i = 0; i < coords.length - 1; i++) {
-        const key = `${coords[i].q},${coords[i].r}->${coords[i + 1].q},${coords[i + 1].r}`;
-        if (simulatedConnected.has(key)) continue;
-        simulatedConnected.add(key);
-        const segCost = this.sim.getRoadSegmentCost(coords[i], coords[i + 1]);
-        if (Number.isFinite(segCost)) estimatedRoadCost += segCost;
+        const a = coords[i];
+        const b = coords[i + 1];
+        const ka = `${a.q},${a.r}`;
+        const kb = `${b.q},${b.r}`;
+        const edgeKey = ka < kb ? `${ka}|${kb}` : `${kb}|${ka}`;
+        if (simulatedEdges.has(edgeKey)) continue;
+        simulatedEdges.add(edgeKey);
+        if (this.sim.getRoadSegmentCost(a, b) === 0) continue;
+
+        let segCost = 0;
+        if (!isRoaded(a)) segCost += Math.round(tileRoadCost(a) * 0.5);
+        segCost += isRoaded(b) ? Math.round(tileRoadCost(b) * 0.45) : tileRoadCost(b);
+        estimatedRoadCost += Math.max(8, segCost);
+        simulatedRoaded.add(ka);
+        simulatedRoaded.add(kb);
       }
     }
     const minVehicleCost = Math.min(...routes.map((r) => VEHICLE_DEFS[r.kind].cost));
