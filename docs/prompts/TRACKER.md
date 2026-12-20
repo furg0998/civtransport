@@ -1,0 +1,51 @@
+# CivTransport Prompt Tracker
+
+Single source of truth for sequential, **one-prompt-per-session** development and independent OpenAI review.
+
+## Rules of Engagement
+
+1. **One prompt per session:** A new Devin session must read this file first, take **only** the single prompt currently marked `NEXT` (or `IN_PROGRESS` if resuming), and **never** roll into the following prompt automatically.
+2. **Status transitions:**
+   - `QUEUED` — Not started yet.
+   - `NEXT` — Approved by the owner to start in the next Devin session.
+   - `IN_PROGRESS` — Currently being worked on (record branch & session URL below).
+   - `READY_FOR_REVIEW` — Devin finished implementation, tests, and evidence report, opened a PR, and stopped.
+   - `CHANGES_REQUESTED` — OpenAI / owner review found issues to fix before advancing.
+   - `DONE` — Reviewed by OpenAI, accepted by the owner, and merged to `main`.
+3. **Baseline awareness:** The original prompts (`00`–`06`) were written against the initial tech demo. **`main` now already includes:**
+   - [PR #1](https://github.com/furg0998/civtransport/pull/1): Initial tech demo, headless economy sim, and docs.
+   - [PR #2](https://github.com/furg0998/civtransport/pull/2): Upgraded transporter sprites + Sprite Viewer.
+   - [PR #3](https://github.com/furg0998/civtransport/pull/3): 5 deterministic mountain variants, terrain art polish, tiered roads (`trail` / `dirt` / `cobble` / `bridge`), terrain restrictions, speed modifiers, and mountain pass overlays.
+   - `review/adversarial-development-prompts`: Original review and Prompts `00`–`06`.
+   - **Important:** Do **not** revert or strip PR #2 or PR #3 features when executing Prompts `01`–`06`; adapt those prompts to preserve tiered roads, mountain variants, and upgraded sprites.
+
+## Prompt Queue
+
+| Order | ID | Prompt | Status | Branch / PR | Commit | Evidence Report | OpenAI Review |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | `00` | [Baseline Audit (post-merge main)](./00-baseline-audit.md) | `NEXT` | — | — | `docs/evidence/stage-00-report.md` | Pending |
+| 2 | `00b` | [Smaller Hexes & Map Scale](./00b-smaller-hexes-and-map-scale.md) | `QUEUED` | — | — | `docs/evidence/stage-00b-report.md` | Pending |
+| 3 | `01` | [Per-Hex Road Geometry & Continuity](./01-road-geometry-and-continuity.md) *(preserve road tiers)* | `QUEUED` | — | — | `docs/evidence/stage-01-report.md` | Pending |
+| 4 | `02` | [Road-Building Interaction & Preview](./02-road-building-interaction.md) *(preserve road tiers)* | `QUEUED` | — | — | `docs/evidence/stage-02-report.md` | Pending |
+| 5 | `03` | [Donkey Scale & Path Following](./03-donkey-scale-and-path-following.md) *(calibrate to smaller hexes)* | `QUEUED` | — | — | `docs/evidence/stage-03-report.md` | Pending |
+| 6 | `04` | [Independent Donkey Orders](./04-independent-donkey-orders.md) | `QUEUED` | — | — | `docs/evidence/stage-04-report.md` | Pending |
+| 7 | `05` | [Civilisation & Economy Assumptions](./05-civilisation-and-economy-assumptions.md) | `QUEUED` | — | — | `docs/evidence/stage-05-report.md` | Pending |
+| 8 | `06` | [Evidence & Regression Process](./06-evidence-and-regression-process.md) | `QUEUED` | — | — | `docs/evidence/stage-06-report.md` | Pending |
+| 9 | `07` | River Barges & Wharves *(prompt TBD after `06`)* | `QUEUED` | — | — | — | Pending |
+
+> **Owner note:** `00` is marked `NEXT` so the first session can establish an updated post-PR#2/#3 baseline audit (no code changes). If you prefer to skip the audit and jump straight into code, flip `00` to `DONE (skipped)` and set `00b` to `NEXT`.
+
+## Instructions for Each New Devin Session
+
+1. Read `docs/prompts/TRACKER.md` and find the single row marked `NEXT`.
+2. Create a new branch off `main` (`devin/<timestamp>-prompt-<id>`).
+3. Update that row's status to `IN_PROGRESS` and add a row to the **Session Log** below.
+4. Read the linked prompt file in full and complete **only** that prompt's bounded scope.
+5. Run `npm run typecheck`, `npm test`, and `npm run build` (using Node v24 at `/home/ubuntu/.nvm/versions/node/v24.22.3/bin` if needed).
+6. Write the stage evidence report (`docs/evidence/stage-<id>-report.md`) with real screenshots/test outputs, update the tracker row to `READY_FOR_REVIEW` with PR link & commit SHA, open a PR targeting `main`, and **stop**.
+
+## Session Log
+
+| Date (AEDT) | Prompt ID | Devin Session | Branch / PR | Outcome | Notes |
+| --- | --- | --- | --- | --- | --- |
+| 2026-12-20 | Setup | [be100309](https://app.devin.ai/sessions/be100309b3b44ae089bd2816f7827b4c) | `main` (merged PRs #1, #2, #3 + review branch) | `DONE` | Consolidated all 4 branches and initialized `TRACKER.md` + `00b-smaller-hexes-and-map-scale.md`. |
