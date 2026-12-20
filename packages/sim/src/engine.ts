@@ -664,21 +664,21 @@ export class GameSimulation {
       stationBonus = 1.2;
     }
 
-    const payout = Math.round(
-      units * (cargoDef.basePayPerUnit + dist * cargoDef.distancePayPerUnitPerHex) *
-        urgencyBonus *
-        stationBonus
-    );
-
-    this.state.playerMoney += payout;
-    vehicle.totalEarned += payout;
-    vehicle.tripsCompleted += 1;
-    this.state.metrics.totalDeliveries += 1;
-    this.state.metrics.totalUnitsDelivered[cargo] += units;
-    this.state.metrics.totalRevenue += payout;
-
-    // Apply delivery to destination city
+    // Apply delivery to destination city, or stage cargo at a relay station (payout only on city delivery)
     if (destCity) {
+      const payout = Math.round(
+        units * (cargoDef.basePayPerUnit + dist * cargoDef.distancePayPerUnitPerHex) *
+          urgencyBonus *
+          stationBonus
+      );
+
+      this.state.playerMoney += payout;
+      vehicle.totalEarned += payout;
+      vehicle.tripsCompleted += 1;
+      this.state.metrics.totalDeliveries += 1;
+      this.state.metrics.totalUnitsDelivered[cargo] += units;
+      this.state.metrics.totalRevenue += payout;
+
       destCity.totalDeliveriesReceived += units;
       // 2 civilisation wealth per 100 cargo delivered (per outline 03)
       const civWealthGain = (units / 100) * SIM_CONFIG.CITY_WEALTH_PER_100_CARGO * 4;
@@ -695,17 +695,23 @@ export class GameSimulation {
           destCity.activeProject.delivered[cargo] = Math.min(needed, already + units);
         }
       }
-    } else if (destTile) {
-      // Dropped at a relay station stockpile (bounded by verified freeSpace)
-      destTile.stockpile[cargo] += units;
-    }
 
-    this.pushEvent(
-      'delivery',
-      `+$${payout} (${units} ${cargoDef.label})`,
-      vehicle.order.destination,
-      payout
-    );
+      this.pushEvent(
+        'delivery',
+        `+$${payout} (${units} ${cargoDef.label})`,
+        vehicle.order.destination,
+        payout
+      );
+    } else if (destTile) {
+      // Staged at a relay station stockpile (bounded by verified freeSpace); paid when delivered to a city
+      destTile.stockpile[cargo] += units;
+      vehicle.tripsCompleted += 1;
+      this.pushEvent(
+        'info',
+        `Staged ${units} ${cargoDef.label} at station`,
+        vehicle.order.destination
+      );
+    }
 
     vehicle.cargoAmount -= units;
     if (vehicle.cargoAmount <= 0) {
