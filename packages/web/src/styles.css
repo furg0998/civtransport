@@ -347,7 +347,7 @@ body,
   position: fixed;
   top: 66px;
   right: 12px;
-  width: 390px;
+  width: min(390px, calc(100vw - 24px));
   max-height: calc(100vh - 90px);
   overflow-y: auto;
   background: var(--bg-panel);
@@ -357,6 +357,13 @@ body,
   backdrop-filter: blur(12px);
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.48);
   z-index: 35;
+}
+
+@media (max-width: 760px) {
+  .tech-drawer {
+    top: 132px;
+    max-height: calc(100vh - 148px);
+  }
 }
 
 .tech-section-title {
