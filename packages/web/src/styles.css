@@ -50,17 +50,20 @@ body,
   left: 12px;
   right: 12px;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 8px 10px;
   pointer-events: none;
   z-index: 20;
 }
 
 .hud-group {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
+  max-width: 100%;
   background: var(--bg-panel);
   border: 1px solid var(--border-warm);
   border-radius: 12px;
