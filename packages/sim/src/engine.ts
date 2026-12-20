@@ -18,7 +18,7 @@ import {
   TERRAIN_DEFS,
   VEHICLE_DEFS,
 } from './config.js';
-import { edgeTraversalCost, findRoadRoute } from './pathfinding.js';
+import { canVehicleEnterTile, edgeTraversalCost, findRoadRoute } from './pathfinding.js';
 import type {
   City,
   CivTechId,
@@ -264,6 +264,12 @@ export class GameSimulation {
     if (!tile) return { ok: false, reason: 'Invalid tile' };
     if (tile.roadMask === 0 && tile.building === 'none') {
       return { ok: false, reason: 'Place transporters on a road, station, or settlement' };
+    }
+    if (!canVehicleEnterTile(tile, kind)) {
+      return {
+        ok: false,
+        reason: `${VEHICLE_DEFS[kind].label} cannot operate on dirt ${TERRAIN_DEFS[tile.terrain].label} roads (upgrade to cobblestone)`,
+      };
     }
     const def = VEHICLE_DEFS[kind];
     if (this.state.playerMoney < def.cost) {
