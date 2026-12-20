@@ -416,20 +416,44 @@ export class AppController {
   }
 
   private runQuickStartDemo(): void {
-    const build = (coords: HexCoord[]) => {
-      for (let i = 0; i < coords.length - 1; i++) {
-        this.sim.connectHexes(coords[i], coords[i + 1]);
-      }
-    };
-    build([{ q: 0, r: 0 }, { q: -1, r: 0 }, { q: -2, r: 1 }, { q: -3, r: 1 }]);
-    build([{ q: 0, r: 0 }, { q: 0, r: -1 }, { q: 0, r: -2 }, { q: -1, r: -2 }, { q: -1, r: -3 }]);
-    build([{ q: 0, r: 0 }, { q: 1, r: 0 }, { q: 2, r: -1 }, { q: 3, r: -2 }]);
-
+    const roadPaths: HexCoord[][] = [
+      [{ q: 0, r: 0 }, { q: -1, r: 0 }, { q: -2, r: 1 }, { q: -3, r: 1 }],
+      [{ q: 0, r: 0 }, { q: 0, r: -1 }, { q: 0, r: -2 }, { q: -1, r: -2 }, { q: -1, r: -3 }],
+      [{ q: 0, r: 0 }, { q: 1, r: 0 }, { q: 2, r: -1 }, { q: 3, r: -2 }],
+    ];
     const routes: { origin: HexCoord; cargo: ResourceKind; kind: VehicleKind }[] = [
       { origin: { q: -3, r: 1 }, cargo: 'food', kind: 'donkey' },
       { origin: { q: -1, r: -3 }, cargo: 'wood', kind: 'donkey' },
       { origin: { q: 3, r: -2 }, cargo: 'stone', kind: 'runner' },
     ];
+
+    // Estimate road + minimum 1 transporter cost before spending player funds
+    let estimatedRoadCost = 0;
+    const simulatedConnected = new Set<string>();
+    for (const coords of roadPaths) {
+      for (let i = 0; i < coords.length - 1; i++) {
+        const key = `${coords[i].q},${coords[i].r}->${coords[i + 1].q},${coords[i + 1].r}`;
+        if (simulatedConnected.has(key)) continue;
+        simulatedConnected.add(key);
+        const segCost = this.sim.getRoadSegmentCost(coords[i], coords[i + 1]);
+        if (Number.isFinite(segCost)) estimatedRoadCost += segCost;
+      }
+    }
+    const minVehicleCost = Math.min(...routes.map((r) => VEHICLE_DEFS[r.kind].cost));
+    if (this.sim.state.playerMoney < estimatedRoadCost + minVehicleCost) {
+      this.showToast(
+        `Need at least $${estimatedRoadCost + minVehicleCost} for Auto-Start Demo (have $${Math.round(this.sim.state.playerMoney)})`
+      );
+      return;
+    }
+
+    for (const coords of roadPaths) {
+      for (let i = 0; i < coords.length - 1; i++) {
+        this.sim.connectHexes(coords[i], coords[i + 1]);
+      }
+    }
+
+    let deployed = 0;
     for (const r of routes) {
       const bought = this.sim.buyVehicle(r.kind, { q: 0, r: 0 });
       if (bought.ok && bought.vehicle) {
@@ -439,11 +463,14 @@ export class AppController {
           cargo: r.cargo,
           repeat: true,
         });
+        deployed += 1;
       }
     }
     this.speed = 3;
     this.paused = false;
-    this.showToast('Connected Farm, Forest & Quarry with 3 starter transporters!');
+    this.showToast(
+      `Connected Farm, Forest & Quarry with ${deployed} starter transporter${deployed === 1 ? '' : 's'}!`
+    );
     this.refreshUI();
   }
 
