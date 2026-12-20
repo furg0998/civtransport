@@ -182,12 +182,30 @@ export class GameSimulation {
       return 0;
     }
 
+    const surfaceRank: Record<RoadSurface, number> = {
+      none: 0,
+      trail: 1,
+      dirt: 2,
+      cobble: 3,
+      bridge: 3,
+    };
+
     const calcTileCost = (t: HexTile): number => {
       let c = TERRAIN_DEFS[t.terrain].roadCost;
       if (t.terrain === 'river' && this.hasPlayerTech('timber_bridges')) {
         c = Math.round(c * 0.6);
       } else if (!TERRAIN_DEFS[t.terrain].requiresBridge) {
-        const surf = this.resolveTargetSurface(t, requestedSurface);
+        let surf: Exclude<RoadSurface, 'none'>;
+        if (t.roadMask !== 0 && t.roadSurface !== 'none') {
+          surf =
+            requestedSurface &&
+            isRoadSurfaceAllowedOnTerrain(t.terrain, requestedSurface) &&
+            surfaceRank[requestedSurface] > surfaceRank[t.roadSurface]
+              ? requestedSurface
+              : t.roadSurface;
+        } else {
+          surf = this.resolveTargetSurface(t, requestedSurface);
+        }
         c = Math.round(c * ROAD_DEFS[surf].costMultiplier);
       }
       return c;
