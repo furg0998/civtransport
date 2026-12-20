@@ -170,9 +170,16 @@ export class AppController {
       if (k === 'escape') {
         this.cancelMode();
       } else if (k === ' ') {
-        e.preventDefault();
-        this.paused = !this.paused;
-        this.renderHud();
+        const target = e.target as HTMLElement | null;
+        const isInteractive =
+          !!target &&
+          (target.isContentEditable ||
+            ['BUTTON', 'INPUT', 'SELECT', 'TEXTAREA', 'A'].includes(target.tagName));
+        if (!isInteractive) {
+          e.preventDefault();
+          this.paused = !this.paused;
+          this.renderHud();
+        }
       }
     });
 
