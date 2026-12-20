@@ -354,65 +354,91 @@ export class AppController {
   }
 
   private renderHud(): void {
+    if (!this.hudEl.hasChildNodes()) {
+      this.hudEl.innerHTML = `
+        <div class="hud-group">
+          <div class="hud-stat">
+            <span class="hud-label">Funds</span>
+            <span class="hud-value gold" data-hud="funds"></span>
+          </div>
+          <div class="hud-stat">
+            <span class="hud-label">Date</span>
+            <span class="hud-value" data-hud="date"></span>
+          </div>
+          <div class="hud-stat">
+            <span class="hud-label">Cities / Pop</span>
+            <span class="hud-value" data-hud="cities"></span>
+          </div>
+          <div class="hud-stat">
+            <span class="hud-label">Prosperity</span>
+            <span class="hud-value" data-hud="prosperity"></span>
+          </div>
+        </div>
+
+        <div class="hud-group">
+          <button class="hud-btn" data-action="pause">Pause</button>
+          <button class="hud-btn" data-speed="1">1x</button>
+          <button class="hud-btn" data-speed="3">3x</button>
+          <button class="hud-btn" data-speed="10">10x</button>
+          <button class="hud-btn" data-action="tech"></button>
+          <button class="hud-btn primary" data-action="quickstart" title="Build starter roads to Farm, Forest & Quarry and deploy 3 donkeys">
+            Auto-Start Demo
+          </button>
+        </div>
+      `;
+
+      this.hudEl.querySelector('[data-action="pause"]')?.addEventListener('click', () => {
+        this.paused = !this.paused;
+        this.renderHud();
+      });
+      this.hudEl.querySelectorAll('[data-speed]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          this.paused = false;
+          this.speed = Number((btn as HTMLElement).dataset.speed);
+          this.renderHud();
+        });
+      });
+      this.hudEl.querySelector('[data-action="tech"]')?.addEventListener('click', () => {
+        this.showTechDrawer = !this.showTechDrawer;
+        this.renderHud();
+        this.renderTechDrawer();
+      });
+      this.hudEl.querySelector('[data-action="quickstart"]')?.addEventListener('click', () => {
+        this.runQuickStartDemo();
+      });
+    }
+
     const s = this.sim.state;
     const totalPop = Math.round(s.cities.reduce((sum, c) => sum + c.population, 0));
     const dateStr = `Y${s.year} ${MONTH_NAMES[s.monthOfYear - 1]}`;
 
-    this.hudEl.innerHTML = `
-      <div class="hud-group">
-        <div class="hud-stat">
-          <span class="hud-label">Funds</span>
-          <span class="hud-value gold">$${Math.round(s.playerMoney)}</span>
-        </div>
-        <div class="hud-stat">
-          <span class="hud-label">Date</span>
-          <span class="hud-value">${dateStr}</span>
-        </div>
-        <div class="hud-stat">
-          <span class="hud-label">Cities / Pop</span>
-          <span class="hud-value">${s.cities.length} / ${totalPop}</span>
-        </div>
-        <div class="hud-stat">
-          <span class="hud-label">Prosperity</span>
-          <span class="hud-value">${this.sim.getProsperityScore()}</span>
-        </div>
-      </div>
+    const setText = (selector: string, text: string): void => {
+      const el = this.hudEl.querySelector(selector);
+      if (el && el.textContent !== text) el.textContent = text;
+    };
 
-      <div class="hud-group">
-        <button class="hud-btn ${this.paused ? 'active' : ''}" data-action="pause">
-          ${this.paused ? 'Paused' : 'Pause'}
-        </button>
-        <button class="hud-btn ${!this.paused && this.speed === 1 ? 'active' : ''}" data-speed="1">1x</button>
-        <button class="hud-btn ${!this.paused && this.speed === 3 ? 'active' : ''}" data-speed="3">3x</button>
-        <button class="hud-btn ${!this.paused && this.speed === 10 ? 'active' : ''}" data-speed="10">10x</button>
-        <button class="hud-btn ${this.showTechDrawer ? 'active' : ''}" data-action="tech">
-          Tech (${s.civTechsUnlocked.length + s.playerTechsUnlocked.length})
-        </button>
-        <button class="hud-btn primary" data-action="quickstart" title="Build starter roads to Farm, Forest & Quarry and deploy 3 donkeys">
-          Auto-Start Demo
-        </button>
-      </div>
-    `;
+    setText('[data-hud="funds"]', `$${Math.round(s.playerMoney)}`);
+    setText('[data-hud="date"]', dateStr);
+    setText('[data-hud="cities"]', `${s.cities.length} / ${totalPop}`);
+    setText('[data-hud="prosperity"]', `${this.sim.getProsperityScore()}`);
 
-    this.hudEl.querySelector('[data-action="pause"]')?.addEventListener('click', () => {
-      this.paused = !this.paused;
-      this.renderHud();
+    const pauseBtn = this.hudEl.querySelector('[data-action="pause"]');
+    if (pauseBtn) {
+      pauseBtn.classList.toggle('active', this.paused);
+      const label = this.paused ? 'Paused' : 'Pause';
+      if (pauseBtn.textContent !== label) pauseBtn.textContent = label;
+    }
+
+    this.hudEl.querySelectorAll<HTMLElement>('[data-speed]').forEach((btn) => {
+      btn.classList.toggle('active', !this.paused && this.speed === Number(btn.dataset.speed));
     });
-    this.hudEl.querySelectorAll('[data-speed]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        this.paused = false;
-        this.speed = Number((btn as HTMLElement).dataset.speed);
-        this.renderHud();
-      });
-    });
-    this.hudEl.querySelector('[data-action="tech"]')?.addEventListener('click', () => {
-      this.showTechDrawer = !this.showTechDrawer;
-      this.renderHud();
-      this.renderTechDrawer();
-    });
-    this.hudEl.querySelector('[data-action="quickstart"]')?.addEventListener('click', () => {
-      this.runQuickStartDemo();
-    });
+
+    const techBtn = this.hudEl.querySelector('[data-action="tech"]');
+    if (techBtn) {
+      techBtn.classList.toggle('active', this.showTechDrawer);
+      const label = `Tech (${s.civTechsUnlocked.length + s.playerTechsUnlocked.length})`;
+      if (techBtn.textContent !== label) techBtn.textContent = label;
+    }
   }
 
   private runQuickStartDemo(): void {
