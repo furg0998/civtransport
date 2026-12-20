@@ -143,6 +143,9 @@ export class GameSimulation {
     const ta = this.getTile(from);
     const tb = this.getTile(to);
     if (!ta || !tb) return { ok: false, reason: 'Tile out of bounds' };
+    if (hasEdge(ta.roadMask, dir) && hasEdge(tb.roadMask, oppositeDir(dir))) {
+      return { ok: true, cost: 0 };
+    }
 
     if (requestedSurface) {
       const rDef = ROAD_DEFS[requestedSurface];
@@ -213,13 +216,13 @@ export class GameSimulation {
     const tb = this.getTile(to);
     if (!ta || !tb) return { ok: false, reason: 'Tile out of bounds' };
 
+    if (hasEdge(ta.roadMask, dir) && hasEdge(tb.roadMask, oppositeDir(dir))) {
+      return { ok: true, cost: 0 };
+    }
+
     if (!freePublic) {
       const check = this.canBuildRoadSegment(from, to, requestedSurface);
       if (!check.ok) return check;
-    }
-
-    if (hasEdge(ta.roadMask, dir) && hasEdge(tb.roadMask, oppositeDir(dir))) {
-      return { ok: true, cost: 0 };
     }
 
     const cost = freePublic ? 0 : this.getRoadSegmentCost(from, to, requestedSurface);
