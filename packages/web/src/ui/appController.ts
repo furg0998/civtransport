@@ -18,6 +18,7 @@ import {
 } from '@civtransport/sim';
 import { hexToWorld } from '../renderer/geometry.js';
 import { WorldCanvasRenderer, type RenderOverlayState } from '../renderer/canvasRenderer.js';
+import { SpriteViewerController } from './spriteViewer.js';
 
 type InteractionMode = 'inspect' | 'build_road' | 'pick_origin' | 'pick_destination';
 
@@ -38,6 +39,8 @@ export class AppController {
   private fleetEl: HTMLElement;
   private techEl: HTMLElement;
   private toastEl: HTMLElement;
+  private spriteViewerHostEl: HTMLElement;
+  private spriteViewer: SpriteViewerController | null = null;
 
   private speed = 1;
   private paused = false;
@@ -74,6 +77,7 @@ export class AppController {
       <div class="fleet-strip" id="fleet-strip"></div>
       <div id="tech-drawer-host"></div>
       <div id="toast-host"></div>
+      <div id="sprite-viewer-host"></div>
     `;
 
     this.canvas = this.root.querySelector('#game-canvas') as HTMLCanvasElement;
@@ -83,6 +87,7 @@ export class AppController {
     this.fleetEl = this.root.querySelector('#fleet-strip') as HTMLElement;
     this.techEl = this.root.querySelector('#tech-drawer-host') as HTMLElement;
     this.toastEl = this.root.querySelector('#toast-host') as HTMLElement;
+    this.spriteViewerHostEl = this.root.querySelector('#sprite-viewer-host') as HTMLElement;
 
     this.renderer = new WorldCanvasRenderer(this.canvas, this.sim);
     this.renderer.resize();
@@ -91,6 +96,11 @@ export class AppController {
   }
 
   public tick(timeSec: number, dtSec: number): void {
+    if (this.spriteViewer) {
+      this.spriteViewer.tick(timeSec);
+      return;
+    }
+
     // Camera keyboard pan
     const panSpeed = (340 / this.renderer.camera.zoom) * dtSec;
     if (this.keysPressed.has('w') || this.keysPressed.has('arrowup')) this.renderer.camera.y -= panSpeed;
@@ -187,6 +197,12 @@ export class AppController {
 
     window.addEventListener('keydown', (e) => {
       const k = e.key.toLowerCase();
+      if (this.spriteViewer) {
+        if (k === 'escape') {
+          this.closeSpriteViewer();
+        }
+        return;
+      }
       this.keysPressed.add(k);
       if (k === 'escape') {
         this.cancelMode();
@@ -372,6 +388,32 @@ export class AppController {
     this.refreshUI();
   }
 
+  private setMapControlsInert(inert: boolean): void {
+    for (const el of [this.hudEl, this.menuEl, this.bannerEl, this.fleetEl, this.techEl]) {
+      el.inert = inert;
+    }
+  }
+
+  private openSpriteViewer(): void {
+    if (this.spriteViewer) return;
+    this.keysPressed.clear();
+    this.setMapControlsInert(true);
+    this.spriteViewerHostEl.classList.add('open');
+    this.spriteViewer = new SpriteViewerController(this.spriteViewerHostEl, () => {
+      this.closeSpriteViewer();
+    });
+    this.spriteViewerHostEl.querySelector<HTMLButtonElement>('[data-action="back"]')?.focus();
+  }
+
+  private closeSpriteViewer(): void {
+    this.spriteViewer = null;
+    this.spriteViewerHostEl.classList.remove('open');
+    this.spriteViewerHostEl.innerHTML = '';
+    this.setMapControlsInert(false);
+    this.renderer.resize();
+    this.hudEl.querySelector<HTMLButtonElement>('[data-action="sprites"]')?.focus();
+  }
+
   private showToast(msg: string): void {
     this.toastTimer = 2.6;
     this.toastEl.innerHTML = `<div class="toast">${msg}</div>`;
@@ -414,6 +456,9 @@ export class AppController {
           <button class="hud-btn" data-speed="3">3x</button>
           <button class="hud-btn" data-speed="10">10x</button>
           <button class="hud-btn" data-action="tech"></button>
+          <button class="hud-btn" data-action="sprites" title="Inspect all 4 transporter sprites up close">
+            Sprites
+          </button>
           <button class="hud-btn primary" data-action="quickstart" title="Build starter roads to Farm, Forest & Quarry and deploy 3 donkeys">
             Auto-Start Demo
           </button>
@@ -435,6 +480,9 @@ export class AppController {
         this.showTechDrawer = !this.showTechDrawer;
         this.renderHud();
         this.renderTechDrawer();
+      });
+      this.hudEl.querySelector('[data-action="sprites"]')?.addEventListener('click', () => {
+        this.openSpriteViewer();
       });
       this.hudEl.querySelector('[data-action="quickstart"]')?.addEventListener('click', () => {
         this.runQuickStartDemo();

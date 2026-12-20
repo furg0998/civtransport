@@ -14,7 +14,7 @@ import {
   type Point2D,
 } from './geometry.js';
 import { drawHexBase, drawHexFeatureAndBuilding, drawHexRoads } from './terrainArt.js';
-import { drawVehicleSprite } from './sprites.js';
+import { drawVehicleSprite, getVehicleHitBounds } from './sprites.js';
 
 export interface CameraState {
   x: number;
@@ -105,13 +105,25 @@ export class WorldCanvasRenderer {
 
   public pickVehicleAtScreen(sx: number, sy: number): string | null {
     const w = this.screenToWorld(sx, sy);
+    const pad = 4 / this.camera.zoom;
     let bestId: string | null = null;
-    let bestDist = 18 / this.camera.zoom;
-    for (const [id, pos] of this.vehicleScreenPositions.entries()) {
-      const d = Math.hypot(w.x - pos.x, w.y - pos.y);
+    let bestDist = Infinity;
+    for (const v of this.sim.state.vehicles) {
+      const pos = this.vehicleScreenPositions.get(v.id);
+      if (!pos) continue;
+      const bounds = getVehicleHitBounds(v.kind);
+      if (
+        w.x < pos.x - bounds.halfW - pad ||
+        w.x > pos.x + bounds.halfW + pad ||
+        w.y < pos.y - bounds.top - pad ||
+        w.y > pos.y + bounds.bottom + pad
+      ) {
+        continue;
+      }
+      const d = Math.hypot(w.x - pos.x, w.y - (pos.y - bounds.top * 0.45));
       if (d < bestDist) {
         bestDist = d;
-        bestId = id;
+        bestId = v.id;
       }
     }
     return bestId;
