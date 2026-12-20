@@ -182,6 +182,21 @@ export class GameSimulation {
     assignSurface(ta);
     assignSurface(tb);
 
+    if (!freePublic) {
+      for (const c of this.state.cities) {
+        const p = c.activeProject;
+        if (
+          p &&
+          p.kind === 'public_road' &&
+          p.roadFromCoord &&
+          ((hexEquals(p.roadFromCoord, from) && hexEquals(p.targetCoord, to)) ||
+            (hexEquals(p.roadFromCoord, to) && hexEquals(p.targetCoord, from)))
+        ) {
+          c.activeProject = null;
+        }
+      }
+    }
+
     this.repathBlockedVehicles();
     return { ok: true, cost };
   }
@@ -864,6 +879,21 @@ export class GameSimulation {
     }
 
     const proj = city.activeProject;
+    if (proj.kind === 'public_road' && proj.roadFromCoord) {
+      const fromTile = this.getTile(proj.roadFromCoord);
+      const toTile = this.getTile(proj.targetCoord);
+      const dir = directionBetween(proj.roadFromCoord, proj.targetCoord);
+      if (
+        fromTile &&
+        toTile &&
+        dir !== -1 &&
+        hasEdge(fromTile.roadMask, dir) &&
+        hasEdge(toTile.roadMask, oppositeDir(dir))
+      ) {
+        city.activeProject = null;
+        return;
+      }
+    }
     let totalQuota = 0;
     let totalDelivered = 0;
     for (const key of Object.keys(proj.quota) as ResourceKind[]) {
