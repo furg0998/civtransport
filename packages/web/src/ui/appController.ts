@@ -3,10 +3,13 @@ import {
   CIV_TECHS,
   directionBetween,
   GameSimulation,
+  isRoadSurfaceAllowedOnTerrain,
   PLAYER_TECHS,
+  ROAD_DEFS,
   SIM_CONFIG,
   TERRAIN_DEFS,
   VEHICLE_DEFS,
+  type BuildableRoadSurface,
   type HexCoord,
   type PlayerTechId,
   type ResourceKind,
@@ -46,6 +49,7 @@ export class AppController {
   private showTechDrawer = false;
 
   private roadAnchorHex: HexCoord | null = null;
+  private selectedRoadSurface: BuildableRoadSurface = 'dirt';
   private orderOriginHex: HexCoord | null = null;
   private orderCargo: ResourceKind = 'food';
   private orderRepeat = true;
@@ -125,13 +129,25 @@ export class AppController {
 
   private buildOverlayState(): RenderOverlayState {
     let roadCostPreview: number | null = null;
+    let roadBlockedReason: string | null = null;
+    let roadSurfaceLabel: string | null = null;
     if (
       this.mode === 'build_road' &&
       this.roadAnchorHex &&
       this.hoveredHex &&
       directionBetween(this.roadAnchorHex, this.hoveredHex) !== -1
     ) {
-      roadCostPreview = this.sim.getRoadSegmentCost(this.roadAnchorHex, this.hoveredHex);
+      const check = this.sim.canBuildRoadSegment(
+        this.roadAnchorHex,
+        this.hoveredHex,
+        this.selectedRoadSurface
+      );
+      if (check.ok) {
+        roadCostPreview = check.cost ?? null;
+        roadSurfaceLabel = ROAD_DEFS[this.selectedRoadSurface].label;
+      } else {
+        roadBlockedReason = check.reason ?? 'Blocked';
+      }
     }
 
     let routePreview: HexCoord[] | null = null;
@@ -153,6 +169,8 @@ export class AppController {
       selectedVehicleId: this.selectedVehicleId,
       roadAnchorHex: this.mode === 'build_road' ? this.roadAnchorHex : null,
       roadCostPreview,
+      roadBlockedReason,
+      roadSurfaceLabel,
       routePreview,
       orderOriginHex: this.orderOriginHex,
       orderMode:
@@ -270,12 +288,17 @@ export class AppController {
         return;
       }
       if (directionBetween(this.roadAnchorHex, clickedHex) !== -1) {
-        const res = this.sim.connectHexes(this.roadAnchorHex, clickedHex);
+        const res = this.sim.connectHexes(
+          this.roadAnchorHex,
+          clickedHex,
+          false,
+          this.selectedRoadSurface
+        );
         if (res.ok) {
           this.roadAnchorHex = clickedHex;
           this.selectedHex = clickedHex;
           if ((res.cost ?? 0) > 0) {
-            this.showToast(`Built road (-$${res.cost})`);
+            this.showToast(`Built ${ROAD_DEFS[this.selectedRoadSurface].label} (-$${res.cost})`);
           }
         } else {
           this.showToast(res.reason ?? 'Cannot build road');
@@ -596,18 +619,30 @@ export class AppController {
         </div>
       `;
     } else {
+      const surfaceLabel =
+        tile.roadSurface === 'none'
+          ? 'None'
+          : `${ROAD_DEFS[tile.roadSurface].label} (${ROAD_DEFS[tile.roadSurface].speedMultiplier}x)`;
+      const allowedLabels = terrainDef.allowedRoadSurfaces
+        .map((s) => ROAD_DEFS[s].label)
+        .join(', ');
       statsHtml = `
         <div class="tile-stats">
           <div class="stat-row"><span>Terrain</span><strong>${terrainDef.label}</strong></div>
-          <div class="stat-row"><span>Road Surface</span><strong>${tile.roadSurface}</strong></div>
-          <div class="stat-row"><span>Base Road Cost</span><strong>$${terrainDef.roadCost}</strong></div>
+          <div class="stat-row"><span>Road</span><strong>${surfaceLabel}</strong></div>
+          <div class="stat-row"><span>Allowed Roads</span><strong>${allowedLabels}</strong></div>
         </div>
       `;
     }
 
+    const canUpgradeDirt =
+      tile.roadMask > 0 &&
+      tile.roadSurface === 'trail' &&
+      isRoadSurfaceAllowedOnTerrain(tile.terrain, 'dirt');
+
     const canUpgradeCobble =
       tile.roadMask > 0 &&
-      tile.roadSurface === 'dirt' &&
+      (tile.roadSurface === 'trail' || tile.roadSurface === 'dirt') &&
       this.sim.hasPlayerTech('cobblestone_roads');
 
     const canBuildStation =
@@ -648,9 +683,17 @@ export class AppController {
               : ''
           }
           ${
+            canUpgradeDirt
+              ? `<button class="action-btn" data-ctx="upgrade_dirt" ${this.sim.state.playerMoney < SIM_CONFIG.DIRT_UPGRADE_COST ? 'disabled' : ''}>
+                  <span>Upgrade to Dirt Road</span>
+                  <span class="action-cost">$${SIM_CONFIG.DIRT_UPGRADE_COST}</span>
+                </button>`
+              : ''
+          }
+          ${
             canUpgradeCobble
               ? `<button class="action-btn" data-ctx="upgrade_cobble" ${this.sim.state.playerMoney < SIM_CONFIG.COBBLE_UPGRADE_COST ? 'disabled' : ''}>
-                  <span>Upgrade to Cobblestone</span>
+                  <span>Upgrade to Wide Road</span>
                   <span class="action-cost">$${SIM_CONFIG.COBBLE_UPGRADE_COST}</span>
                 </button>`
               : ''
@@ -701,9 +744,14 @@ export class AppController {
       this.showToast(res.ok ? 'Transport station built!' : res.reason ?? 'Cannot build');
       this.refreshUI();
     });
+    this.menuEl.querySelector('[data-ctx="upgrade_dirt"]')?.addEventListener('click', () => {
+      const res = this.sim.upgradeRoad(this.selectedHex!, 'dirt');
+      this.showToast(res.ok ? 'Upgraded to Dirt Road!' : res.reason ?? 'Cannot upgrade');
+      this.refreshUI();
+    });
     this.menuEl.querySelector('[data-ctx="upgrade_cobble"]')?.addEventListener('click', () => {
-      const res = this.sim.upgradeRoadToCobble(this.selectedHex!);
-      this.showToast(res.ok ? 'Upgraded to Cobblestone!' : res.reason ?? 'Cannot upgrade');
+      const res = this.sim.upgradeRoad(this.selectedHex!, 'cobble');
+      this.showToast(res.ok ? 'Upgraded to Wide Road!' : res.reason ?? 'Cannot upgrade');
       this.refreshUI();
     });
     this.menuEl.querySelector('[data-ctx="open_buy_vehicle"]')?.addEventListener('click', () => {
@@ -784,9 +832,17 @@ export class AppController {
     }
 
     if (this.mode === 'build_road') {
+      const hasCobble = this.sim.hasPlayerTech('cobblestone_roads');
+      const roadBtns = (['trail', 'dirt', 'cobble'] as BuildableRoadSurface[])
+        .map((surf) => {
+          const def = ROAD_DEFS[surf];
+          const locked = surf === 'cobble' && !hasCobble;
+          return `<button class="hud-btn ${this.selectedRoadSurface === surf ? 'active' : ''}" data-road-surface="${surf}" ${locked ? 'disabled title="Research Cobblestone Roads to unlock"' : `title="${def.summary}"`}>${def.label} (${def.speedMultiplier}x)</button>`;
+        })
+        .join('');
       this.bannerEl.innerHTML = `
         <div class="mode-banner">
-          <span>Road Mode: Click adjacent hexes to connect roads instantaneously</span>
+          <span>Road Mode: ${roadBtns} — click adjacent hexes</span>
           <button class="hud-btn" data-banner="done">Done (Esc)</button>
         </div>
       `;
@@ -823,6 +879,13 @@ export class AppController {
     this.bannerEl.querySelectorAll('[data-cargo]').forEach((btn) => {
       btn.addEventListener('click', () => {
         this.orderCargo = (btn as HTMLElement).dataset.cargo as ResourceKind;
+        this.renderModeBanner();
+      });
+    });
+    this.bannerEl.querySelectorAll('[data-road-surface]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this.selectedRoadSurface = (btn as HTMLElement).dataset
+          .roadSurface as BuildableRoadSurface;
         this.renderModeBanner();
       });
     });

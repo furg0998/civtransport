@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  edgeTraversalCost,
   GameSimulation,
   hasEdge,
   hexNeighbor,
@@ -218,5 +219,52 @@ describe('Branch 2: Simulation Variables, Economy & Tech Tree Scenarios', () => 
         }
       }
     }
+  });
+
+  it('Scenario F: Terrain road restrictions and speed tiers (Donkey Trail vs Dirt Road vs Wide Road)', () => {
+    const sim = new GameSimulation(42, 8);
+    sim.state.playerMoney = 1500;
+
+    // Build Dirt Road up to quarry (3,-2)
+    buildPath(sim, [
+      { q: 0, r: 0 },
+      { q: 1, r: 0 },
+      { q: 2, r: -1 },
+      { q: 3, r: -2 },
+    ]);
+
+    // Mountain (4,-2) blocks Dirt Road, but allows Donkey Trail
+    const dirtOnMountain = sim.connectHexes({ q: 3, r: -2 }, { q: 4, r: -2 }, false, 'dirt');
+    expect(dirtOnMountain.ok).toBe(false);
+
+    const trailOnMountain = sim.connectHexes({ q: 3, r: -2 }, { q: 4, r: -2 }, false, 'trail');
+    expect(trailOnMountain.ok).toBe(true);
+    expect(sim.getTile({ q: 4, r: -2 })!.roadSurface).toBe('trail');
+
+    // Upgrading mountain trail to Dirt Road is blocked
+    expect(sim.upgradeRoad({ q: 4, r: -2 }, 'dirt').ok).toBe(false);
+
+    // Donkey Trail on plains blocks Horse & Cart but allows Donkey
+    expect(sim.connectHexes({ q: 0, r: 0 }, { q: 0, r: 1 }, false, 'trail').ok).toBe(true);
+    expect(sim.getTile({ q: 0, r: 1 })!.roadSurface).toBe('trail');
+    expect(sim.previewRoute({ q: 0, r: 0 }, { q: 0, r: 1 }, 'donkey')).not.toBeNull();
+    expect(sim.previewRoute({ q: 0, r: 0 }, { q: 0, r: 1 }, 'horse_cart')).toBeNull();
+
+    // Speed hierarchy on same plains tile: trail (slowest) -> dirt -> cobble (fastest)
+    const fromTile = sim.getTile({ q: 0, r: 0 })!;
+    const plainsTile = sim.getTile({ q: 0, r: 1 })!;
+    const trailCost = edgeTraversalCost(fromTile, plainsTile, 'donkey', sim.state.playerTechsUnlocked);
+
+    expect(sim.upgradeRoad({ q: 0, r: 1 }, 'dirt').ok).toBe(true);
+    expect(sim.previewRoute({ q: 0, r: 0 }, { q: 0, r: 1 }, 'horse_cart')).not.toBeNull();
+    const dirtCost = edgeTraversalCost(fromTile, plainsTile, 'donkey', sim.state.playerTechsUnlocked);
+
+    expect(sim.researchPlayerTech('pack_saddles').ok).toBe(true);
+    expect(sim.researchPlayerTech('cobblestone_roads').ok).toBe(true);
+    expect(sim.upgradeRoad({ q: 0, r: 1 }, 'cobble').ok).toBe(true);
+    const cobbleCost = edgeTraversalCost(fromTile, plainsTile, 'donkey', sim.state.playerTechsUnlocked);
+
+    expect(trailCost).toBeGreaterThan(dirtCost);
+    expect(dirtCost).toBeGreaterThan(cobbleCost);
   });
 });

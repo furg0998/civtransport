@@ -431,18 +431,21 @@ export function drawHexRoads(
   tiles: Map<string, HexTile>
 ): void {
   if (tile.roadMask === 0) return;
+  // Mountain tiles render their winding foothill/saddle pass over the peaks in drawMountainPassOverlay
+  if (tile.terrain === 'mountain') return;
   const center = hexToWorld(tile.q, tile.r, tile.elevation);
 
+  const isTrail = tile.roadSurface === 'trail';
   const isCobble = tile.roadSurface === 'cobble';
   const isBridge = tile.roadSurface === 'bridge';
 
-  const drawPass = (stroke: string, width: number, dashed = false) => {
+  const drawPass = (stroke: string, width: number, dash?: number[]) => {
     ctx.save();
     ctx.strokeStyle = stroke;
     ctx.lineWidth = width;
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
-    if (dashed) ctx.setLineDash([4, 4]);
+    if (dash) ctx.setLineDash(dash);
 
     for (let dir = 0; dir < 6; dir++) {
       if (!hasEdge(tile.roadMask, dir)) continue;
@@ -470,13 +473,20 @@ export function drawHexRoads(
   if (isBridge) {
     drawPass('#4a321d', 13);
     drawPass('#9c7046', 9.5);
-    drawPass('#6e4a29', 7, true);
+    drawPass('#6e4a29', 7, [4, 4]);
   } else if (isCobble) {
-    drawPass('#494e54', 11.5);
-    drawPass('#a3abb2', 8);
-    drawPass('#cfd6dc', 5, true);
+    // Broad stone-curbed Wide Road (fastest, all vehicles)
+    drawPass('#3d444b', 14.5);
+    drawPass('#8c969f', 11.2);
+    drawPass('#c5ced6', 7.4, [4.5, 3.5]);
+    drawPass('#e2e8ee', 1.8, [3, 6]);
+  } else if (isTrail) {
+    // Narrow worn Donkey Trail (footpath / pack-animal track)
+    drawPass('#6a543a', 5.8);
+    drawPass('#c6ae84', 3.4);
+    drawPass('#e4d5b4', 1.5, [2.5, 4.5]);
   } else {
-    // Classic Settlers warm sandy dirt track
+    // Classic Settlers medium-width sandy Dirt Road
     drawPass('#755939', 10.5);
     drawPass('#c9ab7a', 7);
     drawPass('#dfd0a8', 2.4);
@@ -484,8 +494,20 @@ export function drawHexRoads(
 
   // Smooth central hub dot so junctions look unified
   ctx.beginPath();
-  ctx.arc(center.x, center.y, isCobble ? 4.2 : 3.6, 0, Math.PI * 2);
-  ctx.fillStyle = isBridge ? '#9c7046' : isCobble ? '#a3abb2' : '#c9ab7a';
+  ctx.arc(
+    center.x,
+    center.y,
+    isCobble ? 5.6 : isTrail ? 2.1 : 3.6,
+    0,
+    Math.PI * 2
+  );
+  ctx.fillStyle = isBridge
+    ? '#9c7046'
+    : isCobble
+      ? '#8c969f'
+      : isTrail
+        ? '#c6ae84'
+        : '#c9ab7a';
   ctx.fill();
 }
 
@@ -739,7 +761,8 @@ function drawMountainMassif(
   ctx: CanvasRenderingContext2D,
   tile: HexTile,
   x: number,
-  y: number
+  y: number,
+  tiles: Map<string, HexTile>
 ): void {
   const variant = getMountainVariant(tile);
   const s = tile.decorSeed;
@@ -1118,6 +1141,103 @@ function drawMountainMassif(
       break;
     }
   }
+
+  if (hasRoad) {
+    drawMountainPassOverlay(ctx, tile, x, y, tiles);
+  }
+}
+
+/**
+ * Draws a clearly visible winding mountain pass / donkey footpath weaving
+ * around and between the mountain peaks so players immediately see that
+ * pack animals (or wide stone switchbacks) can traverse the mountain tile.
+ */
+function drawMountainPassOverlay(
+  ctx: CanvasRenderingContext2D,
+  tile: HexTile,
+  x: number,
+  y: number,
+  tiles: Map<string, HexTile>
+): void {
+  const isCobble = tile.roadSurface === 'cobble';
+  // Pass saddle hub sits cleanly along the lower-front foothill gap in front of/between peaks
+  const passX = x;
+  const passY = y + 9;
+
+  const drawPassStroke = (stroke: string, width: number, dash?: number[]) => {
+    ctx.save();
+    ctx.strokeStyle = stroke;
+    ctx.lineWidth = width;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    if (dash) ctx.setLineDash(dash);
+
+    for (let dir = 0; dir < 6; dir++) {
+      if (!hasEdge(tile.roadMask, dir)) continue;
+      const nCoord = hexNeighbor(tile, dir);
+      const nTile = tiles.get(hexKey(nCoord));
+      const edgeSelf = hexEdgeMidpoint(x, y, dir);
+      let join: Point2D = edgeSelf;
+      if (nTile) {
+        const nCenter = hexToWorld(nTile.q, nTile.r, nTile.elevation);
+        const edgeOther = hexEdgeMidpoint(nCenter.x, nCenter.y, (dir + 3) % 6);
+        join = {
+          x: (edgeSelf.x + edgeOther.x) * 0.5,
+          y: (edgeSelf.y + edgeOther.y) * 0.5,
+        };
+      }
+      // Curve gently around the mountain shoulder toward the foothill saddle
+      const mx = (passX + join.x) * 0.5;
+      const my = (passY + join.y) * 0.5;
+      const bendX = join.y < y ? (join.x >= x ? 10 : -10) : (join.x >= x ? 4 : -4);
+      const bendY = join.y < y ? 7 : 5;
+      ctx.beginPath();
+      ctx.moveTo(passX, passY);
+      ctx.quadraticCurveTo(mx + bendX, my + bendY, join.x, join.y);
+      ctx.stroke();
+    }
+    ctx.restore();
+  };
+
+  if (isCobble) {
+    // Engineered stone-walled mountain causeway
+    drawPassStroke('#3b4249', 11.5);
+    drawPassStroke('#939da6', 8.2);
+    drawPassStroke('#d0d8e0', 4.8, [4, 3.5]);
+  } else {
+    // Charming narrow sandy donkey trail weaving around the peaks
+    drawPassStroke('#5b462e', 6.2);
+    drawPassStroke('#d4ba8b', 3.6);
+    drawPassStroke('#efe2c4', 1.6, [2.5, 4]);
+  }
+
+  // Smooth central pass hub so junctions look unified
+  ctx.beginPath();
+  ctx.arc(passX, passY, isCobble ? 4.4 : 2.3, 0, Math.PI * 2);
+  ctx.fillStyle = isCobble ? '#939da6' : '#d4ba8b';
+  ctx.fill();
+
+  // Tiny wooden switchback stake / stone cairn beside the mountain pass
+  const mx = passX + 6;
+  const my = passY - 2;
+  if (isCobble) {
+    ctx.fillStyle = '#bcc5ce';
+    ctx.fillRect(mx - 2, my - 2.5, 4, 3.5);
+    ctx.strokeStyle = '#3f474f';
+    ctx.lineWidth = 0.8;
+    ctx.strokeRect(mx - 2, my - 2.5, 4, 3.5);
+  } else {
+    ctx.strokeStyle = '#5c3c22';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(mx, my + 1);
+    ctx.lineTo(mx, my - 4.5);
+    ctx.stroke();
+    ctx.fillStyle = '#e7d5a8';
+    ctx.beginPath();
+    ctx.arc(mx, my - 4.5, 1.1, 0, Math.PI * 2);
+    ctx.fill();
+  }
 }
 
 function drawMarshReeds(
@@ -1212,14 +1332,15 @@ export function drawHexFeatureAndBuilding(
   ctx: CanvasRenderingContext2D,
   tile: HexTile,
   timeSec: number,
-  cities: City[]
+  cities: City[],
+  tiles: Map<string, HexTile>
 ): void {
   const center = hexToWorld(tile.q, tile.r, tile.elevation);
   const { x, y } = center;
 
   // Multi-variant Settlers-style mountain massifs
   if (tile.terrain === 'mountain') {
-    drawMountainMassif(ctx, tile, x, y);
+    drawMountainMassif(ctx, tile, x, y, tiles);
     return;
   }
 

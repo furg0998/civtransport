@@ -28,6 +28,8 @@ export interface RenderOverlayState {
   selectedVehicleId: string | null;
   roadAnchorHex: HexCoord | null;
   roadCostPreview: number | null;
+  roadBlockedReason: string | null;
+  roadSurfaceLabel: string | null;
   routePreview: HexCoord[] | null;
   orderOriginHex: HexCoord | null;
   orderMode: 'none' | 'pick_origin' | 'pick_destination';
@@ -185,7 +187,7 @@ export class WorldCanvasRenderer {
 
     // Pass 3: Terrain features (trees, snow mountains) & buildings
     for (const tile of this.sortedTiles) {
-      drawHexFeatureAndBuilding(ctx, tile, timeSec, this.sim.state.cities);
+      drawHexFeatureAndBuilding(ctx, tile, timeSec, this.sim.state.cities, this.sim.state.tiles);
     }
 
     // Pass 3.5: Active city construction scaffolding
@@ -229,7 +231,9 @@ export class WorldCanvasRenderer {
           ctx,
           overlay.roadAnchorHex,
           overlay.hoveredHex,
-          overlay.roadCostPreview
+          overlay.roadCostPreview,
+          overlay.roadBlockedReason,
+          overlay.roadSurfaceLabel
         );
       }
     }
@@ -296,16 +300,19 @@ export class WorldCanvasRenderer {
     ctx: CanvasRenderingContext2D,
     from: HexCoord,
     to: HexCoord,
-    cost: number | null
+    cost: number | null,
+    blockedReason: string | null,
+    surfaceLabel: string | null
   ): void {
     const ta = this.sim.getTile(from);
     const tb = this.sim.getTile(to);
     if (!ta || !tb) return;
     const pA = hexToWorld(ta.q, ta.r, ta.elevation);
     const pB = hexToWorld(tb.q, tb.r, tb.elevation);
+    const blocked = !!blockedReason;
 
     ctx.save();
-    ctx.strokeStyle = '#63d8ff';
+    ctx.strokeStyle = blocked ? '#ff7a7a' : '#63d8ff';
     ctx.lineWidth = 5;
     ctx.setLineDash([7, 5]);
     ctx.beginPath();
@@ -314,17 +321,28 @@ export class WorldCanvasRenderer {
     ctx.stroke();
     ctx.setLineDash([]);
 
-    if (cost !== null) {
-      const mx = (pA.x + pB.x) / 2;
-      const my = (pA.y + pB.y) / 2 - 14;
-      const label = cost === 0 ? 'Connected' : `Road $${cost}`;
+    const mx = (pA.x + pB.x) / 2;
+    const my = (pA.y + pB.y) / 2 - 14;
+    let label: string | null = null;
+    if (blockedReason) {
+      label = blockedReason;
+    } else if (cost !== null) {
+      const prefix = surfaceLabel ?? 'Road';
+      label = cost === 0 ? 'Connected' : `${prefix} $${cost}`;
+    }
+
+    if (label) {
       ctx.font = '700 11px system-ui, -apple-system, sans-serif';
       const w = ctx.measureText(label).width + 14;
-      ctx.fillStyle = 'rgba(18, 28, 38, 0.9)';
+      ctx.fillStyle = blocked ? 'rgba(54, 18, 18, 0.92)' : 'rgba(18, 28, 38, 0.9)';
       ctx.beginPath();
       ctx.roundRect(mx - w / 2, my - 9, w, 18, 9);
       ctx.fill();
-      ctx.fillStyle = cost <= this.sim.state.playerMoney ? '#7cf7b2' : '#ff8c8c';
+      ctx.fillStyle = blocked
+        ? '#ff9d9d'
+        : cost !== null && cost <= this.sim.state.playerMoney
+          ? '#7cf7b2'
+          : '#ff8c8c';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(label, mx, my);

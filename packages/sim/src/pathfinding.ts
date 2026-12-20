@@ -7,7 +7,7 @@ import {
   oppositeDir,
   type HexCoord,
 } from './hex.js';
-import { TERRAIN_DEFS, VEHICLE_DEFS } from './config.js';
+import { ROAD_DEFS, TERRAIN_DEFS, VEHICLE_DEFS } from './config.js';
 import type { HexTile, PlayerTechId, VehicleKind } from './types.js';
 
 export function canVehicleEnterTile(
@@ -19,8 +19,13 @@ export function canVehicleEnterTile(
   if (tile.roadMask === 0 && tile.building === 'none') {
     return false;
   }
-  if (vDef.needsWideRoadOnRough && !tDef.cartAllowedOnDirt && tile.roadSurface !== 'cobble') {
-    return false;
+  if (vDef.needsWideRoadOnRough) {
+    if (tile.roadSurface === 'trail') {
+      return false;
+    }
+    if (!tDef.cartAllowedOnDirt && tile.roadSurface !== 'cobble') {
+      return false;
+    }
   }
   return true;
 }
@@ -38,10 +43,13 @@ export function edgeTraversalCost(
   const speedMod = vDef.terrainSpeedMod[toTile.terrain] ?? 1.0;
   cost = cost / speedMod;
 
-  if (toTile.roadSurface === 'cobble') {
-    cost *= 0.72; // +40% speed
-  } else if (toTile.roadSurface === 'bridge' && playerTechs.includes('timber_bridges')) {
-    cost *= 0.83;
+  if (toTile.roadSurface !== 'none') {
+    const rDef = ROAD_DEFS[toTile.roadSurface];
+    let surfaceSpeed = rDef.speedMultiplier;
+    if (toTile.roadSurface === 'bridge' && playerTechs.includes('timber_bridges')) {
+      surfaceSpeed *= 1.2;
+    }
+    cost = cost / surfaceSpeed;
   }
 
   // Slight hill climb penalty when going up elevation

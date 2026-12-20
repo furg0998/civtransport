@@ -4,7 +4,9 @@ export type TerrainType = 'plains' | 'forest' | 'hills' | 'mountain' | 'marsh' |
 
 export type ResourceKind = 'food' | 'wood' | 'stone';
 
-export type RoadSurface = 'none' | 'dirt' | 'cobble' | 'bridge';
+export type RoadSurface = 'none' | 'trail' | 'dirt' | 'cobble' | 'bridge';
+
+export type BuildableRoadSurface = 'trail' | 'dirt' | 'cobble';
 
 export type RoadOwner = 'none' | 'public' | 'player';
 
