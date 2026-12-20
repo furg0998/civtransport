@@ -152,8 +152,8 @@ export class GameSimulation {
       if (rDef.requiresTech && !this.hasPlayerTech(rDef.requiresTech)) {
         return { ok: false, reason: `Research Cobblestone Roads to build ${rDef.label}` };
       }
-      // Check terrain restrictions on destination tile (and origin tile if it doesn't yet have a road)
-      const tilesToCheck = ta.roadMask === 0 ? [ta, tb] : [tb];
+      // Check terrain restrictions only on unroaded tiles that will receive the requested surface
+      const tilesToCheck = [ta, tb].filter((t) => t.roadMask === 0);
       for (const t of tilesToCheck) {
         if (!isRoadSurfaceAllowedOnTerrain(t.terrain, requestedSurface)) {
           return {

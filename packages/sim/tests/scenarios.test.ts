@@ -272,6 +272,13 @@ describe('Branch 2: Simulation Variables, Economy & Tech Tree Scenarios', () => 
     expect(chainExisting.ok).toBe(true);
     expect(chainExisting.cost).toBe(0);
 
+    // Connecting into an existing Wide Road on a mountain from an adjacent plains tile works symmetrically
+    expect(sim.upgradeRoad({ q: 4, r: -2 }, 'cobble').ok).toBe(true);
+    const dirtIntoWidePass = sim.connectHexes({ q: 4, r: -1 }, { q: 4, r: -2 }, false, 'dirt');
+    expect(dirtIntoWidePass.ok).toBe(true);
+    expect(sim.getTile({ q: 4, r: -2 })!.roadSurface).toBe('cobble');
+    expect(sim.getTile({ q: 4, r: -1 })!.roadSurface).toBe('dirt');
+
     // Extending from an existing trail with a higher grade does not upgrade the starting tile for free
     expect(sim.connectHexes({ q: 0, r: 1 }, { q: 0, r: 2 }, false, 'trail').ok).toBe(true);
     expect(sim.getTile({ q: 0, r: 2 })!.roadSurface).toBe('trail');
