@@ -42,6 +42,7 @@ export interface ActionResult {
 
 export class GameSimulation {
   public state: SimState;
+  private stepAccumulator = 0;
   private monthAccumulator = 0;
   private nextVehicleId = 1;
   private nextProjectId = 1;
@@ -420,20 +421,19 @@ export class GameSimulation {
   public step(dtSeconds: number): void {
     if (dtSeconds <= 0) return;
 
-    const MAX_SUBSTEP = 0.05;
-    let remaining = dtSeconds;
-    while (remaining > 0) {
-      const subDt = Math.min(MAX_SUBSTEP, remaining);
-      remaining -= subDt;
-      this.state.elapsedSeconds += subDt;
+    const FIXED_STEP = 0.025;
+    this.stepAccumulator += dtSeconds;
+    while (this.stepAccumulator >= FIXED_STEP - 1e-9) {
+      this.stepAccumulator = Math.max(0, this.stepAccumulator - FIXED_STEP);
+      this.state.elapsedSeconds += FIXED_STEP;
 
-      // Step vehicles on bounded sub-steps so throughput is invariant to game speed / frame size
-      this.stepVehicles(subDt);
+      // Step vehicles on a fixed timestep so throughput is identical across playback speeds
+      this.stepVehicles(FIXED_STEP);
 
       // Step economic months on fixed interval
-      this.monthAccumulator += subDt;
-      while (this.monthAccumulator >= SIM_CONFIG.SECONDS_PER_MONTH) {
-        this.monthAccumulator -= SIM_CONFIG.SECONDS_PER_MONTH;
+      this.monthAccumulator += FIXED_STEP;
+      while (this.monthAccumulator >= SIM_CONFIG.SECONDS_PER_MONTH - 1e-9) {
+        this.monthAccumulator = Math.max(0, this.monthAccumulator - SIM_CONFIG.SECONDS_PER_MONTH);
         this.stepMonth();
       }
     }
