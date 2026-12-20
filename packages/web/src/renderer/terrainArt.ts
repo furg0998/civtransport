@@ -9,6 +9,7 @@ import {
 import {
   ELEVATION_PX,
   getRoadCurveControl,
+  getRoadHub,
   hexCorners,
   hexEdgeMidpoint,
   hexToWorld,
@@ -1160,9 +1161,10 @@ function drawMountainPassOverlay(
   tiles: Map<string, HexTile>
 ): void {
   const isCobble = tile.roadSurface === 'cobble';
-  // Pass saddle hub sits cleanly along the lower-front foothill gap in front of/between peaks
-  const passX = x;
-  const passY = y + 9;
+  // Pass saddle hub matches sampleVehicleWorldPos via shared getRoadHub + getRoadCurveControl
+  const hub = getRoadHub(tile);
+  const passX = hub.x;
+  const passY = hub.y;
 
   const drawPassStroke = (stroke: string, width: number, dash?: number[]) => {
     ctx.save();
@@ -1186,14 +1188,10 @@ function drawMountainPassOverlay(
           y: (edgeSelf.y + edgeOther.y) * 0.5,
         };
       }
-      // Curve gently around the mountain shoulder toward the foothill saddle
-      const mx = (passX + join.x) * 0.5;
-      const my = (passY + join.y) * 0.5;
-      const bendX = join.y < y ? (join.x >= x ? 10 : -10) : (join.x >= x ? 4 : -4);
-      const bendY = join.y < y ? 7 : 5;
+      const ctrl = getRoadCurveControl(tile, passX, passY, join, dir);
       ctx.beginPath();
       ctx.moveTo(passX, passY);
-      ctx.quadraticCurveTo(mx + bendX, my + bendY, join.x, join.y);
+      ctx.quadraticCurveTo(ctrl.x, ctrl.y, join.x, join.y);
       ctx.stroke();
     }
     ctx.restore();
