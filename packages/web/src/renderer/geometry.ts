@@ -60,6 +60,15 @@ export function hexEdgeMidpoint(cx: number, cy: number, dir: number): Point2D {
  * Deterministic curved control point inside a tile so roads wind naturally
  * according to terrain (straight on plains, weaving in forests, switchbacks in mountains).
  */
+export const MOUNTAIN_PASS_HUB_OFFSET_Y = 9;
+
+export function getRoadHub(tile: HexTile): Point2D {
+  const p = hexToWorld(tile.q, tile.r, tile.elevation);
+  return tile.terrain === 'mountain'
+    ? { x: p.x, y: p.y + MOUNTAIN_PASS_HUB_OFFSET_Y }
+    : p;
+}
+
 export function getRoadCurveControl(
   tile: HexTile,
   cx: number,
@@ -89,9 +98,20 @@ export function getRoadCurveControl(
     case 'hills':
       bend = 11 * sign;
       break;
-    case 'mountain':
-      bend = 14 * sign;
-      break;
+    case 'mountain': {
+      // Hug the mountain shoulder into the lower-front foothill pass hub
+      const tileCenterY = cy - MOUNTAIN_PASS_HUB_OFFSET_Y;
+      const bendX =
+        edgeMid.y < tileCenterY
+          ? edgeMid.x >= cx
+            ? 10
+            : -10
+          : edgeMid.x >= cx
+            ? 4
+            : -4;
+      const bendY = edgeMid.y < tileCenterY ? 7 : 5;
+      return { x: mx + bendX, y: my + bendY };
+    }
     case 'marsh':
       bend = 8 * sign;
       break;
@@ -126,9 +146,11 @@ export function sampleVehicleWorldPos(
   t: number
 ): Point2D {
   const pA = hexToWorld(tileA.q, tileA.r, tileA.elevation);
-  if (!tileB || dir < 0) return pA;
+  const hubA = getRoadHub(tileA);
+  if (!tileB || dir < 0) return hubA;
 
   const pB = hexToWorld(tileB.q, tileB.r, tileB.elevation);
+  const hubB = getRoadHub(tileB);
   const edgeA = hexEdgeMidpoint(pA.x, pA.y, dir);
   const opp = (dir + 3) % 6;
   const edgeB = hexEdgeMidpoint(pB.x, pB.y, opp);
@@ -140,12 +162,12 @@ export function sampleVehicleWorldPos(
 
   if (t <= 0.5) {
     const localT = t * 2;
-    const ctrl = getRoadCurveControl(tileA, pA.x, pA.y, join, dir);
-    return evalQuadBezier(pA, ctrl, join, localT);
+    const ctrl = getRoadCurveControl(tileA, hubA.x, hubA.y, join, dir);
+    return evalQuadBezier(hubA, ctrl, join, localT);
   } else {
     const localT = (t - 0.5) * 2;
-    const ctrl = getRoadCurveControl(tileB, pB.x, pB.y, join, opp);
-    return evalQuadBezier(join, ctrl, pB, localT);
+    const ctrl = getRoadCurveControl(tileB, hubB.x, hubB.y, join, opp);
+    return evalQuadBezier(join, ctrl, hubB, localT);
   }
 }
 

@@ -13,19 +13,23 @@ import {
   CARGO_DEFS,
   CITY_NAMES,
   CIV_TECHS,
+  isRoadSurfaceAllowedOnTerrain,
   PLAYER_TECHS,
+  ROAD_DEFS,
   SIM_CONFIG,
   TERRAIN_DEFS,
   VEHICLE_DEFS,
 } from './config.js';
 import { canVehicleEnterTile, edgeTraversalCost, findRoadRoute } from './pathfinding.js';
 import type {
+  BuildableRoadSurface,
   City,
   CivTechId,
   ConstructionProject,
   HexTile,
   PlayerTechId,
   ResourceKind,
+  RoadSurface,
   SimEvent,
   SimState,
   Vehicle,
@@ -119,7 +123,56 @@ export class GameSimulation {
     return cap;
   }
 
-  public getRoadSegmentCost(from: HexCoord, to: HexCoord): number {
+  private resolveTargetSurface(
+    tile: HexTile,
+    requestedSurface?: BuildableRoadSurface
+  ): Exclude<RoadSurface, 'none'> {
+    const tDef = TERRAIN_DEFS[tile.terrain];
+    if (tDef.requiresBridge) return 'bridge';
+    if (requestedSurface) return requestedSurface;
+    return tDef.defaultRoadSurface;
+  }
+
+  public canBuildRoadSegment(
+    from: HexCoord,
+    to: HexCoord,
+    requestedSurface?: BuildableRoadSurface
+  ): ActionResult {
+    const dir = directionBetween(from, to);
+    if (dir === -1) return { ok: false, reason: 'Tiles are not adjacent' };
+    const ta = this.getTile(from);
+    const tb = this.getTile(to);
+    if (!ta || !tb) return { ok: false, reason: 'Tile out of bounds' };
+    if (hasEdge(ta.roadMask, dir) && hasEdge(tb.roadMask, oppositeDir(dir))) {
+      return { ok: true, cost: 0 };
+    }
+
+    if (requestedSurface) {
+      const rDef = ROAD_DEFS[requestedSurface];
+      if (rDef.requiresTech && !this.hasPlayerTech(rDef.requiresTech)) {
+        return { ok: false, reason: `Research Cobblestone Roads to build ${rDef.label}` };
+      }
+      // Check terrain restrictions only on unroaded tiles that will receive the requested surface
+      const tilesToCheck = [ta, tb].filter((t) => t.roadMask === 0);
+      for (const t of tilesToCheck) {
+        if (!isRoadSurfaceAllowedOnTerrain(t.terrain, requestedSurface)) {
+          return {
+            ok: false,
+            reason: `Blocked: ${rDef.label} on ${TERRAIN_DEFS[t.terrain].label}`,
+          };
+        }
+      }
+    }
+
+    const cost = this.getRoadSegmentCost(from, to, requestedSurface);
+    return { ok: true, cost };
+  }
+
+  public getRoadSegmentCost(
+    from: HexCoord,
+    to: HexCoord,
+    requestedSurface?: BuildableRoadSurface
+  ): number {
     const dir = directionBetween(from, to);
     if (dir === -1) return Infinity;
     const ta = this.getTile(from);
@@ -133,6 +186,12 @@ export class GameSimulation {
       let c = TERRAIN_DEFS[t.terrain].roadCost;
       if (t.terrain === 'river' && this.hasPlayerTech('timber_bridges')) {
         c = Math.round(c * 0.6);
+      } else if (!TERRAIN_DEFS[t.terrain].requiresBridge) {
+        const surf =
+          t.roadMask !== 0 && t.roadSurface !== 'none'
+            ? t.roadSurface
+            : this.resolveTargetSurface(t, requestedSurface);
+        c = Math.round(c * ROAD_DEFS[surf].costMultiplier);
       }
       return c;
     };
@@ -148,7 +207,12 @@ export class GameSimulation {
     return Math.max(8, cost);
   }
 
-  public connectHexes(from: HexCoord, to: HexCoord, freePublic = false): ActionResult {
+  public connectHexes(
+    from: HexCoord,
+    to: HexCoord,
+    freePublic = false,
+    requestedSurface?: BuildableRoadSurface
+  ): ActionResult {
     const dir = directionBetween(from, to);
     if (dir === -1) return { ok: false, reason: 'Tiles are not adjacent' };
     const ta = this.getTile(from);
@@ -159,7 +223,12 @@ export class GameSimulation {
       return { ok: true, cost: 0 };
     }
 
-    const cost = freePublic ? 0 : this.getRoadSegmentCost(from, to);
+    if (!freePublic) {
+      const check = this.canBuildRoadSegment(from, to, requestedSurface);
+      if (!check.ok) return check;
+    }
+
+    const cost = freePublic ? 0 : this.getRoadSegmentCost(from, to, requestedSurface);
     if (!freePublic && this.state.playerMoney < cost) {
       return { ok: false, reason: `Need $${cost} to build road`, cost };
     }
@@ -169,19 +238,22 @@ export class GameSimulation {
       this.state.metrics.totalInfrastructureSpent += cost;
     }
 
+    const taHadRoad = ta.roadMask !== 0;
+    const tbHadRoad = tb.roadMask !== 0;
+
     ta.roadMask = addEdge(ta.roadMask, dir);
     tb.roadMask = addEdge(tb.roadMask, oppositeDir(dir));
 
-    const assignSurface = (t: HexTile) => {
-      if (t.roadSurface === 'none') {
-        t.roadSurface = TERRAIN_DEFS[t.terrain].requiresBridge ? 'bridge' : 'dirt';
+    const assignSurface = (t: HexTile, hadRoad: boolean) => {
+      if (!hadRoad || t.roadSurface === 'none') {
+        t.roadSurface = this.resolveTargetSurface(t, requestedSurface);
       }
       if (t.roadOwner === 'none') {
         t.roadOwner = freePublic ? 'public' : 'player';
       }
     };
-    assignSurface(ta);
-    assignSurface(tb);
+    assignSurface(ta, taHadRoad);
+    assignSurface(tb, tbHadRoad);
 
     if (!freePublic) {
       for (const c of this.state.cities) {
@@ -202,26 +274,43 @@ export class GameSimulation {
     return { ok: true, cost };
   }
 
-  public upgradeRoadToCobble(coord: HexCoord): ActionResult {
-    if (!this.hasPlayerTech('cobblestone_roads')) {
-      return { ok: false, reason: 'Research Cobblestone Roads first' };
-    }
+  public upgradeRoad(coord: HexCoord, targetSurface: 'dirt' | 'cobble'): ActionResult {
     const tile = this.getTile(coord);
     if (!tile || tile.roadMask === 0) {
       return { ok: false, reason: 'No road on this tile' };
     }
-    if (tile.roadSurface !== 'dirt') {
-      return { ok: false, reason: 'Only dirt roads can be upgraded' };
+    if (tile.roadSurface === 'bridge') {
+      return { ok: false, reason: 'Bridges cannot be upgraded' };
     }
-    const cost = SIM_CONFIG.COBBLE_UPGRADE_COST;
+    if (!isRoadSurfaceAllowedOnTerrain(tile.terrain, targetSurface)) {
+      return {
+        ok: false,
+        reason: `${TERRAIN_DEFS[tile.terrain].label} blocks ${ROAD_DEFS[targetSurface].label}`,
+      };
+    }
+    if (targetSurface === 'cobble' && !this.hasPlayerTech('cobblestone_roads')) {
+      return { ok: false, reason: 'Research Cobblestone Roads first' };
+    }
+    if (targetSurface === 'dirt' && tile.roadSurface !== 'trail') {
+      return { ok: false, reason: 'Only donkey trails can be upgraded to dirt road' };
+    }
+    if (targetSurface === 'cobble' && tile.roadSurface !== 'trail' && tile.roadSurface !== 'dirt') {
+      return { ok: false, reason: 'Already a Wide Road' };
+    }
+    const cost =
+      targetSurface === 'dirt' ? SIM_CONFIG.DIRT_UPGRADE_COST : SIM_CONFIG.COBBLE_UPGRADE_COST;
     if (this.state.playerMoney < cost) {
       return { ok: false, reason: `Need $${cost}`, cost };
     }
     this.state.playerMoney -= cost;
     this.state.metrics.totalInfrastructureSpent += cost;
-    tile.roadSurface = 'cobble';
+    tile.roadSurface = targetSurface;
     this.repathBlockedVehicles();
     return { ok: true, cost };
+  }
+
+  public upgradeRoadToCobble(coord: HexCoord): ActionResult {
+    return this.upgradeRoad(coord, 'cobble');
   }
 
   public buildStation(coord: HexCoord): ActionResult {
@@ -250,7 +339,7 @@ export class GameSimulation {
     this.state.metrics.totalInfrastructureSpent += cost;
     tile.building = 'station';
     if (tile.roadSurface === 'none') {
-      tile.roadSurface = 'dirt';
+      tile.roadSurface = TERRAIN_DEFS[tile.terrain].defaultRoadSurface;
       tile.roadOwner = 'player';
     }
     this.pushEvent('info', `Built transport station`, coord);

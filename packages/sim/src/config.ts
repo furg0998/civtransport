@@ -1,7 +1,9 @@
 import type {
+  BuildableRoadSurface,
   CivTechId,
   PlayerTechId,
   ResourceKind,
+  RoadSurface,
   TechDefinition,
   TerrainType,
   VehicleKind,
@@ -12,6 +14,7 @@ export const SIM_CONFIG = {
   MONTHS_PER_YEAR: 12,
   STARTING_MONEY: 420,
   STATION_BUILD_COST: 65,
+  DIRT_UPGRADE_COST: 16,
   COBBLE_UPGRADE_COST: 30,
   MAX_TILE_STOCKPILE: 80,
   DEFAULT_RESILIENCE_CAP: 6,
@@ -22,6 +25,52 @@ export const SIM_CONFIG = {
   MAX_CITIES: 5,
 } as const;
 
+export interface RoadDef {
+  surface: Exclude<RoadSurface, 'none'>;
+  label: string;
+  costMultiplier: number;
+  speedMultiplier: number;
+  allowsCart: boolean;
+  requiresTech?: PlayerTechId;
+  summary: string;
+}
+
+export const ROAD_DEFS: Record<Exclude<RoadSurface, 'none'>, RoadDef> = {
+  trail: {
+    surface: 'trail',
+    label: 'Donkey Trail',
+    costMultiplier: 0.7,
+    speedMultiplier: 0.82,
+    allowsCart: false,
+    summary: 'Narrow pack-animal path. Works on all land terrain, slower, no carts.',
+  },
+  dirt: {
+    surface: 'dirt',
+    label: 'Dirt Road',
+    costMultiplier: 1.0,
+    speedMultiplier: 1.0,
+    allowsCart: true,
+    summary: 'Standard cart road. Blocked on mountains and marshland.',
+  },
+  cobble: {
+    surface: 'cobble',
+    label: 'Wide Road',
+    costMultiplier: 1.65,
+    speedMultiplier: 1.4,
+    allowsCart: true,
+    requiresTech: 'cobblestone_roads',
+    summary: 'Engineered cobblestone highway. Fastest speed, carts cross mountains & marsh.',
+  },
+  bridge: {
+    surface: 'bridge',
+    label: 'Timber Bridge',
+    costMultiplier: 1.0,
+    speedMultiplier: 1.0,
+    allowsCart: true,
+    summary: 'Planked river crossing for all transporters.',
+  },
+};
+
 export interface TerrainDef {
   label: string;
   elevation: number;
@@ -30,6 +79,8 @@ export interface TerrainDef {
   cartAllowedOnDirt: boolean;
   requiresBridge: boolean;
   buildableForCity: boolean;
+  allowedRoadSurfaces: Exclude<RoadSurface, 'none'>[];
+  defaultRoadSurface: Exclude<RoadSurface, 'none'>;
 }
 
 export const TERRAIN_DEFS: Record<TerrainType, TerrainDef> = {
@@ -41,6 +92,8 @@ export const TERRAIN_DEFS: Record<TerrainType, TerrainDef> = {
     cartAllowedOnDirt: true,
     requiresBridge: false,
     buildableForCity: true,
+    allowedRoadSurfaces: ['trail', 'dirt', 'cobble'],
+    defaultRoadSurface: 'dirt',
   },
   forest: {
     label: 'Forest',
@@ -50,6 +103,8 @@ export const TERRAIN_DEFS: Record<TerrainType, TerrainDef> = {
     cartAllowedOnDirt: true,
     requiresBridge: false,
     buildableForCity: true,
+    allowedRoadSurfaces: ['trail', 'dirt', 'cobble'],
+    defaultRoadSurface: 'dirt',
   },
   hills: {
     label: 'Hills',
@@ -59,6 +114,8 @@ export const TERRAIN_DEFS: Record<TerrainType, TerrainDef> = {
     cartAllowedOnDirt: true,
     requiresBridge: false,
     buildableForCity: false,
+    allowedRoadSurfaces: ['trail', 'dirt', 'cobble'],
+    defaultRoadSurface: 'dirt',
   },
   mountain: {
     label: 'Snow Mountain',
@@ -68,6 +125,8 @@ export const TERRAIN_DEFS: Record<TerrainType, TerrainDef> = {
     cartAllowedOnDirt: false,
     requiresBridge: false,
     buildableForCity: false,
+    allowedRoadSurfaces: ['trail', 'cobble'],
+    defaultRoadSurface: 'trail',
   },
   marsh: {
     label: 'Marshland',
@@ -77,6 +136,8 @@ export const TERRAIN_DEFS: Record<TerrainType, TerrainDef> = {
     cartAllowedOnDirt: false,
     requiresBridge: false,
     buildableForCity: false,
+    allowedRoadSurfaces: ['trail', 'cobble'],
+    defaultRoadSurface: 'trail',
   },
   river: {
     label: 'River',
@@ -86,8 +147,19 @@ export const TERRAIN_DEFS: Record<TerrainType, TerrainDef> = {
     cartAllowedOnDirt: true,
     requiresBridge: true,
     buildableForCity: false,
+    allowedRoadSurfaces: ['bridge'],
+    defaultRoadSurface: 'bridge',
   },
 };
+
+export function isRoadSurfaceAllowedOnTerrain(
+  terrain: TerrainType,
+  surface: BuildableRoadSurface
+): boolean {
+  const def = TERRAIN_DEFS[terrain];
+  if (def.requiresBridge) return true; // Rivers always auto-place timber bridges
+  return def.allowedRoadSurfaces.includes(surface);
+}
 
 export interface VehicleDef {
   kind: VehicleKind;
