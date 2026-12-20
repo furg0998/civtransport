@@ -182,30 +182,15 @@ export class GameSimulation {
       return 0;
     }
 
-    const surfaceRank: Record<RoadSurface, number> = {
-      none: 0,
-      trail: 1,
-      dirt: 2,
-      cobble: 3,
-      bridge: 3,
-    };
-
     const calcTileCost = (t: HexTile): number => {
       let c = TERRAIN_DEFS[t.terrain].roadCost;
       if (t.terrain === 'river' && this.hasPlayerTech('timber_bridges')) {
         c = Math.round(c * 0.6);
       } else if (!TERRAIN_DEFS[t.terrain].requiresBridge) {
-        let surf: Exclude<RoadSurface, 'none'>;
-        if (t.roadMask !== 0 && t.roadSurface !== 'none') {
-          surf =
-            requestedSurface &&
-            isRoadSurfaceAllowedOnTerrain(t.terrain, requestedSurface) &&
-            surfaceRank[requestedSurface] > surfaceRank[t.roadSurface]
-              ? requestedSurface
-              : t.roadSurface;
-        } else {
-          surf = this.resolveTargetSurface(t, requestedSurface);
-        }
+        const surf =
+          t.roadMask !== 0 && t.roadSurface !== 'none'
+            ? t.roadSurface
+            : this.resolveTargetSurface(t, requestedSurface);
         c = Math.round(c * ROAD_DEFS[surf].costMultiplier);
       }
       return c;
@@ -259,33 +244,16 @@ export class GameSimulation {
     ta.roadMask = addEdge(ta.roadMask, dir);
     tb.roadMask = addEdge(tb.roadMask, oppositeDir(dir));
 
-    const surfaceRank: Record<RoadSurface, number> = {
-      none: 0,
-      trail: 1,
-      dirt: 2,
-      cobble: 3,
-      bridge: 3,
-    };
-
-    const assignSurface = (t: HexTile, hadRoad: boolean, allowUpgrade: boolean) => {
-      const target = this.resolveTargetSurface(t, requestedSurface);
+    const assignSurface = (t: HexTile, hadRoad: boolean) => {
       if (!hadRoad || t.roadSurface === 'none') {
-        t.roadSurface = target;
-      } else if (
-        allowUpgrade &&
-        requestedSurface &&
-        !TERRAIN_DEFS[t.terrain].requiresBridge &&
-        isRoadSurfaceAllowedOnTerrain(t.terrain, requestedSurface) &&
-        surfaceRank[target] > surfaceRank[t.roadSurface]
-      ) {
-        t.roadSurface = target;
+        t.roadSurface = this.resolveTargetSurface(t, requestedSurface);
       }
       if (t.roadOwner === 'none') {
         t.roadOwner = freePublic ? 'public' : 'player';
       }
     };
-    assignSurface(ta, taHadRoad, false);
-    assignSurface(tb, tbHadRoad, true);
+    assignSurface(ta, taHadRoad);
+    assignSurface(tb, tbHadRoad);
 
     if (!freePublic) {
       for (const c of this.state.cities) {
