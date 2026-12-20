@@ -489,8 +489,11 @@ export class GameSimulation {
       if (v.state === 'unloading') {
         v.stateTimer -= dt;
         if (v.stateTimer <= 0) {
-          this.completeDelivery(v);
-          if (v.order.repeat) {
+          const fullyUnloaded = this.completeDelivery(v);
+          if (!fullyUnloaded) {
+            // Relay stockpile is full; wait briefly for space to free up
+            v.stateTimer = 1.0;
+          } else if (v.order.repeat) {
             this.routeVehicleTo(v, v.order.origin, 'to_origin');
           } else {
             v.order = null;
@@ -575,11 +578,11 @@ export class GameSimulation {
     return taken;
   }
 
-  private completeDelivery(vehicle: Vehicle): void {
-    if (!vehicle.order || !vehicle.cargoKind || vehicle.cargoAmount <= 0) return;
+  /** Returns true when the vehicle is completely unloaded, false if waiting for relay space. */
+  private completeDelivery(vehicle: Vehicle): boolean {
+    if (!vehicle.order || !vehicle.cargoKind || vehicle.cargoAmount <= 0) return true;
 
     const cargo = vehicle.cargoKind;
-    const units = vehicle.cargoAmount;
     const cargoDef = CARGO_DEFS[cargo];
     const actualOrigin = vehicle.cargoOrigin ?? vehicle.order.origin;
     const dist = Math.max(1, hexDistance(actualOrigin, vehicle.order.destination));
@@ -587,6 +590,16 @@ export class GameSimulation {
     const destCity = this.getCityAt(vehicle.order.destination);
     const originTile = this.getTile(actualOrigin);
     const destTile = this.getTile(vehicle.order.destination);
+
+    let units = vehicle.cargoAmount;
+    if (!destCity && destTile) {
+      const freeSpace = Math.max(
+        0,
+        Math.floor(SIM_CONFIG.MAX_TILE_STOCKPILE - destTile.stockpile[cargo])
+      );
+      units = Math.min(vehicle.cargoAmount, freeSpace);
+      if (units <= 0) return false;
+    }
 
     let urgencyBonus = 1.0;
     if (destCity) {
@@ -641,11 +654,8 @@ export class GameSimulation {
         }
       }
     } else if (destTile) {
-      // Dropped at a relay station stockpile
-      destTile.stockpile[cargo] = Math.min(
-        SIM_CONFIG.MAX_TILE_STOCKPILE,
-        destTile.stockpile[cargo] + units
-      );
+      // Dropped at a relay station stockpile (bounded by verified freeSpace)
+      destTile.stockpile[cargo] += units;
     }
 
     this.pushEvent(
@@ -655,9 +665,14 @@ export class GameSimulation {
       payout
     );
 
-    vehicle.cargoAmount = 0;
-    vehicle.cargoKind = null;
-    vehicle.cargoOrigin = null;
+    vehicle.cargoAmount -= units;
+    if (vehicle.cargoAmount <= 0) {
+      vehicle.cargoAmount = 0;
+      vehicle.cargoKind = null;
+      vehicle.cargoOrigin = null;
+      return true;
+    }
+    return false;
   }
 
   private stepMonth(): void {
