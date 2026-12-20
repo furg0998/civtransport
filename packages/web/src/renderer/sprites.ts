@@ -20,6 +20,23 @@ export interface TransporterSpriteOptions {
   showDust?: boolean;
 }
 
+export interface VehicleHitBounds {
+  halfW: number;
+  top: number;
+  bottom: number;
+}
+
+const VEHICLE_HIT_BOUNDS: Record<VehicleKind, VehicleHitBounds> = {
+  runner: { halfW: 10, top: 22, bottom: 5 },
+  donkey: { halfW: 15, top: 24, bottom: 5 },
+  horse: { halfW: 17, top: 25, bottom: 5 },
+  horse_cart: { halfW: 26, top: 25, bottom: 5 },
+};
+
+export function getVehicleHitBounds(kind: VehicleKind): VehicleHitBounds {
+  return VEHICLE_HIT_BOUNDS[kind];
+}
+
 const OUTLINE = '#231811';
 
 /**
