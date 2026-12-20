@@ -560,12 +560,17 @@ export class GameSimulation {
     let taken = Math.min(cap, Math.floor(tile.stockpile[cargo]));
     tile.stockpile[cargo] -= taken;
 
-    // Stations can also pull cargo from adjacent resource tiles
+    // Stations can also pull cargo from adjacent resource producer tiles (never from other stations)
     if (taken < cap && tile.building === 'station') {
       for (const n of hexNeighbors(origin)) {
         if (taken >= cap) break;
         const nt = this.getTile(n);
-        if (!nt) continue;
+        if (
+          !nt ||
+          (nt.building !== 'farm' && nt.building !== 'lumber_camp' && nt.building !== 'quarry')
+        ) {
+          continue;
+        }
         const avail = Math.floor(nt.stockpile[cargo]);
         if (avail > 0) {
           const pull = Math.min(cap - taken, avail);
