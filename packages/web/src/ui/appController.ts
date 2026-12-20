@@ -769,6 +769,7 @@ export class AppController {
     this.menuEl.querySelector('[data-vctx="assign"]')?.addEventListener('click', () => {
       this.mode = 'pick_origin';
       this.orderOriginHex = null;
+      this.orderRepeat = true;
       this.refreshUI();
     });
   }
