@@ -262,6 +262,7 @@ export class GameSimulation {
       routeIndex: 0,
       cargoKind: null,
       cargoAmount: 0,
+      cargoOrigin: null,
       order: null,
       state: 'idle',
       stateTimer: 0,
@@ -301,6 +302,13 @@ export class GameSimulation {
       };
     }
 
+    if (vehicle.cargoAmount > 0 && vehicle.cargoKind !== order.cargo) {
+      return {
+        ok: false,
+        reason: `Cannot switch to ${CARGO_DEFS[order.cargo].label} while carrying ${vehicle.cargoAmount} ${vehicle.cargoKind}`,
+      };
+    }
+
     vehicle.order = { ...order };
     vehicle.nextPos = null;
     vehicle.edgeProgress = 0;
@@ -310,6 +318,7 @@ export class GameSimulation {
     } else {
       vehicle.cargoKind = null;
       vehicle.cargoAmount = 0;
+      vehicle.cargoOrigin = null;
       this.routeVehicleTo(vehicle, order.origin, 'to_origin');
     }
     return { ok: true };
@@ -467,6 +476,7 @@ export class GameSimulation {
           if (loaded > 0) {
             v.cargoKind = v.order.cargo;
             v.cargoAmount = loaded;
+            v.cargoOrigin = { ...v.order.origin };
             this.routeVehicleTo(v, v.order.destination, 'to_destination');
           } else {
             // Wait briefly for stockpile to replenish
@@ -571,10 +581,11 @@ export class GameSimulation {
     const cargo = vehicle.cargoKind;
     const units = vehicle.cargoAmount;
     const cargoDef = CARGO_DEFS[cargo];
-    const dist = Math.max(1, hexDistance(vehicle.order.origin, vehicle.order.destination));
+    const actualOrigin = vehicle.cargoOrigin ?? vehicle.order.origin;
+    const dist = Math.max(1, hexDistance(actualOrigin, vehicle.order.destination));
 
     const destCity = this.getCityAt(vehicle.order.destination);
-    const originTile = this.getTile(vehicle.order.origin);
+    const originTile = this.getTile(actualOrigin);
     const destTile = this.getTile(vehicle.order.destination);
 
     let urgencyBonus = 1.0;
@@ -646,6 +657,7 @@ export class GameSimulation {
 
     vehicle.cargoAmount = 0;
     vehicle.cargoKind = null;
+    vehicle.cargoOrigin = null;
   }
 
   private stepMonth(): void {

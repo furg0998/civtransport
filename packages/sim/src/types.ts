@@ -95,6 +95,7 @@ export interface Vehicle {
   routeIndex: number;
   cargoKind: ResourceKind | null;
   cargoAmount: number;
+  cargoOrigin: HexCoord | null;
   order: VehicleOrder | null;
   state: VehicleState;
   stateTimer: number;
