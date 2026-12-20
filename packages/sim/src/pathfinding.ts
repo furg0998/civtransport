@@ -81,7 +81,9 @@ export function findRoadRoute(
   const openSet = new Set<string>([startKey]);
   const cameFrom = new Map<string, string>();
   const gScore = new Map<string, number>([[startKey, 0]]);
-  const fScore = new Map<string, number>([[startKey, hexDistance(origin, destination)]]);
+  // Admissible lower-bound factor: min edge cost is Pack Horse on cobbled plains (1.0 / 1.1 * 0.72 ≈ 0.6545)
+  const MIN_EDGE_COST = 0.6;
+  const fScore = new Map<string, number>([[startKey, hexDistance(origin, destination) * MIN_EDGE_COST]]);
 
   while (openSet.size > 0) {
     let currentKey = '';
@@ -125,7 +127,7 @@ export function findRoadRoute(
       if (tentativeG < (gScore.get(nextKey) ?? Infinity)) {
         cameFrom.set(nextKey, currentKey);
         gScore.set(nextKey, tentativeG);
-        fScore.set(nextKey, tentativeG + hexDistance(nextCoord, destination) * 0.72);
+        fScore.set(nextKey, tentativeG + hexDistance(nextCoord, destination) * MIN_EDGE_COST);
         openSet.add(nextKey);
       }
     }
