@@ -23,7 +23,7 @@ Single source of truth for sequential, **one-prompt-per-session** development an
 
 | Order | ID | Prompt | Status | Branch / PR | Commit | Evidence Report | OpenAI Review |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | `00` | [Baseline Audit (post-merge main)](./00-baseline-audit.md) | `NEXT` | — | — | `docs/evidence/stage-00-report.md` | Pending |
+| 1 | `00` | [Baseline Audit (post-merge main)](./00-baseline-audit.md) | `READY_FOR_REVIEW` | `devin/1797877222-prompt-00` / PR pending | — | [`docs/evidence/stage-00-report.md`](../evidence/stage-00-report.md) | Pending |
 | 2 | `00b` | [Smaller Hexes & Map Scale](./00b-smaller-hexes-and-map-scale.md) | `QUEUED` | — | — | `docs/evidence/stage-00b-report.md` | Pending |
 | 3 | `01` | [Per-Hex Road Geometry & Continuity](./01-road-geometry-and-continuity.md) *(preserve road tiers)* | `QUEUED` | — | — | `docs/evidence/stage-01-report.md` | Pending |
 | 4 | `02` | [Road-Building Interaction & Preview](./02-road-building-interaction.md) *(preserve road tiers)* | `QUEUED` | — | — | `docs/evidence/stage-02-report.md` | Pending |
@@ -49,6 +49,7 @@ Single source of truth for sequential, **one-prompt-per-session** development an
 | Date (AEDT) | Prompt ID | Devin Session | Branch / PR | Outcome | Notes |
 | --- | --- | --- | --- | --- | --- |
 | 2026-12-20 | Setup | [be100309](https://app.devin.ai/sessions/be100309b3b44ae089bd2816f7827b4c) | `main` (merged PRs #1, #2, #3 + review branch) | `DONE` | Consolidated all 4 branches and initialized `TRACKER.md` + `00b-smaller-hexes-and-map-scale.md`. |
+| 2026-12-22 | `00` | [e7fda182](https://app.devin.ai/sessions/e7fda182ef62465b92e5034ef789b2b5) | `devin/1797877222-prompt-00` / PR pending | `READY_FOR_REVIEW` | Audited main `b3b9b53` (no code changes). typecheck/test (6/6)/build pass; 12 runtime screenshots. Top risks: spoke road geometry kinks, implicit entry/exit road building, donkey 29×31 px at default zoom vs 6–8 px target. Recommendation: READY FOR PROMPT 01 (take `00b` next per queue). Note: git proxy returned HTTP 403 for fetch/push, so the branch was pushed via the GitHub API. |
 
 ## Independent Review Log
 
