@@ -49,3 +49,10 @@ Single source of truth for sequential, **one-prompt-per-session** development an
 | Date (AEDT) | Prompt ID | Devin Session | Branch / PR | Outcome | Notes |
 | --- | --- | --- | --- | --- | --- |
 | 2026-12-20 | Setup | [be100309](https://app.devin.ai/sessions/be100309b3b44ae089bd2816f7827b4c) | `main` (merged PRs #1, #2, #3 + review branch) | `DONE` | Consolidated all 4 branches and initialized `TRACKER.md` + `00b-smaller-hexes-and-map-scale.md`. |
+
+## Independent Review Log
+
+| Review date (AEDT) | Reviewed main commit | Prompt status observed | Evidence inspected | Criteria / findings | Decision | Next action |
+| --- | --- | --- | --- | --- | --- | --- |
+| 2026-12-21 | [`effe8f6`](https://github.com/furg0998/civtransport/commit/effe8f65676cc3b8b88eb0d78b1ac94f5947bfc663005d9f86900a6cb4a9a41f) | `00 NEXT`; `00b QUEUED`; no Devin session or active PR recorded | Main branch/tree, recent commits, branch heads, PR collection, tracker, Prompts 00/00b, original design outlines, technical architecture, current geometry/worldgen and art/map docs | **PASS:** queue order and tracker are explicit; 00b is bounded and calls for visual/performance evidence. **NOT TESTED:** current runtime, tests, screenshots and post-merge baseline behaviour; no stage-00 report exists. **Finding:** current `geometry.ts` still documents 52px hex radius and `worldgen.ts` defaults to radius 8; 00b is queued, not underway. River barges are a future proposal, not an established core design decision. | `blocked` pending Prompt 00 audit; no implementation increment is ready to accept | Devin should take only Prompt 00, audit current main without code changes, provide actual screenshots or explicitly state inability, and produce `stage-00-report.md`. Do not start 00b until 00 is independently reviewed. |
+
