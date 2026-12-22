@@ -108,3 +108,57 @@ Devin should continue only Prompt 00b on PR #5:
 6. Stop and request re-review. Do not start Prompt 01.
 
 No further implementation or Devin session was started by this review.
+
+
+---
+
+# Re-review of PR #5 correction — 2026-12-23
+
+**Reviewed main/base commit:** `9e850cb3f87cfefc5de0155c9948985a1e9b677626981e352b33da8907dce4d9`  
+**Reviewed PR head:** `0cd944c0261f7b7286c4f90a35c310e55bec3bbc52c3b82776dabe1617383306`  
+**PR comparison:** 8 commits ahead, 0 behind.  
+**Devin Review status:** success. **GitHub Actions:** no workflow runs returned.  
+**Decision:** **NEEDS CORRECTION — PR #5 remains open and unmerged.**
+
+## Correction verification
+
+The original world-generation defect is fixed in the current PR head:
+
+- The lumber camp moved from `(9,-8)` to `(10,-8)`; source confirms forest terrain, `lumber_camp`, wood production rate and initial wood stockpile.
+- The southern marsh moved from `(0,8)` to `(0,9)`; source confirms marsh terrain.
+- The fixed sites are now collected in exported `FIXED_PLACEMENTS`.
+- `generateWorld()` throws if a fixed placement overlaps a river tile rather than silently dropping it.
+- The new world-generation test iterates all fixed placements and checks that they are not river coordinates, that each tile exists and has the expected terrain/building, and that farms/lumber camps/quarries have positive production and stockpile. It separately checks both relocated sites, original river coordinates, placement counts, and that a smaller radius-8 map does not throw.
+- The radius-15/721-tile, river continuity, dry-capital and deterministic-generation tests remain present.
+
+The correction is coherent with the design and addresses the specific defect raised in the first review. The report records `npm run typecheck`, `npm test` (8/8) and `npm run build` as successful. I inspected the relevant source/test and report, but did not independently execute the commands in this environment.
+
+## Remaining acceptance gap — viewport smoothness
+
+Viewport culling is implemented and the report provides visible/total tile counts. However, the prompt's acceptance criterion also requires panning/zooming to stay smooth, with a 60fps target. The submitted evidence does not establish this:
+
+| View | Reported render time | Reported rAF |
+|---|---:|---:|
+| Overview, zoom 0.62 | 41–50ms average | 17–22fps |
+| Normal, zoom 1.3 | 9–12ms average | 18–22fps |
+| Close, zoom 3.2 | 2.4–3.4ms average | 33–47fps |
+| Minimum zoom, 0.45 | 37–38ms average | 23fps |
+| Maximum zoom, 4.0 | 1.8–2.5ms average | 41–48fps |
+
+The GPU-less VM caveat may explain low absolute frame rates, but that does not demonstrate smoothness on representative hardware. Static screenshots at several zoom levels demonstrate visual legibility, not smooth interaction. In particular, the overview renders all 721 tiles and remains the heaviest view.
+
+**PASS:** culling implementation and visible-tile instrumentation exist.  
+**NOT TESTED:** 60fps on representative hardware and interactive pan/zoom smoothness.  
+**NOT ACCEPTED:** the full viewport-smoothness acceptance criterion, until credible evidence is supplied or the owner explicitly revises that target.
+
+No further caching/LOD work is prescribed automatically; first establish whether the target hardware actually exhibits jank. Do not broaden the increment without evidence.
+
+## Review action
+
+A second formal **REQUEST_CHANGES** review was submitted on PR #5 (review ID `6467580009`). The original placement finding is resolved; the remaining request concerns only missing performance evidence. PR #5 was not merged.
+
+The main tracker was updated in commit `3ed0ffcb07667e2a51c409c7cff57771ba81d7d417cf7a87d638ed249a8bf3b3` to point at the corrected PR head and record the re-review. Prompt 01 remains queued.
+
+## Exact next action
+
+Before Prompt 00b can be accepted, provide credible representative-hardware evidence for overview, normal and close zoom plus actual pan/zoom interaction, or obtain explicit owner approval to revise the performance acceptance target. Keep the scope to Prompt 00b. Do not start Prompt 01 and do not merge PR #5 while this criterion remains unverified.
