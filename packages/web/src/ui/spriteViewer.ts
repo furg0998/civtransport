@@ -6,7 +6,7 @@ import {
 } from '@civtransport/sim';
 import { drawTransporterSprite } from '../renderer/sprites.js';
 
-const VEHICLE_ORDER: VehicleKind[] = ['runner', 'donkey', 'horse', 'horse_cart'];
+const VEHICLE_ORDER: VehicleKind[] = ['runner', 'donkey', 'horse', 'horse_cart', 'ox_cart'];
 
 interface CargoRowDef {
   kind: ResourceKind | null;
@@ -20,6 +20,7 @@ const CARGO_ROWS: CargoRowDef[] = [
   { kind: 'food', label: 'Food', detail: 'Grain sacks & wheat', swatch: CARGO_DEFS.food.color },
   { kind: 'wood', label: 'Wood', detail: 'Lashed timber logs', swatch: CARGO_DEFS.wood.color },
   { kind: 'stone', label: 'Stone', detail: 'Chiseled quarry blocks', swatch: CARGO_DEFS.stone.color },
+  { kind: 'mail', label: 'Mail', detail: 'Postal satchels & letters', swatch: CARGO_DEFS.mail.color },
 ];
 
 type DirectionMode = 'right' | 'left' | 'both';
@@ -233,12 +234,12 @@ export class SpriteViewerController {
       ctx.fill();
     }
 
-    // Fit scale nicely inside the cell (Horse & Cart is wider, so cap gently in 'both' mode)
+    // Fit scale nicely inside the cell (carts are wider, so cap gently in 'both' mode)
     const maxScaleForWidth =
-      kind === 'horse_cart'
+      kind === 'horse_cart' || kind === 'ox_cart'
         ? this.direction === 'both'
-          ? Math.min(this.zoom, (w * 0.44) / 48)
-          : Math.min(this.zoom, (w * 0.86) / 48)
+          ? Math.min(this.zoom, (w * 0.44) / 52)
+          : Math.min(this.zoom, (w * 0.86) / 52)
         : this.direction === 'both'
           ? Math.min(this.zoom, (w * 0.42) / 30)
           : this.zoom;

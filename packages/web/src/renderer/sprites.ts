@@ -31,6 +31,7 @@ const VEHICLE_HIT_BOUNDS: Record<VehicleKind, VehicleHitBounds> = {
   donkey: { halfW: 15, top: 24, bottom: 5 },
   horse: { halfW: 17, top: 25, bottom: 5 },
   horse_cart: { halfW: 26, top: 25, bottom: 5 },
+  ox_cart: { halfW: 28, top: 26, bottom: 5 },
 };
 
 export function getVehicleHitBounds(kind: VehicleKind): VehicleHitBounds {
@@ -109,12 +110,15 @@ export function drawTransporterSprite(
         ? 10.5
         : kind === 'horse_cart'
           ? 8.5
-          : 8.0;
+          : kind === 'ox_cart'
+            ? 6.0
+            : 8.0;
 
   const phase = isMoving ? timeSec * strideFreq + phaseOffset : 0;
   const idleBreath = isMoving ? 0 : Math.sin(timeSec * 2.4 + phaseOffset) * 0.35;
   const bob = isMoving
-    ? Math.abs(Math.sin(phase)) * (kind === 'horse_cart' ? 1.1 : kind === 'horse' ? 2.1 : 1.7)
+    ? Math.abs(Math.sin(phase)) *
+      (kind === 'horse_cart' ? 1.1 : kind === 'ox_cart' ? 0.8 : kind === 'horse' ? 2.1 : 1.7)
     : 0;
   const legSwing = isMoving ? Math.sin(phase) : 0;
   const headNod = isMoving
@@ -129,8 +133,17 @@ export function drawTransporterSprite(
 
   // Selection halo
   if (isSelected) {
-    const rx = kind === 'horse_cart' ? 25 : kind === 'horse' ? 16 : kind === 'donkey' ? 14 : 11;
-    const ry = kind === 'horse_cart' ? 9 : 6.5;
+    const rx =
+      kind === 'horse_cart' || kind === 'ox_cart'
+        ? kind === 'ox_cart'
+          ? 27
+          : 25
+        : kind === 'horse'
+          ? 16
+          : kind === 'donkey'
+            ? 14
+            : 11;
+    const ry = kind === 'horse_cart' || kind === 'ox_cart' ? 9 : 6.5;
     ctx.strokeStyle = '#ffdf6b';
     ctx.lineWidth = 2;
     ctx.beginPath();
@@ -141,7 +154,7 @@ export function drawTransporterSprite(
   // Soft ground shadow
   ctx.fillStyle = 'rgba(18, 22, 14, 0.38)';
   ctx.beginPath();
-  if (kind === 'horse_cart') {
+  if (kind === 'horse_cart' || kind === 'ox_cart') {
     ctx.ellipse(-11, 2.5, 13, 4.2, 0, 0, Math.PI * 2);
     ctx.ellipse(11, 2.5, 11, 3.8, 0, 0, Math.PI * 2);
   } else {
@@ -155,7 +168,7 @@ export function drawTransporterSprite(
   if (showDust && isMoving) {
     const puffPhase = (phase * 0.35) % 1;
     const dirSign = facingLeft ? 1 : -1;
-    const baseDist = kind === 'horse_cart' ? 21 : kind === 'horse' ? 11 : 8;
+    const baseDist = kind === 'horse_cart' || kind === 'ox_cart' ? 21 : kind === 'horse' ? 11 : 8;
     const px = dirSign * (baseDist + puffPhase * 7);
     const py = 1.5 - puffPhase * 3.5;
     const alpha = Math.max(0, (1 - puffPhase) * 0.45);
@@ -182,6 +195,9 @@ export function drawTransporterSprite(
       break;
     case 'horse_cart':
       drawHorseCart(ctx, legSwing, phase, bob, headNod, tailSway, idleBreath, cargoKind);
+      break;
+    case 'ox_cart':
+      drawOxCart(ctx, legSwing, phase, bob, headNod, tailSway, idleBreath, cargoKind);
       break;
   }
 
@@ -406,6 +422,10 @@ function drawRunnerCargo(
     drawStoneBlock(ctx, -3.5, -1.4, 3.4, 3.2);
     drawStoneBlock(ctx, -0.5, -1.0, 2.8, 2.8);
     drawStoneBlock(ctx, -2.4, -4.2, 3.3, 3.0);
+  } else if (cargoKind === 'mail') {
+    // Leather courier satchel stuffed with sealed letters
+    drawMailSatchel(ctx, -3.8, -2.4, 5.4, 4.4);
+    drawLetters(ctx, -1.2, -2.2, 0.62);
   }
 
   ctx.restore();
@@ -660,6 +680,11 @@ function drawDonkeyCargo(ctx: CanvasRenderingContext2D, cargoKind: ResourceKind 
     drawStoneBlock(ctx, -4.6, -15.0, 4.1, 3.5);
     drawStoneBlock(ctx, -0.8, -15.3, 4.0, 3.8);
     drawStoneBlock(ctx, -2.8, -17.6, 3.8, 2.9);
+  } else if (cargoKind === 'mail') {
+    // Bulging post satchels strapped to the panniers
+    drawMailSatchel(ctx, -4.6, -15.6, 4.8, 3.8);
+    drawMailSatchel(ctx, -0.4, -15.0, 4.2, 3.4);
+    drawLetters(ctx, -1.6, -16.0, 0.72);
   }
 }
 
@@ -907,6 +932,11 @@ function drawHorseCargo(ctx: CanvasRenderingContext2D, cargoKind: ResourceKind |
     drawStoneBlock(ctx, -5.2, -17.6, 4.4, 3.6);
     drawStoneBlock(ctx, -1.0, -17.8, 4.4, 3.8);
     drawStoneBlock(ctx, -3.1, -20.2, 4.1, 3.0);
+  } else if (cargoKind === 'mail') {
+    // Courier mail sacks lashed to the saddle
+    drawMailSatchel(ctx, -5.6, -17.4, 5.4, 4.4);
+    drawMailSatchel(ctx, -0.4, -16.6, 4.6, 3.8);
+    drawLetters(ctx, -2.2, -18.4, 0.8);
   }
 }
 
@@ -1095,6 +1125,13 @@ function drawCartCargo(ctx: CanvasRenderingContext2D, cargoKind: ResourceKind | 
     drawStoneBlock(ctx, -11.6, -17.2, 5.0, 4.4);
     drawStoneBlock(ctx, -19.8, -21.4, 5.4, 4.2);
     drawStoneBlock(ctx, -14.6, -21.8, 5.2, 4.4);
+  } else if (cargoKind === 'mail') {
+    // Stacks of postal satchels and letter bundles heaped in the bed
+    drawMailSatchel(ctx, -21.6, -17.0, 5.8, 4.8);
+    drawMailSatchel(ctx, -15.4, -17.8, 6.0, 5.2);
+    drawMailSatchel(ctx, -9.4, -16.6, 5.0, 4.4);
+    drawLetters(ctx, -15.0, -20.4, 0.95);
+    drawLetters(ctx, -19.4, -18.6, 0.7);
   }
 }
 
@@ -1146,6 +1183,285 @@ function drawSpokedWheel(
     ctx.arc(0, 0, 0.85, 0, Math.PI * 2);
     ctx.fill();
   }
+
+  ctx.restore();
+}
+
+/* ============================================================================
+ * 5. OX & CART — Slow heavy ox, horns, broad low wagon built for bulk loads
+ * ========================================================================== */
+function drawOxCart(
+  ctx: CanvasRenderingContext2D,
+  legSwing: number,
+  phase: number,
+  bob: number,
+  headNod: number,
+  tailSway: number,
+  idleBreath: number,
+  cargoKind: ResourceKind | null
+): void {
+  const wheelAngle = phase * 0.5;
+  const cartBounce = bob * 0.4;
+
+  // Far wheel peeking behind cart undercarriage
+  drawSpokedWheel(ctx, -12.5, -4.6, 5.4, wheelAngle + 0.4, true);
+
+  // Plodding ox in front
+  ctx.save();
+  ctx.translate(12.0, -bob * 0.8);
+  ctx.scale(0.95, 0.95);
+  drawOx(ctx, legSwing, headNod, tailSway, idleBreath);
+  ctx.restore();
+
+  // Wooden yoke pole connecting cart to ox shoulders
+  ctx.strokeStyle = OUTLINE;
+  ctx.lineWidth = 3.4;
+  ctx.beginPath();
+  ctx.moveTo(-2.5, -9.6 - cartBounce);
+  ctx.lineTo(18.0, -10.4 - bob * 0.65);
+  ctx.stroke();
+  ctx.strokeStyle = '#6e4525';
+  ctx.lineWidth = 1.7;
+  ctx.beginPath();
+  ctx.moveTo(-2.5, -9.6 - cartBounce);
+  ctx.lineTo(18.0, -10.4 - bob * 0.65);
+  ctx.stroke();
+
+  // Cart body & cargo
+  ctx.save();
+  ctx.translate(0, -cartBounce);
+
+  // Leather reins to the ox
+  ctx.strokeStyle = '#472512';
+  ctx.lineWidth = 0.85;
+  ctx.beginPath();
+  ctx.moveTo(-2.0, -15.0);
+  ctx.quadraticCurveTo(9.0, -13.0, 24.0, -13.2);
+  ctx.stroke();
+
+  // Cart back wall — deeper bed than the horse cart
+  ctx.fillStyle = '#59381c';
+  ctx.strokeStyle = OUTLINE;
+  ctx.lineWidth = 1.05;
+  ctx.beginPath();
+  ctx.roundRect(-25.0, -16.2, 21.0, 9.2, 1.0);
+  ctx.fill();
+  ctx.stroke();
+
+  // Cargo piled inside the cart bed
+  drawCartCargo(ctx, cargoKind);
+
+  // Teamster on the front bench
+  drawCartDriver(ctx);
+
+  // Front oak sideboard with planks & vertical stakes
+  ctx.fillStyle = '#8f5f33';
+  ctx.strokeStyle = OUTLINE;
+  ctx.lineWidth = 1.1;
+  ctx.beginPath();
+  ctx.roundRect(-25.5, -14.0, 22.5, 8.0, 1.0);
+  ctx.fill();
+  ctx.stroke();
+
+  // Horizontal plank seam & lighter top bevel
+  ctx.strokeStyle = '#b8854e';
+  ctx.lineWidth = 1.0;
+  ctx.beginPath();
+  ctx.moveTo(-24.7, -13.2);
+  ctx.lineTo(-3.8, -13.2);
+  ctx.stroke();
+  ctx.strokeStyle = '#52311a';
+  ctx.lineWidth = 0.9;
+  ctx.beginPath();
+  ctx.moveTo(-25.0, -10.0);
+  ctx.lineTo(-3.5, -10.0);
+  ctx.stroke();
+
+  // Vertical wooden rib stakes & iron corner brackets
+  ctx.fillStyle = '#694020';
+  for (const sx of [-24.9, -18.8, -12.4, -4.9]) {
+    ctx.fillRect(sx, -15.0, 1.7, 9.2);
+    ctx.strokeStyle = OUTLINE;
+    ctx.lineWidth = 0.7;
+    ctx.strokeRect(sx, -15.0, 1.7, 9.2);
+  }
+  // Iron corner straps
+  ctx.fillStyle = '#3b4047';
+  ctx.fillRect(-25.5, -14.0, 2.3, 1.9);
+  ctx.fillRect(-5.1, -14.0, 2.3, 1.9);
+
+  // Driver bench
+  ctx.fillStyle = '#744a25';
+  ctx.strokeStyle = OUTLINE;
+  ctx.lineWidth = 0.9;
+  ctx.fillRect(-7.2, -15.4, 4.8, 1.6);
+  ctx.strokeRect(-7.2, -15.4, 4.8, 1.6);
+
+  ctx.restore();
+
+  // Large near rotating spoked wheel
+  drawSpokedWheel(ctx, -14.5, -3.8, 6.3, wheelAngle, false);
+}
+
+function drawOx(
+  ctx: CanvasRenderingContext2D,
+  legSwing: number,
+  headNod: number,
+  tailSway: number,
+  idleBreath: number
+): void {
+  const s = legSwing * 3.2;
+
+  // Far legs (dark umber)
+  drawAnimalLeg(ctx, -6.6, -6.4, -6.6 + s, 2.2, '#4e3018', '#1c120a', 2.9);
+  drawAnimalLeg(ctx, 6.0, -6.4, 6.0 - s, 2.2, '#4e3018', '#1c120a', 2.9);
+
+  // Thin tail with dark tuft
+  ctx.strokeStyle = OUTLINE;
+  ctx.lineWidth = 2.4;
+  ctx.beginPath();
+  ctx.moveTo(-10.2, -11.0);
+  ctx.quadraticCurveTo(-13.6, -8.6 + tailSway * 0.35, -13.8, -2.8 + tailSway * 0.6);
+  ctx.stroke();
+  ctx.strokeStyle = '#6b4526';
+  ctx.lineWidth = 1.3;
+  ctx.beginPath();
+  ctx.moveTo(-10.2, -11.0);
+  ctx.quadraticCurveTo(-13.6, -8.6 + tailSway * 0.35, -13.8, -2.8 + tailSway * 0.6);
+  ctx.stroke();
+  ctx.fillStyle = '#2f1d10';
+  ctx.beginPath();
+  ctx.ellipse(-13.9, -2.2 + tailSway * 0.6, 1.4, 2.0, 0.15, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.save();
+  ctx.translate(0, idleBreath * 0.4);
+
+  // Massive low-slung barrel body
+  ctx.fillStyle = '#6e4626';
+  ctx.strokeStyle = OUTLINE;
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.ellipse(-0.4, -9.8, 11.0, 5.8, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Shoulder hump
+  ctx.fillStyle = '#7c5230';
+  ctx.beginPath();
+  ctx.ellipse(4.6, -14.0, 4.4, 3.0, -0.15, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Coat sheen & belly shadow
+  ctx.fillStyle = '#8a5c36';
+  ctx.beginPath();
+  ctx.ellipse(-1.4, -12.2, 7.4, 2.0, -0.04, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#523218';
+  ctx.beginPath();
+  ctx.ellipse(-0.4, -5.6, 8.0, 1.7, 0, 0, Math.PI);
+  ctx.fill();
+
+  // Near legs (heavy, dark hooves)
+  drawAnimalLeg(ctx, -8.0, -6.2, -8.0 - s, 2.4, '#603c20', '#1c120a', 3.0);
+  drawAnimalLeg(ctx, 7.0, -6.2, 7.0 + s, 2.4, '#603c20', '#1c120a', 3.0);
+
+  // Thick neck, broad head & curved horns
+  ctx.save();
+  ctx.translate(7.8, -12.4 + headNod * 0.5);
+
+  // Neck
+  ctx.fillStyle = '#664022';
+  ctx.strokeStyle = OUTLINE;
+  ctx.lineWidth = 1.15;
+  ctx.beginPath();
+  ctx.moveTo(-2.8, 3.6);
+  ctx.quadraticCurveTo(-1.4, -2.5, 1.2, -5.4);
+  ctx.lineTo(5.0, -4.0);
+  ctx.quadraticCurveTo(3.6, 0.5, 3.0, 4.2);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Curved cream horns (signature ox feature)
+  ctx.strokeStyle = OUTLINE;
+  ctx.lineWidth = 2.6;
+  ctx.beginPath();
+  ctx.moveTo(1.0, -5.6);
+  ctx.quadraticCurveTo(-0.6, -8.8, -2.6, -9.0);
+  ctx.moveTo(4.0, -5.4);
+  ctx.quadraticCurveTo(5.6, -8.6, 7.6, -8.8);
+  ctx.stroke();
+  ctx.strokeStyle = '#e6d3a8';
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(1.0, -5.6);
+  ctx.quadraticCurveTo(-0.6, -8.8, -2.6, -9.0);
+  ctx.moveTo(4.0, -5.4);
+  ctx.quadraticCurveTo(5.6, -8.6, 7.6, -8.8);
+  ctx.stroke();
+
+  // Broad square muzzle head
+  ctx.fillStyle = '#6e4626';
+  ctx.strokeStyle = OUTLINE;
+  ctx.lineWidth = 1.1;
+  ctx.beginPath();
+  ctx.moveTo(0.6, -5.8);
+  ctx.lineTo(4.8, -5.2);
+  ctx.lineTo(8.0, -1.6);
+  ctx.lineTo(7.2, 0.8);
+  ctx.lineTo(2.8, 0.6);
+  ctx.lineTo(0.4, -2.6);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Pale muzzle & nostril
+  ctx.fillStyle = '#c8b090';
+  ctx.beginPath();
+  ctx.ellipse(6.6, -0.3, 1.9, 1.5, 0.3, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.fillStyle = '#33241a';
+  ctx.beginPath();
+  ctx.arc(7.2, -0.5, 0.5, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Gentle eye with catchlight
+  ctx.fillStyle = '#1b110b';
+  ctx.beginPath();
+  ctx.arc(3.6, -3.6, 0.9, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.arc(3.85, -3.85, 0.32, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Small ear under the horn
+  ctx.fillStyle = '#5a3a20';
+  ctx.strokeStyle = OUTLINE;
+  ctx.lineWidth = 0.85;
+  ctx.beginPath();
+  ctx.ellipse(0.2, -4.4, 1.4, 0.9, -0.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.restore();
+
+  // Wooden yoke across the shoulders
+  ctx.strokeStyle = OUTLINE;
+  ctx.lineWidth = 3.2;
+  ctx.beginPath();
+  ctx.moveTo(6.4, -15.6);
+  ctx.lineTo(10.4, -14.6);
+  ctx.stroke();
+  ctx.strokeStyle = '#8a6438';
+  ctx.lineWidth = 2.0;
+  ctx.beginPath();
+  ctx.moveTo(6.4, -15.6);
+  ctx.lineTo(10.4, -14.6);
+  ctx.stroke();
 
   ctx.restore();
 }
@@ -1340,6 +1656,75 @@ function drawLogBundle(
   ctx.moveTo(cx - len * 0.12, cy - r * (count === 6 ? 3.1 : 1.9));
   ctx.lineTo(cx - len * 0.12, cy + r * (count === 6 ? 1.9 : 1.6));
   ctx.stroke();
+}
+
+function drawMailSatchel(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number
+): void {
+  // Leather postal satchel
+  ctx.fillStyle = '#8a5a2f';
+  ctx.strokeStyle = OUTLINE;
+  ctx.lineWidth = 0.95;
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, 1.2);
+  ctx.fill();
+  ctx.stroke();
+
+  // Envelope-style flap
+  ctx.strokeStyle = '#6e4420';
+  ctx.lineWidth = 0.9;
+  ctx.beginPath();
+  ctx.moveTo(x + 0.4, y + h * 0.35);
+  ctx.lineTo(x + w * 0.5, y + h * 0.78);
+  ctx.lineTo(x + w - 0.4, y + h * 0.35);
+  ctx.stroke();
+
+  // Brass clasp
+  ctx.fillStyle = '#e5b84f';
+  ctx.beginPath();
+  ctx.arc(x + w * 0.5, y + h * 0.55, 0.7, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function drawLetters(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  scale: number
+): void {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(scale, scale);
+  for (const [lx, ly, rot] of [
+    [0, 0, -0.15],
+    [3.0, -1.2, 0.2],
+  ] as const) {
+    ctx.save();
+    ctx.translate(lx, ly);
+    ctx.rotate(rot);
+    // Cream letter
+    ctx.fillStyle = '#f2e8d0';
+    ctx.strokeStyle = OUTLINE;
+    ctx.lineWidth = 0.8;
+    ctx.beginPath();
+    ctx.rect(-1.8, -1.2, 3.6, 2.4);
+    ctx.fill();
+    ctx.stroke();
+    // Envelope fold
+    ctx.strokeStyle = '#b09c76';
+    ctx.lineWidth = 0.7;
+    ctx.beginPath();
+    ctx.moveTo(-1.8, -1.2);
+    ctx.lineTo(0, 0.4);
+    ctx.lineTo(1.8, -1.2);
+    ctx.stroke();
+    ctx.restore();
+  }
+  ctx.restore();
 }
 
 function drawStoneBlock(
