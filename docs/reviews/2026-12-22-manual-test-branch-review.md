@@ -60,7 +60,7 @@ The test file also has no focused test references for Mail, city territory, farm
 Recommended focused regression coverage:
 
 1. Ox & Cart purchase, capacity, upkeep and rejection of any route containing a non-cobblestone tile.
-2. Mail generation at City Hall, stockpile bounds, valid inter-city delivery, and rejection of station/same-city destinations.
+2. Mail generation at City Hall, stockpile bounds, valid inter-city delivery, and rejection of station/same-city destinations. Decide whether Mail must be sourced only from a City Hall: the UI suggests City Hall, but current simulation order validation does not explicitly enforce that origin building.
 3. City territory ownership including overlaps, and prevention of foreign-territory expansion/farm/settlement placement.
 4. Completion of each city project type: house, workshop, farm and public-road extension.
 5. Same-direction following on trail/dirt/bridge links and overtaking on cobblestone links.
