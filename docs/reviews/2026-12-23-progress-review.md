@@ -162,3 +162,18 @@ The main tracker was updated in commit `3ed0ffcb07667e2a51c409c7cff57771ba81d7d4
 ## Exact next action
 
 Before Prompt 00b can be accepted, provide credible representative-hardware evidence for overview, normal and close zoom plus actual pan/zoom interaction, or obtain explicit owner approval to revise the performance acceptance target. Keep the scope to Prompt 00b. Do not start Prompt 01 and do not merge PR #5 while this criterion remains unverified.
+
+
+---
+
+# Morning recheck — 2026-12-23
+
+**Reviewed main:** `8e83f3bf69f886c5abab2427d6772c0657ff3630e8b66c79889d40988687d118`  
+**PR #5 head:** unchanged at `0cd944c0261f7b7286c4f90a35c310e55bec3bbc52c3b82776dabe1617383306`.  
+**Decision:** **NEEDS CORRECTION — no new acceptance evidence.**
+
+The updated tracker, PR metadata, full changed-file list and patch, submitted reviews, review threads, status checks, stage report, Prompt 00b, design outlines, and relevant worldgen/test/renderer source were rechecked. The placement correction remains intact: `(10,-8)` lumber camp and `(0,9)` marsh are included in `FIXED_PLACEMENTS`; generation fails fast on river overlap; tests assert all fixed placements and production/stockpile. The renderer still has bounding-box viewport culling and visible-tile counters.
+
+No new PR head or performance evidence has appeared since the previous re-review. The report still records 17–22fps at overview and normal zoom and explicitly does not establish 60fps. This run did not independently execute npm commands, reproduce interactive pan/zoom, or re-render screenshot pixels. GitHub reports Devin Review success but no GitHub Actions workflow runs. Therefore the prior performance blocker remains; do not merge PR #5 or start Prompt 01.
+
+The review branch had no unique commits and was three commits behind main; it was safely fast-forwarded to the reviewed main head. The manual test branch was 13 commits behind main with no unique commits, so no manual-only work was found to reconcile.
