@@ -34,7 +34,7 @@ The precise payment formula and more advanced route-control features remain prot
 6. Verify that loading and unloading occur at the assigned locations.
 7. Verify that each completed city delivery creates exactly one player payment and one corresponding delivery event/city contribution. Station staging must not pay prematurely.
 8. Add focused coverage for the current vehicle roster, especially Ox & Cart's cobblestone-only route restriction.
-9. Add focused coverage for Mail generation, City Hall loading, different-city destination validation, and successful delivery.
+9. Add focused coverage for Mail generation, City Hall loading, different-city destination validation, and successful delivery. Inspect whether the simulation itself enforces a City Hall origin; the current order validation does not explicitly check the origin building. If City Hall-only sourcing is intended, implement and test that restriction; otherwise document the broader rule.
 10. Make the selected vehicle's order and current state inspectable in the UI if any of this information is currently hidden.
 11. Preserve the single-lane following rule on trail/dirt/bridge links and passing on cobblestone links; add a deterministic test if practical.
 
