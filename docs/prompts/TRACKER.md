@@ -23,8 +23,8 @@ Single source of truth for sequential, **one-prompt-per-session** development an
 
 | Order | ID | Prompt | Status | Branch / PR | Commit | Evidence Report | OpenAI Review |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | `00` | [Baseline Audit (post-merge main)](./00-baseline-audit.md) | `READY_FOR_REVIEW` | `devin/1797877222-prompt-00` / [PR #4](https://github.com/furg0998/civtransport/pull/4) | [`d4ec0c2`](https://github.com/furg0998/civtransport/commit/d4ec0c281c52367fa4a1978cfcd3770121de5a9426b1d101bc09dd22a3ab218e) | [`docs/evidence/stage-00-report.md`](../evidence/stage-00-report.md) | Pending |
-| 2 | `00b` | [Smaller Hexes & Map Scale](./00b-smaller-hexes-and-map-scale.md) | `QUEUED` | — | — | `docs/evidence/stage-00b-report.md` | Pending |
+| 1 | `00` | [Baseline Audit (post-merge main)](./00-baseline-audit.md) | `DONE` | `devin/1797877222-prompt-00` / [PR #4 merged](https://github.com/furg0998/civtransport/pull/4) | [`d4ec0c2`](https://github.com/furg0998/civtransport/commit/d4ec0c281c52367fa4a1978cfcd3770121de5a9426b1d101bc09dd22a3ab218e) | [`docs/evidence/stage-00-report.md`](../evidence/stage-00-report.md) | Accepted 2026-12-22 |
+| 2 | `00b` | [Smaller Hexes & Map Scale](./00b-smaller-hexes-and-map-scale.md) | `NEXT` | — | — | `docs/evidence/stage-00b-report.md` | Pending |
 | 3 | `01` | [Per-Hex Road Geometry & Continuity](./01-road-geometry-and-continuity.md) *(preserve road tiers)* | `QUEUED` | — | — | `docs/evidence/stage-01-report.md` | Pending |
 | 4 | `02` | [Road-Building Interaction & Preview](./02-road-building-interaction.md) *(preserve road tiers)* | `QUEUED` | — | — | `docs/evidence/stage-02-report.md` | Pending |
 | 5 | `03` | [Donkey Scale & Path Following](./03-donkey-scale-and-path-following.md) *(calibrate to smaller hexes)* | `QUEUED` | — | — | `docs/evidence/stage-03-report.md` | Pending |
@@ -33,7 +33,7 @@ Single source of truth for sequential, **one-prompt-per-session** development an
 | 8 | `06` | [Evidence & Regression Process](./06-evidence-and-regression-process.md) | `QUEUED` | — | — | `docs/evidence/stage-06-report.md` | Pending |
 | 9 | `07` | River Barges & Wharves *(prompt TBD after `06`)* | `QUEUED` | — | — | — | Pending |
 
-> **Owner note:** `00` is marked `NEXT` so the first session can establish an updated post-PR#2/#3 baseline audit (no code changes). If you prefer to skip the audit and jump straight into code, flip `00` to `DONE (skipped)` and set `00b` to `NEXT`.
+ > **Owner note:** Prompt `00` was independently accepted and merged in PR #4 on 2026-12-22. Prompt `00b` is now the sole `NEXT` item.
 
 ## Instructions for Each New Devin Session
 
@@ -57,3 +57,5 @@ Single source of truth for sequential, **one-prompt-per-session** development an
 | --- | --- | --- | --- | --- | --- | --- |
 | 2026-12-21 | [`effe8f6`](https://github.com/furg0998/civtransport/commit/effe8f65676cc3b8b88eb0d78b1ac94f5947bfc663005d9f86900a6cb4a9a41f) | `00 NEXT`; `00b QUEUED`; no Devin session or active PR recorded | Main branch/tree, recent commits, branch heads, PR collection, tracker, Prompts 00/00b, original design outlines, technical architecture, current geometry/worldgen and art/map docs | **PASS:** queue order and tracker are explicit; 00b is bounded and calls for visual/performance evidence. **NOT TESTED:** current runtime, tests, screenshots and post-merge baseline behaviour; no stage-00 report exists. **Finding:** current `geometry.ts` still documents 52px hex radius and `worldgen.ts` defaults to radius 8; 00b is queued, not underway. River barges are a future proposal, not an established core design decision. | `blocked` pending Prompt 00 audit; no implementation increment is ready to accept | Devin should take only Prompt 00, audit current main without code changes, provide actual screenshots or explicitly state inability, and produce `stage-00-report.md`. Do not start 00b until 00 is independently reviewed. |
 
+
+| 2026-12-22 | [`95544e9`](https://github.com/furg0998/civtransport/commit/95544e9762a41a47b5c1a0e0723458b753a8c01fefb4e7c915622055ccca83a0) | `00 DONE`; `00b NEXT`; no active Prompt 00b branch/session/PR observed | PR #4, stage-00 report, 12 referenced screenshot artifacts (present; pixels not independently rendered here), tracker, Prompt 00b, original design outlines and technical architecture; source cross-checks in geometry.ts, terrainArt.ts, engine.ts, config.ts | **PASS:** audit-only scope; detailed architecture and design mapping; reported typecheck/build pass and 6/6 tests; screenshot artifacts committed; road and interaction mismatches corroborated by source. **NOT TESTED:** commands not rerun independently; screenshots not visually rendered in this environment. City-wealth formula discrepancy is real but the design formula is explicitly illustrative/provisional. | `accepted` — PR #4 merged; no gameplay code changed | Devin should start only Prompt 00b. Keep barges/wharves out of scope; graph reuse is a proposal, not an established design decision. |
