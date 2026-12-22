@@ -1359,8 +1359,12 @@ export class GameSimulation {
         const d = hexDistance(coord, c.center);
         if (d < minDist) minDist = d;
       }
-      // New settlements must found outside every existing city's territory
-      if (minDist <= SIM_CONFIG.TERRITORY_RADIUS || minDist > SIM_CONFIG.SETTLEMENT_MAX_DIST) {
+      // New settlements must found outside every existing city's territory and within spacing bounds
+      if (
+        minDist <= SIM_CONFIG.TERRITORY_RADIUS ||
+        minDist < SIM_CONFIG.SETTLEMENT_MIN_SPACING ||
+        minDist > SIM_CONFIG.SETTLEMENT_MAX_SPACING
+      ) {
         continue;
       }
 

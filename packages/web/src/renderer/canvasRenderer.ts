@@ -279,7 +279,7 @@ export class WorldCanvasRenderer {
     }
 
     // Pass 3.6: City territory boundaries (area of control)
-    this.drawTerritoryBoundaries(ctx);
+    this.drawTerritoryBoundaries(ctx, visibleTiles);
 
     // Pass 4: Hover, selection, and road-build preview highlights
     if (overlay.hoveredHex) {
@@ -356,7 +356,7 @@ export class WorldCanvasRenderer {
   ];
 
   /** Draws each city's area-of-control: a soft tint over its territory + a dashed boundary ring. */
-  private drawTerritoryBoundaries(ctx: CanvasRenderingContext2D): void {
+  private drawTerritoryBoundaries(ctx: CanvasRenderingContext2D, tiles: HexTile[]): void {
     const cities = this.sim.state.cities;
     if (cities.length === 0) return;
 
@@ -374,10 +374,10 @@ export class WorldCanvasRenderer {
     };
 
     const drawnEdges = new Set<string>();
-    const radius = 52;
+    const radius = HEX_RADIUS;
     ctx.save();
     ctx.lineJoin = 'round';
-    for (const tile of this.sortedTiles) {
+    for (const tile of tiles) {
       const oi = ownerIndexAt(tile);
       if (oi < 0) continue;
       const color = CITY_COLORS[oi % CITY_COLORS.length];
@@ -403,8 +403,8 @@ export class WorldCanvasRenderer {
         drawnEdges.add(edgeKey);
         const [c0, c1] = WorldCanvasRenderer.EDGE_CORNERS[d];
         ctx.strokeStyle = color;
-        ctx.lineWidth = 2.4;
-        ctx.setLineDash([7, 5]);
+        ctx.lineWidth = 2.4 * ART_SCALE;
+        ctx.setLineDash([7 * ART_SCALE, 5 * ART_SCALE]);
         ctx.beginPath();
         ctx.moveTo(corners[c0].x, corners[c0].y);
         ctx.lineTo(corners[c1].x, corners[c1].y);

@@ -12,7 +12,7 @@ The review on PR #5 found that the lumber camp at `(9,-8)` and the reed marsh at
 * The hand-placed sites now live in an exported `FIXED_PLACEMENTS` list in `worldgen.ts`. The lumber camp moved to `(10,-8)` and the marsh to `(0,9)`; both are next to the river and do not overlap any other fixed site.
 * `generateWorld()` now **throws** if a fixed placement is on a river hex, so a placement can no longer be dropped without notice. The river guard still protects river continuity.
 * New test *"World scale: every fixed resource site and terrain feature survives the river carve"* checks every `FIXED_PLACEMENTS` entry: not on the river, terrain and building match, and farms/lumber camps/quarries have positive production and stockpile. It also asserts the relocated lumber camp (forest, `lumber_camp`, wood production) and marsh (`marsh` terrain), and the counts 7 farms / 6 lumber camps / 5 quarries / 6 marshes. It also checks that `generateWorld(42, 8)` does not throw.
-* Merged current `main` (`9e850cb`). Settlement spacing now follows `main`'s rule (outside `TERRITORY_RADIUS` 4, at most `SETTLEMENT_MAX_DIST` 7), which replaces this branch's earlier `SETTLEMENT_MIN/MAX_SPACING` 5–9. Scenario F uses the default radius-15 map.
+* Merged current `main` (`9e850cb`) together with the owner's own merge of `main` on this branch (`0afa585`). Settlement spacing keeps the owner's resolution: outside `TERRITORY_RADIUS` (4) and within `SETTLEMENT_MIN_SPACING`–`SETTLEMENT_MAX_SPACING` (5–9). Scenario F uses the default radius-15 map.
 * Renamed the culling margins to `CULL_MARGIN_ABOVE_VIEW` / `CULL_MARGIN_BELOW_VIEW` (the open Devin Review thread). Behaviour is unchanged.
 * All commands below and all six screenshots were re-run after the correction.
 
@@ -25,6 +25,7 @@ The review on PR #5 found that the lumber camp at `(9,-8)` and the reed marsh at
 | Default camera zoom / wheel range | 1.05 / 0.55–2.4 | **1.3 / 0.45–4.0** (`DEFAULT_ZOOM`, `MIN_ZOOM`, `MAX_ZOOM`) |
 | Map radius (`DEFAULT_MAP_RADIUS`) | 8 (217 hexes) | **15 (721 hexes)** |
 | River | 9-tile hard-coded list, drawn as broad lake-like ellipses | `riverCorridor()` — deterministic `hexLine` chain through waypoints, 33 adjacent `river` tiles edge-to-edge; drawn as a slender channel (~34% hex width) with butt caps so neighbouring hexes join seamlessly |
+| Settlement spacing | hard-coded 4–7 hexes | `SETTLEMENT_MIN_SPACING = 5`, `SETTLEMENT_MAX_SPACING = 9` in `SIM_CONFIG` |
 | Rendering | every tile drawn every frame | viewport bounding-box culling (`collectVisibleTiles`, `renderer.stats`) |
 | Terrain/feature art | authored at 52 px | features, buildings, mountains, pass markers and road strokes scaled by `ART_SCALE` / `ROAD_WIDTH_SCALE`; labels kept readable (`LABEL_SCALE = 0.8`) |
 | Pine trees | ~11 path fills per tree | rasterised once into mip-levelled sprites (1.5/3/6 px per unit) and stamped with `drawImage` |
@@ -50,7 +51,7 @@ EXIT=0
 `npm test` → exit 0 (6 existing scenarios + 2 world-scale tests)
 ```
  RUN  v3.2.7 /home/ubuntu/repos/civtransport/packages/sim
- ✓ tests/scenarios.test.ts (8 tests) 251ms
+ ✓ tests/scenarios.test.ts (8 tests) 169ms
  Test Files  1 passed (1)
       Tests  8 passed (8)
 EXIT=0
@@ -63,8 +64,8 @@ vite v6.4.6 building for production...
 ✓ 17 modules transformed.
 dist/index.html                   0.41 kB │ gzip:  0.28 kB
 dist/assets/index-yY48HZAe.css    9.66 kB │ gzip:  2.49 kB
-dist/assets/index-HWp-yH0l.js   135.21 kB │ gzip: 39.59 kB
-✓ built in 542ms
+dist/assets/index-D9tEd8yj.js   135.26 kB │ gzip: 39.58 kB
+✓ built in 479ms
 EXIT=0
 ```
 

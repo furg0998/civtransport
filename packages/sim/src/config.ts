@@ -132,8 +132,9 @@ export const SIM_CONFIG = {
   NEW_CITY_RESILIENCE: 1.0,
   NEW_CITY_SURPLUS: 4.2,
   NEW_CITY_STARTER_MAIL: 3,
-  /** New sites must be no further than this from an existing city. */
-  SETTLEMENT_MAX_DIST: 7,
+  /** New settlements are founded this many hexes (inclusive) from the nearest existing city. */
+  SETTLEMENT_MIN_SPACING: 5,
+  SETTLEMENT_MAX_SPACING: 9,
   SITE_SCORE_RADIUS: 3,
   SITE_INDUSTRY_SCORE: 12,
   SITE_INDUSTRY_DIST_PENALTY: 2,
