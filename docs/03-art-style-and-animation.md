@@ -25,6 +25,7 @@ Warm, sunlit miniature living world rendered in layered 2D with an oblique 2.5D 
    - **Buildings:** Red-roofed half-timbered houses, town halls with animated pennants, golden wheat farms, log-stacked lumber camps, terraced stone quarries, and blue-awning transport stations.
 4. **Animated transporter sprites (`packages/web/src/renderer/sprites.ts`):**
    - Sample the **exact same quadratic Bezier road curve** as the visual road renderer so vehicles follow winding mountain paths seamlessly across hex borders.
-   - Directional flip based on `facingDir`, soft elliptical ground shadow, subtle trailing dust puffs, 4-frame sinusoidal leg stride + vertical bobbing, and visible cargo packs colored by resource (`gold` Food, `brown` Wood, `grey` Stone).
-   - **Four classes:** Human Runner, Pack Donkey (long ears + saddle panniers), Pack Horse (gallop stride), and Horse & Cart (draft horse + rotating spoked wooden wheel + piled cargo bed).
-5. **Overlays & floating popups:** Dashed road-build cost preview, A\* route highlight, construction progress rings, and rising `+$XX` gold delivery popups.
+   - Directional flip based on `facingDir`, soft elliptical ground shadow, subtle trailing dust puffs, 4-frame sinusoidal leg stride + vertical bobbing, and visible cargo packs coloured by resource.
+   - **Five classes:** Human Runner, Pack Donkey, Pack Horse, Horse & Cart, and Ox & Cart. The Ox & Cart is the largest/heaviest transporter and is restricted by the simulation to Cobblestone Roads.
+   - **Four cargo presentations:** Food (gold), Wood (brown), Stone (grey), and Mail (pale parchment/cream satchels and letters).
+5. **Overlays & floating popups:** Dashed road-build cost preview, A* route highlight, construction progress rings, rising delivery/payment popups, and city territory overlays (subtle city-coloured tint with dashed boundaries). The contextual UI can display hover information for vehicles, cities, resource buildings, terrain, roads and current road-build cost/validity.
