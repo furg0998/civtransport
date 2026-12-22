@@ -8,7 +8,7 @@ Each transporter holds an independent order:
 - `cargo`: `'food' | 'wood' | 'stone' | 'mail'`
 - `repeat`: `boolean` (defaults to `true` for continuous delivery loops)
 
-Mail orders have additional simulation validation: the destination must be a city and must differ from the origin city. A City Hall is the mail source; each city generates mail monthly based on population and stores it at its City Hall.
+Mail orders have additional simulation validation: the destination must be a city and, when the origin is a city tile, must differ from that origin city. The UI auto-suggests Mail when a City Hall is selected. Each city generates mail monthly based on population and stores it at its City Hall. Note that the current simulation validation does not explicitly require the origin building to be a City Hall; decide whether that restriction is intended and add a focused test if so.
 
 ## Player Assignment Workflow
 
