@@ -3,27 +3,40 @@
 ## Order Data Model (`VehicleOrder`)
 
 Each transporter holds an independent order:
-- `origin`: `HexCoord` (where to load goods — e.g., Farm, Lumber Camp, Quarry, or Station)
-- `destination`: `HexCoord` (where to deliver — e.g., any City tile or relay Station)
-- `cargo`: `'food' | 'wood' | 'stone'`
+- `origin`: `HexCoord` (where to load goods — Farm, Lumber Camp, Quarry, City Hall for Mail, or Station)
+- `destination`: `HexCoord` (where to deliver — a City tile or relay Station; Mail must go to a different city)
+- `cargo`: `'food' | 'wood' | 'stone' | 'mail'`
 - `repeat`: `boolean` (defaults to `true` for continuous delivery loops)
+
+Mail orders have additional simulation validation: the destination must be a city and must differ from the origin city. A City Hall is the mail source; each city generates mail monthly based on population and stores it at its City Hall.
 
 ## Player Assignment Workflow
 
 1. Purchase a transporter from any roaded/city tile (or click an existing transporter on the map / Fleet strip → **Assign Delivery Route**).
-2. **Step 1/2 (Origin):** Click the source tile. The UI auto-suggests the cargo type based on the origin building (`farm → food`, `lumber_camp → wood`, `quarry → stone`).
-3. **Step 2/2 (Destination):** Hover any tile to see a live dashed **A\* route preview** across your road network. Click to confirm.
-4. The vehicle immediately begins its state machine: `to_origin → loading → to_destination → unloading → (repeat)`.
+2. **Step 1/2 (Origin):** Click the source tile. The UI auto-suggests cargo based on the origin building (`farm → food`, `lumber_camp → wood`, `quarry → stone`, `city_hall → mail`).
+3. **Step 2/2 (Destination):** Hover a destination to see a live dashed A* route preview across the road network. Click to confirm.
+4. The vehicle executes its state machine: `to_origin → loading → to_destination → unloading → (repeat)`. An unreachable route enters a blocked state and does not generate a delivery payment.
 
 ## A* Pathfinding (`packages/sim/src/pathfinding.ts`)
 
 - Operates strictly on the 6-bit hex road connectivity graph (`hasEdge(A, dir) && hasEdge(B, oppositeDir(dir))`).
-- Enforces vehicle-terrain rules (`Horse & Cart` cannot enter `mountain` or `marsh` dirt roads until upgraded to `cobble`; `Runner`, `Donkey`, and `Horse` can use dirt trails).
-- Edge cost accounts for terrain base cost, vehicle terrain speed modifier, elevation climbs (`+15%` uphill), cobblestone speed bonus (`-28%` travel time), and Timber Bridges bonus.
-- Routes are cached on the vehicle and only recomputed when orders change or when new roads/upgrades unblock a `blocked` vehicle.
+- Enforces vehicle-terrain rules:
+  - Runner, Donkey and Horse can use standard land roads.
+  - Horse & Cart cannot use mountain or marsh dirt roads; those routes require Cobblestone Roads.
+  - Ox & Cart requires cobblestone roads throughout its route.
+- Edge cost accounts for terrain base cost, vehicle terrain speed modifier, elevation climbs (`+15%` uphill), cobblestone speed bonus and Timber Bridges bonus.
+- Routes are cached on the vehicle and only recomputed when orders change or when new roads/upgrades unblock a blocked vehicle.
+
+## Movement & Traffic
+
+- The simulation uses a fixed timestep, independent of rendering.
+- On trail, dirt and bridge links, a transporter cannot overtake a same-direction transporter on the same edge; it queues behind using a minimum following gap.
+- Cobblestone roads allow passing.
+- Vehicle movement speed is globally scaled for the current prototype and edge traversal cost has a lower bound, preventing effectively instantaneous crossings.
 
 ## Delivery & Payment Effects
 
-- Loading pulls up to the vehicle's effective capacity from the origin tile (and adjacent resource tiles if loading at a Station).
-- Unloading at a city credits player revenue, adds civilisation wealth, supplies monthly city food (if `food`), and fills active city construction quotas (if `wood` or `stone`).
-- Unloading at a non-city Station deposits cargo into that station's stockpile, enabling multi-leg relay networks.
+- Loading pulls up to the vehicle's effective capacity from the origin tile. Stations can also pull eligible adjacent producer stock (Farm, Lumber Camp or Quarry).
+- Unloading at a city credits player revenue, adds civilisation wealth, supplies monthly city food (if Food), and fills active city construction quotas when the cargo is required.
+- Unloading at a non-city Station deposits cargo into its stockpile as a relay point. The player receives delivery payment only when cargo reaches a city.
+- Mail is delivered only to a different city and contributes to delivery revenue and city wealth; it is not food or a construction material.
