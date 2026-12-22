@@ -22,7 +22,7 @@ export function createRng(seed: number): () => number {
 }
 
 function emptyStockpile(): Record<ResourceKind, number> {
-  return { food: 0, wood: 0, stone: 0 };
+  return { food: 0, wood: 0, stone: 0, mail: 0 };
 }
 
 export interface GeneratedWorld {
@@ -114,7 +114,7 @@ export function generateWorld(seed = 42, radius = DEFAULT_MAP_RADIUS): Generated
       let terrain: TerrainType = 'plains';
       if (distFromCenter <= 1) {
         terrain = 'plains';
-      } else if (h > 0.72 && distFromCenter >= 4) {
+      } else if (h > 0.6 && distFromCenter >= 4) {
         terrain = 'mountain';
       } else if (h > 0.36) {
         terrain = 'hills';
@@ -183,6 +183,11 @@ export function generateWorld(seed = 42, radius = DEFAULT_MAP_RADIUS): Generated
   // Starting capital at (0, 0)
   const capitalCenter: HexCoord = { q: 0, r: 0 };
   setTile(capitalCenter, 'plains', 'city_hall');
+  const hallTile = tiles.get(hexKey(capitalCenter));
+  if (hallTile) {
+    hallTile.stockpile.mail = 5;
+    hallTile.productionRate.mail = 26 * SIM_CONFIG.MAIL_PER_POP;
+  }
   setTile({ q: -1, r: 0 }, 'plains', 'house');
   setTile({ q: 0, r: -1 }, 'plains', 'house');
   setTile({ q: 1, r: 0 }, 'plains', 'none'); // open expansion tile
@@ -223,6 +228,24 @@ export function generateWorld(seed = 42, radius = DEFAULT_MAP_RADIUS): Generated
   setTile({ q: 4, r: -3 }, 'mountain', 'none');
   setTile({ q: 4, r: -2 }, 'mountain', 'none');
   setTile({ q: 5, r: -3 }, 'mountain', 'none');
+  setTile({ q: 5, r: -4 }, 'mountain', 'none');
+  setTile({ q: 5, r: -2 }, 'mountain', 'none');
+  setTile({ q: 6, r: -4 }, 'mountain', 'none');
+  setTile({ q: 6, r: -3 }, 'mountain', 'none');
+  setTile({ q: 3, r: -4 }, 'mountain', 'none');
+  // Western crag range running north-south
+  setTile({ q: -6, r: -1 }, 'mountain', 'none');
+  setTile({ q: -6, r: 0 }, 'mountain', 'none');
+  setTile({ q: -7, r: 1 }, 'mountain', 'none');
+  setTile({ q: -7, r: 2 }, 'mountain', 'none');
+  setTile({ q: -6, r: 2 }, 'mountain', 'none');
+  setTile({ q: -7, r: 3 }, 'mountain', 'none');
+  setTile({ q: -8, r: 3 }, 'mountain', 'none');
+  // Southern ridge beyond the marshlands
+  setTile({ q: 0, r: 5 }, 'mountain', 'none');
+  setTile({ q: 1, r: 4 }, 'mountain', 'none');
+  setTile({ q: 1, r: 5 }, 'mountain', 'none');
+  setTile({ q: -1, r: 6 }, 'mountain', 'none');
 
   // Lowland marshes south of the capital
   setTile({ q: -1, r: 3 }, 'marsh', 'none');

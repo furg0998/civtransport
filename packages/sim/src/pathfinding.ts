@@ -19,6 +19,9 @@ export function canVehicleEnterTile(
   if (tile.roadMask === 0 && tile.building === 'none') {
     return false;
   }
+  if (vDef.requiresCobblestone && tile.roadSurface !== 'cobble') {
+    return false;
+  }
   if (vDef.needsWideRoadOnRough) {
     if (tile.roadSurface === 'trail') {
       return false;

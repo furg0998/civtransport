@@ -2,7 +2,7 @@ import type { HexCoord } from './hex.js';
 
 export type TerrainType = 'plains' | 'forest' | 'hills' | 'mountain' | 'marsh' | 'river';
 
-export type ResourceKind = 'food' | 'wood' | 'stone';
+export type ResourceKind = 'food' | 'wood' | 'stone' | 'mail';
 
 export type RoadSurface = 'none' | 'trail' | 'dirt' | 'cobble' | 'bridge';
 
@@ -20,7 +20,7 @@ export type BuildingKind =
   | 'station'
   | 'workshop';
 
-export type VehicleKind = 'runner' | 'donkey' | 'horse' | 'horse_cart';
+export type VehicleKind = 'runner' | 'donkey' | 'horse' | 'horse_cart' | 'ox_cart';
 
 export type VehicleState =
   | 'idle'
@@ -47,7 +47,7 @@ export interface HexTile {
 
 export interface ConstructionProject {
   id: string;
-  kind: 'house' | 'workshop' | 'public_road';
+  kind: 'house' | 'workshop' | 'public_road' | 'farm';
   targetCoord: HexCoord;
   roadFromCoord?: HexCoord;
   totalMonths: number;
