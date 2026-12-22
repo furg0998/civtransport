@@ -23,6 +23,9 @@ export const SIM_CONFIG = {
   SPONSOR_CIV_TECH_COST: 90,
   SPONSOR_CIV_TECH_POINTS: 45,
   MAX_CITIES: 5,
+  /** New settlements are founded this many hexes (inclusive) from the nearest existing city. */
+  SETTLEMENT_MIN_SPACING: 5,
+  SETTLEMENT_MAX_SPACING: 9,
 } as const;
 
 export interface RoadDef {

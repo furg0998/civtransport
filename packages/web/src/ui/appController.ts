@@ -17,7 +17,12 @@ import {
   type VehicleKind,
 } from '@civtransport/sim';
 import { hexToWorld } from '../renderer/geometry.js';
-import { WorldCanvasRenderer, type RenderOverlayState } from '../renderer/canvasRenderer.js';
+import {
+  MAX_ZOOM,
+  MIN_ZOOM,
+  WorldCanvasRenderer,
+  type RenderOverlayState,
+} from '../renderer/canvasRenderer.js';
 import { SpriteViewerController } from './spriteViewer.js';
 
 type InteractionMode = 'inspect' | 'build_road' | 'pick_origin' | 'pick_destination';
@@ -282,8 +287,8 @@ export class AppController {
         const before = this.renderer.screenToWorld(sx, sy);
         const factor = e.deltaY < 0 ? 1.12 : 1 / 1.12;
         this.renderer.camera.zoom = Math.max(
-          0.55,
-          Math.min(2.4, this.renderer.camera.zoom * factor)
+          MIN_ZOOM,
+          Math.min(MAX_ZOOM, this.renderer.camera.zoom * factor)
         );
         const after = this.renderer.screenToWorld(sx, sy);
         this.renderer.camera.x += before.x - after.x;

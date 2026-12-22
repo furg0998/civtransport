@@ -30,7 +30,70 @@ export interface GeneratedWorld {
   cities: City[];
 }
 
-export function generateWorld(seed = 42, radius = 8): GeneratedWorld {
+/** Default playable map radius (hexes from centre to edge); ~721 hexes at radius 15. */
+export const DEFAULT_MAP_RADIUS = 15;
+
+/**
+ * Terrain noise frequency per hex. Tuned for the smaller-hex / larger-map scale so ridges,
+ * forests and marshes span several hexes and read as ranges rather than single-tile blobs.
+ */
+const NOISE_FREQ_A = 0.36;
+const NOISE_FREQ_B = 0.28;
+
+/**
+ * River corridor waypoints (axial). The river enters from the north edge, runs east of the
+ * capital past the eastern massif, then bends south-west and leaves via the southern edge.
+ * Waypoints are joined with hex lines so the river is a continuous one-hex-wide channel of
+ * adjacent `river` tiles (reusable by the HexTile graph / A* for future barges).
+ * Points outside the generated radius are clipped.
+ */
+const RIVER_WAYPOINTS: HexCoord[] = [
+  { q: 10, r: -15 },
+  { q: 9, r: -9 },
+  { q: 7, r: -3 },
+  { q: 7, r: 1 },
+  { q: 5, r: 4 },
+  { q: 2, r: 6 },
+  { q: -2, r: 9 },
+  { q: -5, r: 12 },
+  { q: -7, r: 15 },
+];
+
+function cubeRound(fq: number, fr: number): HexCoord {
+  const fs = -fq - fr;
+  let q = Math.round(fq);
+  let r = Math.round(fr);
+  const s = Math.round(fs);
+  const dq = Math.abs(q - fq);
+  const dr = Math.abs(r - fr);
+  const ds = Math.abs(s - fs);
+  if (dq > dr && dq > ds) q = -r - s;
+  else if (dr > ds) r = -q - s;
+  return { q, r };
+}
+
+/** Continuous chain of adjacent hexes from a to b (inclusive), deterministic tie-breaking. */
+export function hexLine(a: HexCoord, b: HexCoord): HexCoord[] {
+  const n = hexDistance(a, b);
+  const out: HexCoord[] = [];
+  for (let i = 0; i <= n; i++) {
+    const t = n === 0 ? 0 : i / n;
+    // Tiny epsilon nudge avoids ambiguous rounding exactly on hex edges
+    out.push(cubeRound(a.q + (b.q - a.q) * t + 1e-6, a.r + (b.r - a.r) * t + 2e-6));
+  }
+  return out;
+}
+
+export function riverCorridor(): HexCoord[] {
+  const path: HexCoord[] = [];
+  for (let i = 0; i < RIVER_WAYPOINTS.length - 1; i++) {
+    const seg = hexLine(RIVER_WAYPOINTS[i], RIVER_WAYPOINTS[i + 1]);
+    for (const c of i === 0 ? seg : seg.slice(1)) path.push(c);
+  }
+  return path;
+}
+
+export function generateWorld(seed = 42, radius = DEFAULT_MAP_RADIUS): GeneratedWorld {
   const rng = createRng(seed);
   const tiles = new Map<string, HexTile>();
 
@@ -43,8 +106,8 @@ export function generateWorld(seed = 42, radius = 8): GeneratedWorld {
     const r2 = Math.min(radius, -q + radius);
     for (let r = r1; r <= r2; r++) {
       const distFromCenter = hexDistance({ q: 0, r: 0 }, { q, r });
-      const n1 = Math.sin(q * 0.55 + phase1) * Math.cos(r * 0.55 + phase2);
-      const n2 = Math.sin((q + r) * 0.42 - phase1 * 0.7);
+      const n1 = Math.sin(q * NOISE_FREQ_A + phase1) * Math.cos(r * NOISE_FREQ_A + phase2);
+      const n2 = Math.sin((q + r) * NOISE_FREQ_B - phase1 * 0.7);
       const rawH = n1 * 0.6 + n2 * 0.4;
       const h = rawH + (distFromCenter / radius) * 0.25;
 
@@ -81,17 +144,10 @@ export function generateWorld(seed = 42, radius = 8): GeneratedWorld {
     }
   }
 
-  // Carve a picturesque river curving around the east/south side of center
-  const riverPath: HexCoord[] = [];
-  let rq = 3;
-  for (let rr = -radius; rr <= radius; rr++) {
-    if (Math.abs(rq + rr) <= radius && Math.abs(rq) <= radius) {
-      riverPath.push({ q: rq, r: rr });
-    }
-    if (rr % 2 === 0 && rq > -2) {
-      rq -= 1;
-    }
-  }
+  // Carve a slender continuous river corridor (one hex wide) around the east/south of centre
+  const inMap = (c: HexCoord) => hexDistance(c, { q: 0, r: 0 }) <= radius;
+  const riverPath = riverCorridor().filter(inMap);
+  const riverKeys = new Set<string>();
   for (const rc of riverPath) {
     // Keep capital center dry
     if (hexDistance(rc, { q: 0, r: 0 }) <= 1) continue;
@@ -99,6 +155,7 @@ export function generateWorld(seed = 42, radius = 8): GeneratedWorld {
     if (t) {
       t.terrain = 'river';
       t.elevation = 0;
+      riverKeys.add(hexKey(rc));
     }
   }
 
@@ -106,6 +163,8 @@ export function generateWorld(seed = 42, radius = 8): GeneratedWorld {
   const setTile = (coord: HexCoord, terrain: TerrainType, building: HexTile['building'] = 'none') => {
     const t = tiles.get(hexKey(coord));
     if (!t) return;
+    // Never break the river channel's continuity with fixed placements
+    if (riverKeys.has(hexKey(coord))) return;
     t.terrain = terrain;
     t.elevation = TERRAIN_DEFS[terrain].elevation;
     t.building = building;
@@ -165,7 +224,7 @@ export function generateWorld(seed = 42, radius = 8): GeneratedWorld {
   setTile({ q: 4, r: -2 }, 'mountain', 'none');
   setTile({ q: 5, r: -3 }, 'mountain', 'none');
 
-  // Riverside marshlands along the lower river bend
+  // Lowland marshes south of the capital
   setTile({ q: -1, r: 3 }, 'marsh', 'none');
   setTile({ q: -1, r: 4 }, 'marsh', 'none');
   setTile({ q: -3, r: 3 }, 'marsh', 'none');
@@ -177,6 +236,22 @@ export function generateWorld(seed = 42, radius = 8): GeneratedWorld {
   setTile({ q: -5, r: 0 }, 'forest', 'lumber_camp');
   setTile({ q: 4, r: -5 }, 'hills', 'quarry');
   setTile({ q: -2, r: -5 }, 'plains', 'farm');
+
+  // Outer-ring resource sites for the wider map (skipped automatically on smaller radii)
+  setTile({ q: 8, r: 2 }, 'plains', 'farm');
+  setTile({ q: 9, r: -8 }, 'forest', 'lumber_camp');
+  setTile({ q: 3, r: -10 }, 'plains', 'farm');
+  setTile({ q: -4, r: -9 }, 'forest', 'lumber_camp');
+  setTile({ q: -10, r: -1 }, 'hills', 'quarry');
+  setTile({ q: -9, r: 4 }, 'plains', 'farm');
+  setTile({ q: -6, r: 11 }, 'forest', 'lumber_camp');
+  setTile({ q: 1, r: 8 }, 'plains', 'farm');
+  setTile({ q: 11, r: -4 }, 'hills', 'quarry');
+
+  // Riverside reed marshes along the southern river bend
+  setTile({ q: 0, r: 8 }, 'marsh', 'none');
+  setTile({ q: -3, r: 11 }, 'marsh', 'none');
+  setTile({ q: 3, r: 6 }, 'marsh', 'none');
 
   const capitalId = 'city-1';
   const capitalTiles: HexCoord[] = [

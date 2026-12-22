@@ -36,7 +36,7 @@ import type {
   VehicleKind,
   VehicleOrder,
 } from './types.js';
-import { generateWorld } from './worldgen.js';
+import { DEFAULT_MAP_RADIUS, generateWorld } from './worldgen.js';
 
 export interface ActionResult {
   ok: boolean;
@@ -52,7 +52,7 @@ export class GameSimulation {
   private nextProjectId = 1;
   private nextEventId = 1;
 
-  constructor(seed = 42, radius = 8) {
+  constructor(seed = 42, radius = DEFAULT_MAP_RADIUS) {
     const world = generateWorld(seed, radius);
     this.state = {
       seed,
@@ -1184,13 +1184,18 @@ export class GameSimulation {
       }
       const coord = { q: tile.q, r: tile.r };
 
-      // Keep comfortable spacing from existing cities (4..7 hexes)
+      // Keep comfortable spacing from existing cities
       let minDist = Infinity;
       for (const c of this.state.cities) {
         const d = hexDistance(coord, c.center);
         if (d < minDist) minDist = d;
       }
-      if (minDist < 4 || minDist > 7) continue;
+      if (
+        minDist < SIM_CONFIG.SETTLEMENT_MIN_SPACING ||
+        minDist > SIM_CONFIG.SETTLEMENT_MAX_SPACING
+      ) {
+        continue;
+      }
 
       // Score by nearby fertile/resource tiles & river proximity
       let score = 0;

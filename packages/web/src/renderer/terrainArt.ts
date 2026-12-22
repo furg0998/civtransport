@@ -7,7 +7,10 @@ import {
   type TerrainType,
 } from '@civtransport/sim';
 import {
+  ART_SCALE,
   ELEVATION_PX,
+  HEX_RADIUS,
+  SQRT3,
   getRoadCurveControl,
   getRoadHub,
   hexCorners,
@@ -72,16 +75,52 @@ const PALETTES: Record<TerrainType, TerrainPalette> = {
     rimHighlight: 'rgba(176, 206, 160, 0.22)',
     stroke: 'rgba(44, 64, 46, 0.28)',
   },
+  // River hexes are grassy-sand floodplain banks; the water itself is a slender channel
   river: {
-    top: '#5da6c9',
-    bottom: '#3f83a8',
-    skirtLight: '#397596',
-    skirtMid: '#2e6482',
-    skirtDark: '#24516b',
-    rimHighlight: 'rgba(196, 236, 250, 0.34)',
-    stroke: 'rgba(35, 86, 115, 0.3)',
+    top: '#a9c37c',
+    bottom: '#8aa862',
+    skirtLight: '#7f9a5a',
+    skirtMid: '#6c844c',
+    skirtDark: '#5a6f3f',
+    rimHighlight: 'rgba(232, 240, 196, 0.32)',
+    stroke: 'rgba(52, 72, 34, 0.32)',
   },
 };
+
+/** Road stroke widths shrink a little less than terrain art so road tiers stay legible. */
+const ROAD_WIDTH_SCALE = Math.min(1, ART_SCALE * 1.15);
+
+/**
+ * Draws art authored at ART_REFERENCE_RADIUS around (cx, cy) at the current hex scale.
+ * Only local offsets are scaled; geometry-derived world points must not be drawn inside.
+ */
+function withArtScale(ctx: CanvasRenderingContext2D, cx: number, cy: number, draw: () => void): void {
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.scale(ART_SCALE, ART_SCALE);
+  ctx.translate(-cx, -cy);
+  draw();
+  ctx.restore();
+}
+
+/** Labels shrink less than terrain art so they stay readable at normal zoom. */
+const LABEL_SCALE = 0.8;
+
+/** Inside withArtScale: restore world scale around (x, y), optionally applying an extra scale. */
+function withUnscaledLabel(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  draw: () => void,
+  extraScale = 1
+): void {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(extraScale / ART_SCALE, extraScale / ART_SCALE);
+  ctx.translate(-x, -y);
+  draw();
+  ctx.restore();
+}
 
 export type MountainVariant =
   | 'alpine_horn'
@@ -183,14 +222,15 @@ function drawGrassTuft(
 export function drawHexBase(
   ctx: CanvasRenderingContext2D,
   tile: HexTile,
-  timeSec: number
+  timeSec: number,
+  tiles: Map<string, HexTile>
 ): void {
   const center = hexToWorld(tile.q, tile.r, tile.elevation);
   const corners = hexCorners(center.x, center.y);
   const pal = PALETTES[tile.terrain];
 
   // Faceted 3-face 2.5D elevation skirt on lower 3 edges (c0->c1, c1->c2, c2->c3)
-  const skirtDepth = Math.max(6, tile.elevation * ELEVATION_PX + 7);
+  const skirtDepth = Math.max(6 * ART_SCALE, tile.elevation * ELEVATION_PX + 7 * ART_SCALE);
   const skirtFaces: Array<[number, number, string]> = [
     [0, 1, pal.skirtLight],
     [1, 2, pal.skirtMid],
@@ -219,10 +259,10 @@ export function drawHexBase(
 
   // Top hex face with warm directional sunlight gradient
   const grad = ctx.createLinearGradient(
-    center.x - 30,
-    center.y - 35,
-    center.x + 30,
-    center.y + 35
+    center.x - 30 * ART_SCALE,
+    center.y - 35 * ART_SCALE,
+    center.x + 30 * ART_SCALE,
+    center.y + 35 * ART_SCALE
   );
   grad.addColorStop(0, pal.top);
   grad.addColorStop(1, pal.bottom);
@@ -249,7 +289,17 @@ export function drawHexBase(
   ctx.lineWidth = 1.1;
   ctx.stroke();
 
-  // Terrain surface details
+  // Terrain surface details (authored at reference radius)
+  withArtScale(ctx, center.x, center.y, () => drawHexSurfaceDetails(ctx, tile, center, timeSec, tiles));
+}
+
+function drawHexSurfaceDetails(
+  ctx: CanvasRenderingContext2D,
+  tile: HexTile,
+  center: Point2D,
+  timeSec: number,
+  tiles: Map<string, HexTile>
+): void {
   if (tile.terrain === 'plains' && tile.building === 'none') {
     // Soft meadow grass tufts
     for (let i = 0; i < 3; i++) {
@@ -282,43 +332,7 @@ export function drawHexBase(
       ctx.fill();
     }
   } else if (tile.terrain === 'river') {
-    // Subtle shallow sandy bank shimmer along outer rim
-    ctx.strokeStyle = 'rgba(182, 214, 178, 0.24)';
-    ctx.lineWidth = 2.2;
-    ctx.beginPath();
-    ctx.moveTo(corners[4].x + 3, corners[4].y + 1);
-    ctx.lineTo(corners[5].x, corners[5].y + 3);
-    ctx.lineTo(corners[0].x - 3, corners[0].y + 1);
-    ctx.stroke();
-
-    // Deeper cerulean water ribbon through center
-    ctx.fillStyle = 'rgba(32, 86, 120, 0.28)';
-    ctx.beginPath();
-    ctx.ellipse(center.x, center.y + 1, 28, 17, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Gentle animated water ripples & sunlight sparkles
-    ctx.strokeStyle = 'rgba(222, 246, 255, 0.42)';
-    ctx.lineWidth = 1.35;
-    const waveOffset = Math.sin(timeSec * 1.8 + tile.q * 0.9 + tile.r * 1.3) * 4;
-    for (let i = -1; i <= 1; i++) {
-      const shift = i === 0 ? waveOffset : -waveOffset * 0.65;
-      ctx.beginPath();
-      ctx.moveTo(center.x - 15 + shift * 0.4, center.y + i * 9);
-      ctx.quadraticCurveTo(
-        center.x + shift,
-        center.y + i * 9 - 2.8,
-        center.x + 15 + shift * 0.4,
-        center.y + i * 9
-      );
-      ctx.stroke();
-    }
-    const glintAlpha = 0.25 + 0.25 * Math.sin(timeSec * 2.6 + tile.decorSeed);
-    ctx.fillStyle = `rgba(245, 253, 255, ${glintAlpha.toFixed(2)})`;
-    ctx.beginPath();
-    ctx.arc(center.x + 8, center.y - 6, 1.6, 0, Math.PI * 2);
-    ctx.arc(center.x - 10, center.y + 6, 1.3, 0, Math.PI * 2);
-    ctx.fill();
+    drawRiverChannel(ctx, tile, center, timeSec, tiles);
   } else if (tile.terrain === 'marsh') {
     // Organic reflective peat pools
     const drawPool = (px: number, py: number, rx: number, ry: number, rot: number) => {
@@ -426,6 +440,101 @@ export function drawHexBase(
   }
 }
 
+/**
+ * Slender river channel: water ribbons from the hex centre to each edge shared with another
+ * river hex (or off the map edge at the river mouth/source). Called inside withArtScale, so it
+ * temporarily restores world scale for geometry-derived points.
+ */
+function drawRiverChannel(
+  ctx: CanvasRenderingContext2D,
+  tile: HexTile,
+  center: Point2D,
+  timeSec: number,
+  tiles: Map<string, HexTile>
+): void {
+  withUnscaledLabel(ctx, center.x, center.y, () => {
+    const dirs: number[] = [];
+    let offMap = -1;
+    for (let dir = 0; dir < 6; dir++) {
+      const n = tiles.get(hexKey(hexNeighbor(tile, dir)));
+      if (n && n.terrain === 'river') dirs.push(dir);
+      else if (!n) offMap = dir;
+    }
+    if (dirs.length === 1) {
+      // River source/mouth at the map edge: continue straight out if possible
+      const straight = (dirs[0] + 3) % 6;
+      dirs.push(tiles.has(hexKey(hexNeighbor(tile, straight))) && offMap >= 0 ? offMap : straight);
+    }
+
+    const hexWidth = HEX_RADIUS * SQRT3;
+    const channel = hexWidth * 0.34;
+    const strokeChannel = (color: string, width: number) => {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = width;
+      // Butt caps end exactly on the shared edge (perpendicular to it), so neighbouring river
+      // hexes join seamlessly instead of overlapping round caps.
+      ctx.lineCap = 'butt';
+      ctx.lineJoin = 'round';
+      if (dirs.length === 0) {
+        ctx.beginPath();
+        ctx.ellipse(center.x, center.y, width * 0.6, width * 0.6 * 0.78, 0, 0, Math.PI * 2);
+        ctx.fillStyle = color;
+        ctx.fill();
+        return;
+      }
+      if (dirs.length === 2) {
+        // Smooth meander: curve between the two shared edges with the hex centre as control
+        // point, so tangents line up with the neighbouring river hexes (C1 across edges).
+        const a = hexEdgeMidpoint(center.x, center.y, dirs[0]);
+        const b = hexEdgeMidpoint(center.x, center.y, dirs[1]);
+        ctx.beginPath();
+        ctx.moveTo(a.x, a.y);
+        ctx.quadraticCurveTo(center.x, center.y, b.x, b.y);
+        ctx.stroke();
+        return;
+      }
+      for (const dir of dirs) {
+        const edge = hexEdgeMidpoint(center.x, center.y, dir);
+        ctx.beginPath();
+        ctx.moveTo(center.x, center.y);
+        ctx.lineTo(edge.x, edge.y);
+        ctx.stroke();
+      }
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.arc(center.x, center.y, width / 2, 0, Math.PI * 2);
+      ctx.fill();
+    };
+
+    ctx.save();
+    strokeChannel('rgba(206, 190, 138, 0.85)', channel + 6 * ART_SCALE); // sandy bank
+    strokeChannel('#3f83a8', channel);
+    strokeChannel('#5da6c9', channel * 0.55);
+
+    // Gentle animated ripples drifting along the channel
+    const phase = timeSec * 0.9 + tile.q * 0.7 + tile.r * 1.1;
+    ctx.strokeStyle = 'rgba(232, 248, 255, 0.55)';
+    ctx.lineWidth = 1;
+    ctx.lineCap = 'round';
+    for (const dir of dirs) {
+      const edge = hexEdgeMidpoint(center.x, center.y, dir);
+      const t = (phase + dir * 0.37) % 1;
+      const px = center.x + (edge.x - center.x) * t;
+      const py = center.y + (edge.y - center.y) * t;
+      ctx.beginPath();
+      ctx.moveTo(px - 2.5 * ART_SCALE * 2, py);
+      ctx.quadraticCurveTo(px, py - 1.6, px + 2.5 * ART_SCALE * 2, py);
+      ctx.stroke();
+    }
+    const glintAlpha = 0.25 + 0.25 * Math.sin(timeSec * 2.6 + tile.decorSeed);
+    ctx.fillStyle = `rgba(245, 253, 255, ${glintAlpha.toFixed(2)})`;
+    ctx.beginPath();
+    ctx.arc(center.x + 2, center.y - 1.5, 1.1, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  });
+}
+
 export function drawHexRoads(
   ctx: CanvasRenderingContext2D,
   tile: HexTile,
@@ -443,10 +552,10 @@ export function drawHexRoads(
   const drawPass = (stroke: string, width: number, dash?: number[]) => {
     ctx.save();
     ctx.strokeStyle = stroke;
-    ctx.lineWidth = width;
+    ctx.lineWidth = width * ROAD_WIDTH_SCALE;
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
-    if (dash) ctx.setLineDash(dash);
+    if (dash) ctx.setLineDash(dash.map((d) => d * ROAD_WIDTH_SCALE));
 
     for (let dir = 0; dir < 6; dir++) {
       if (!hasEdge(tile.roadMask, dir)) continue;
@@ -498,7 +607,7 @@ export function drawHexRoads(
   ctx.arc(
     center.x,
     center.y,
-    isCobble ? 5.6 : isTrail ? 2.1 : 3.6,
+    (isCobble ? 5.6 : isTrail ? 2.1 : 3.6) * ROAD_WIDTH_SCALE,
     0,
     Math.PI * 2
   );
@@ -512,12 +621,64 @@ export function drawHexRoads(
   ctx.fill();
 }
 
+// Pines are the most numerous terrain feature on the larger map, so each variant is rasterized
+// once into mip-levelled sprites and stamped with drawImage instead of ~11 path fills per tree.
+const PINE_SPRITE_LEVELS = [1.5, 3, 6];
+const PINE_BOUNDS = { minX: -8, minY: -21, maxX: 10, maxY: 5.5 };
+const pineSprites = new Map<string, HTMLCanvasElement | null>();
+
+function getPineSprite(alpine: boolean, res: number): HTMLCanvasElement | null {
+  const key = `${alpine ? 'a' : 'p'}${res}`;
+  if (pineSprites.has(key)) return pineSprites.get(key) ?? null;
+  let sprite: HTMLCanvasElement | null = null;
+  if (typeof document !== 'undefined') {
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.ceil((PINE_BOUNDS.maxX - PINE_BOUNDS.minX) * res);
+    canvas.height = Math.ceil((PINE_BOUNDS.maxY - PINE_BOUNDS.minY) * res);
+    const sctx = canvas.getContext('2d');
+    if (sctx) {
+      sctx.scale(res, res);
+      sctx.translate(-PINE_BOUNDS.minX, -PINE_BOUNDS.minY);
+      drawPineTreeVector(sctx, 0, 0, 1, alpine);
+      sprite = canvas;
+    }
+  }
+  pineSprites.set(key, sprite);
+  return sprite;
+}
+
 function drawPineTree(
   ctx: CanvasRenderingContext2D,
   x: number,
   y: number,
   scale = 1,
   alpine = false
+): void {
+  const m = ctx.getTransform();
+  const pxPerUnit = Math.hypot(m.a, m.b) * scale;
+  const res =
+    PINE_SPRITE_LEVELS.find((level) => level >= pxPerUnit) ??
+    PINE_SPRITE_LEVELS[PINE_SPRITE_LEVELS.length - 1];
+  const sprite = getPineSprite(alpine, res);
+  if (!sprite) {
+    drawPineTreeVector(ctx, x, y, scale, alpine);
+    return;
+  }
+  ctx.drawImage(
+    sprite,
+    x + PINE_BOUNDS.minX * scale,
+    y + PINE_BOUNDS.minY * scale,
+    (PINE_BOUNDS.maxX - PINE_BOUNDS.minX) * scale,
+    (PINE_BOUNDS.maxY - PINE_BOUNDS.minY) * scale
+  );
+}
+
+function drawPineTreeVector(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  scale: number,
+  alpine: boolean
 ): void {
   const s = scale;
   // Ground shadow
@@ -762,8 +923,7 @@ function drawMountainMassif(
   ctx: CanvasRenderingContext2D,
   tile: HexTile,
   x: number,
-  y: number,
-  tiles: Map<string, HexTile>
+  y: number
 ): void {
   const variant = getMountainVariant(tile);
   const s = tile.decorSeed;
@@ -1143,9 +1303,6 @@ function drawMountainMassif(
     }
   }
 
-  if (hasRoad) {
-    drawMountainPassOverlay(ctx, tile, x, y, tiles);
-  }
 }
 
 /**
@@ -1169,10 +1326,10 @@ function drawMountainPassOverlay(
   const drawPassStroke = (stroke: string, width: number, dash?: number[]) => {
     ctx.save();
     ctx.strokeStyle = stroke;
-    ctx.lineWidth = width;
+    ctx.lineWidth = width * ROAD_WIDTH_SCALE;
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
-    if (dash) ctx.setLineDash(dash);
+    if (dash) ctx.setLineDash(dash.map((d) => d * ROAD_WIDTH_SCALE));
 
     for (let dir = 0; dir < 6; dir++) {
       if (!hasEdge(tile.roadMask, dir)) continue;
@@ -1211,13 +1368,17 @@ function drawMountainPassOverlay(
 
   // Smooth central pass hub so junctions look unified
   ctx.beginPath();
-  ctx.arc(passX, passY, isCobble ? 4.4 : 2.3, 0, Math.PI * 2);
+  ctx.arc(passX, passY, (isCobble ? 4.4 : 2.3) * ROAD_WIDTH_SCALE, 0, Math.PI * 2);
   ctx.fillStyle = isCobble ? '#939da6' : '#d4ba8b';
   ctx.fill();
 
   // Tiny wooden switchback stake / stone cairn beside the mountain pass
-  const mx = passX + 6;
-  const my = passY - 2;
+  const mx = passX + 6 * ART_SCALE;
+  const my = passY - 2 * ART_SCALE;
+  withArtScale(ctx, mx, my, () => drawPassMarker(ctx, mx, my, isCobble));
+}
+
+function drawPassMarker(ctx: CanvasRenderingContext2D, mx: number, my: number, isCobble: boolean): void {
   if (isCobble) {
     ctx.fillStyle = '#bcc5ce';
     ctx.fillRect(mx - 2, my - 2.5, 4, 3.5);
@@ -1338,9 +1499,22 @@ export function drawHexFeatureAndBuilding(
 
   // Multi-variant Settlers-style mountain massifs
   if (tile.terrain === 'mountain') {
-    drawMountainMassif(ctx, tile, x, y, tiles);
+    withArtScale(ctx, x, y, () => drawMountainMassif(ctx, tile, x, y));
+    if (tile.roadMask !== 0) drawMountainPassOverlay(ctx, tile, x, y, tiles);
     return;
   }
+
+  withArtScale(ctx, x, y, () => drawFeatureAndBuildingArt(ctx, tile, x, y, timeSec, cities));
+}
+
+function drawFeatureAndBuildingArt(
+  ctx: CanvasRenderingContext2D,
+  tile: HexTile,
+  x: number,
+  y: number,
+  timeSec: number,
+  cities: City[]
+): void {
 
   // Swaying marsh reeds & cattails
   if (tile.terrain === 'marsh' && tile.building === 'none') {
@@ -1510,6 +1684,17 @@ function drawResourceBadge(
   amount: number,
   color: string
 ): void {
+  withUnscaledLabel(ctx, x, y, () => drawResourceBadgeUnscaled(ctx, x, y, label, amount, color), LABEL_SCALE);
+}
+
+function drawResourceBadgeUnscaled(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  label: string,
+  amount: number,
+  color: string
+): void {
   const text = `${label}: ${amount}`;
   ctx.save();
   ctx.font = '600 10px system-ui, -apple-system, sans-serif';
@@ -1532,6 +1717,15 @@ function drawResourceBadge(
 }
 
 function drawCityBanner(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  city: City
+): void {
+  withUnscaledLabel(ctx, x, y, () => drawCityBannerUnscaled(ctx, x, y, city), LABEL_SCALE);
+}
+
+function drawCityBannerUnscaled(
   ctx: CanvasRenderingContext2D,
   x: number,
   y: number,

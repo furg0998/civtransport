@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
+  DEFAULT_MAP_RADIUS,
   edgeTraversalCost,
   GameSimulation,
+  hexDistance,
+  hexKey,
+  riverCorridor,
   hasEdge,
   hexNeighbor,
   oppositeDir,
@@ -21,7 +25,7 @@ function buildPath(sim: GameSimulation, coords: HexCoord[]): number {
 
 describe('Branch 2: Simulation Variables, Economy & Tech Tree Scenarios', () => {
   it('Scenario A: Civilisation develops independently without any player input', () => {
-    const sim = new GameSimulation(42, 8);
+    const sim = new GameSimulation(42);
     const startPop = sim.state.cities[0].population;
     const startHouses = sim.state.cities[0].houseCount;
 
@@ -38,11 +42,11 @@ describe('Branch 2: Simulation Variables, Economy & Tech Tree Scenarios', () => 
 
   it('Scenario B: Player delivering Food, Wood & Stone accelerates city growth, triggers new settlements, and turns a healthy profit', () => {
     // Baseline without player
-    const baseline = new GameSimulation(42, 8);
+    const baseline = new GameSimulation(42);
     baseline.simulateMonths(120); // 10 game years
 
     // Player-assisted run
-    const assisted = new GameSimulation(42, 8);
+    const assisted = new GameSimulation(42);
 
     // Connect Capital (0,0) -> Farm (-3,1)
     buildPath(assisted, [
@@ -127,7 +131,7 @@ describe('Branch 2: Simulation Variables, Economy & Tech Tree Scenarios', () => 
     const results: Record<string, { trips: number; revenue: number; net: number }> = {};
 
     for (const kind of kinds) {
-      const sim = new GameSimulation(42, 8);
+      const sim = new GameSimulation(42);
       // Connect Capital (0,0) -> Farm (-3,1) over plains
       buildPath(sim, [
         { q: 0, r: 0 },
@@ -162,7 +166,7 @@ describe('Branch 2: Simulation Variables, Economy & Tech Tree Scenarios', () => 
   });
 
   it('Scenario D: Tech tree effects (Pack Saddles, Cobblestone Roads on mountains, Granaries resilience cap)', () => {
-    const sim = new GameSimulation(42, 8);
+    const sim = new GameSimulation(42);
     sim.state.playerMoney = 1200;
 
     // Build a mountain road to (4,-2) which is guaranteed mountain in worldgen
@@ -201,7 +205,7 @@ describe('Branch 2: Simulation Variables, Economy & Tech Tree Scenarios', () => 
   });
 
   it('Scenario E: 6-bit hex road connectivity always agrees across neighboring tiles', () => {
-    const sim = new GameSimulation(42, 8);
+    const sim = new GameSimulation(42);
     buildPath(sim, [
       { q: 0, r: 0 },
       { q: 1, r: 0 },
@@ -222,7 +226,7 @@ describe('Branch 2: Simulation Variables, Economy & Tech Tree Scenarios', () => 
   });
 
   it('Scenario F: Terrain road restrictions and speed tiers (Donkey Trail vs Dirt Road vs Wide Road)', () => {
-    const sim = new GameSimulation(42, 8);
+    const sim = new GameSimulation(42);
     sim.state.playerMoney = 1500;
 
     // Build Dirt Road up to quarry (3,-2)
@@ -304,5 +308,34 @@ describe('Branch 2: Simulation Variables, Economy & Tech Tree Scenarios', () => 
     expect(sim.buildStation({ q: 1, r: 1 }).ok).toBe(true);
     expect(sim.connectHexes({ q: 0, r: 1 }, { q: 1, r: 1 }, false, 'trail').ok).toBe(true);
     expect(sim.getTile({ q: 1, r: 1 })!.roadSurface).toBe('trail');
+  });
+
+  it('World scale: default radius-15 map is deterministic with a continuous one-hex river channel', () => {
+    const sim = new GameSimulation(42);
+    const R = DEFAULT_MAP_RADIUS;
+    expect(R).toBe(15);
+    expect(sim.state.radius).toBe(R);
+    expect(sim.state.tiles.size).toBe(3 * R * (R + 1) + 1);
+
+    const river = riverCorridor().filter((c) => hexDistance(c, { q: 0, r: 0 }) <= R);
+    expect(river.length).toBeGreaterThanOrEqual(2 * R);
+    for (let i = 0; i < river.length; i++) {
+      expect(sim.getTile(river[i])!.terrain).toBe('river');
+      if (i > 0) expect(hexDistance(river[i - 1], river[i])).toBe(1);
+    }
+    // River spans the map edge to edge
+    expect(hexDistance(river[0], { q: 0, r: 0 })).toBe(R);
+    expect(hexDistance(river[river.length - 1], { q: 0, r: 0 })).toBe(R);
+    // Capital surroundings stay dry
+    for (const c of river) expect(hexDistance(c, { q: 0, r: 0 })).toBeGreaterThan(3);
+
+    const again = new GameSimulation(42);
+    for (const [key, tile] of sim.state.tiles) {
+      const other = again.state.tiles.get(key)!;
+      expect(other.terrain).toBe(tile.terrain);
+      expect(other.building).toBe(tile.building);
+      expect(other.decorSeed).toBe(tile.decorSeed);
+    }
+    expect(again.state.tiles.get(hexKey({ q: 0, r: 0 }))!.building).toBe('city_hall');
   });
 });

@@ -7,6 +7,8 @@ import {
   type HexTile,
 } from '@civtransport/sim';
 import {
+  ART_SCALE,
+  HEX_RADIUS,
   hexCorners,
   hexToWorld,
   pickHexAtWorld,
@@ -15,6 +17,20 @@ import {
 } from './geometry.js';
 import { drawHexBase, drawHexFeatureAndBuilding, drawHexRoads } from './terrainArt.js';
 import { drawVehicleSprite, getVehicleHitBounds } from './sprites.js';
+
+export const DEFAULT_ZOOM = 1.3;
+export const MIN_ZOOM = 0.45;
+export const MAX_ZOOM = 4;
+
+/** World-space margins around the viewport so tall features/labels of edge tiles still draw. */
+const CULL_MARGIN_X = HEX_RADIUS * 1.6;
+const CULL_MARGIN_TOP = HEX_RADIUS * 2.6;
+const CULL_MARGIN_BOTTOM = HEX_RADIUS * 2;
+
+export interface RenderStats {
+  totalTiles: number;
+  visibleTiles: number;
+}
 
 export interface CameraState {
   x: number;
@@ -48,8 +64,10 @@ export class WorldCanvasRenderer {
   private canvas: HTMLCanvasElement;
   private ctx: CanvasRenderingContext2D;
   private sim: GameSimulation;
-  public camera: CameraState = { x: 0, y: 0, zoom: 1.05 };
+  public camera: CameraState = { x: 0, y: 0, zoom: DEFAULT_ZOOM };
+  public stats: RenderStats = { totalTiles: 0, visibleTiles: 0 };
   private sortedTiles: HexTile[] = [];
+  private tileCenters: Point2D[] = [];
   private popups: FloatingPopup[] = [];
   private lastSeenEventId = 0;
   public vehicleScreenPositions = new Map<string, Point2D>();
@@ -60,12 +78,35 @@ export class WorldCanvasRenderer {
     if (!ctx) throw new Error('Could not acquire 2D canvas context');
     this.ctx = ctx;
     this.sim = sim;
-    this.sortedTiles = sortTilesForPainter(sim.state.tiles.values());
+    this.setSortedTiles();
+  }
+
+  private setSortedTiles(): void {
+    this.sortedTiles = sortTilesForPainter(this.sim.state.tiles.values());
+    this.tileCenters = this.sortedTiles.map((t) => hexToWorld(t.q, t.r, t.elevation));
+  }
+
+  /** Painter-sorted tiles whose (padded) bounds intersect the current viewport. */
+  private collectVisibleTiles(viewW: number, viewH: number): HexTile[] {
+    const halfW = viewW / 2 / this.camera.zoom;
+    const halfH = viewH / 2 / this.camera.zoom;
+    const left = this.camera.x - halfW - CULL_MARGIN_X;
+    const right = this.camera.x + halfW + CULL_MARGIN_X;
+    const top = this.camera.y - halfH - CULL_MARGIN_BOTTOM;
+    const bottom = this.camera.y + halfH + CULL_MARGIN_TOP;
+    const visible: HexTile[] = [];
+    for (let i = 0; i < this.sortedTiles.length; i++) {
+      const c = this.tileCenters[i];
+      if (c.x < left || c.x > right || c.y < top || c.y > bottom) continue;
+      visible.push(this.sortedTiles[i]);
+    }
+    this.stats = { totalTiles: this.sortedTiles.length, visibleTiles: visible.length };
+    return visible;
   }
 
   public setSim(sim: GameSimulation): void {
     this.sim = sim;
-    this.sortedTiles = sortTilesForPainter(sim.state.tiles.values());
+    this.setSortedTiles();
     this.popups = [];
     this.lastSeenEventId = 0;
   }
@@ -158,7 +199,7 @@ export class WorldCanvasRenderer {
           this.popups.push({
             id: ev.id,
             x: p.x,
-            y: p.y - 24,
+            y: p.y - 24 * ART_SCALE,
             text: ev.text,
             color:
               ev.kind === 'delivery'
@@ -177,13 +218,15 @@ export class WorldCanvasRenderer {
     ctx.scale(this.camera.zoom, this.camera.zoom);
     ctx.translate(-this.camera.x, -this.camera.y);
 
+    const visibleTiles = this.collectVisibleTiles(rect.width, rect.height);
+
     // Pass 1: Base terrain hexes + elevation skirts
-    for (const tile of this.sortedTiles) {
-      drawHexBase(ctx, tile, timeSec);
+    for (const tile of visibleTiles) {
+      drawHexBase(ctx, tile, timeSec, this.sim.state.tiles);
     }
 
     // Pass 2: Winding roads & bridges
-    for (const tile of this.sortedTiles) {
+    for (const tile of visibleTiles) {
       drawHexRoads(ctx, tile, this.sim.state.tiles);
     }
 
@@ -198,7 +241,7 @@ export class WorldCanvasRenderer {
     }
 
     // Pass 3: Terrain features (trees, snow mountains) & buildings
-    for (const tile of this.sortedTiles) {
+    for (const tile of visibleTiles) {
       drawHexFeatureAndBuilding(ctx, tile, timeSec, this.sim.state.cities, this.sim.state.tiles);
     }
 
@@ -214,9 +257,15 @@ export class WorldCanvasRenderer {
           );
           ctx.save();
           ctx.strokeStyle = '#f2c14e';
-          ctx.lineWidth = 3;
+          ctx.lineWidth = 3 * ART_SCALE;
           ctx.beginPath();
-          ctx.arc(p.x, p.y - 4, 13, -Math.PI / 2, -Math.PI / 2 + ratio * Math.PI * 2);
+          ctx.arc(
+            p.x,
+            p.y - 4 * ART_SCALE,
+            13 * ART_SCALE,
+            -Math.PI / 2,
+            -Math.PI / 2 + ratio * Math.PI * 2
+          );
           ctx.stroke();
           ctx.restore();
         }
@@ -225,16 +274,16 @@ export class WorldCanvasRenderer {
 
     // Pass 4: Hover, selection, and road-build preview highlights
     if (overlay.hoveredHex) {
-      this.drawHexOutline(ctx, overlay.hoveredHex, 'rgba(255, 248, 214, 0.7)', 2.2);
+      this.drawHexOutline(ctx, overlay.hoveredHex, 'rgba(255, 248, 214, 0.7)', 1.6);
     }
     if (overlay.selectedHex) {
-      this.drawHexOutline(ctx, overlay.selectedHex, '#ffda6b', 3);
+      this.drawHexOutline(ctx, overlay.selectedHex, '#ffda6b', 2.2);
     }
     if (overlay.orderOriginHex) {
-      this.drawHexOutline(ctx, overlay.orderOriginHex, '#72f09c', 3);
+      this.drawHexOutline(ctx, overlay.orderOriginHex, '#72f09c', 2.2);
     }
     if (overlay.roadAnchorHex) {
-      this.drawHexOutline(ctx, overlay.roadAnchorHex, '#63d8ff', 3);
+      this.drawHexOutline(ctx, overlay.roadAnchorHex, '#63d8ff', 2.2);
       if (
         overlay.hoveredHex &&
         directionBetween(overlay.roadAnchorHex, overlay.hoveredHex) !== -1
@@ -296,7 +345,7 @@ export class WorldCanvasRenderer {
     const tile = this.sim.getTile(coord);
     if (!tile) return;
     const center = hexToWorld(tile.q, tile.r, tile.elevation);
-    const corners = hexCorners(center.x, center.y, 50);
+    const corners = hexCorners(center.x, center.y, HEX_RADIUS - 2 * ART_SCALE);
     ctx.save();
     ctx.beginPath();
     ctx.moveTo(corners[0].x, corners[0].y);
@@ -325,8 +374,8 @@ export class WorldCanvasRenderer {
 
     ctx.save();
     ctx.strokeStyle = blocked ? '#ff7a7a' : '#63d8ff';
-    ctx.lineWidth = 5;
-    ctx.setLineDash([7, 5]);
+    ctx.lineWidth = 3.2;
+    ctx.setLineDash([5, 4]);
     ctx.beginPath();
     ctx.moveTo(pA.x, pA.y);
     ctx.lineTo(pB.x, pB.y);
@@ -334,7 +383,7 @@ export class WorldCanvasRenderer {
     ctx.setLineDash([]);
 
     const mx = (pA.x + pB.x) / 2;
-    const my = (pA.y + pB.y) / 2 - 14;
+    const my = (pA.y + pB.y) / 2 - 14 * ART_SCALE;
     let label: string | null = null;
     if (blockedReason) {
       label = blockedReason;
@@ -369,8 +418,8 @@ export class WorldCanvasRenderer {
   ): void {
     ctx.save();
     ctx.strokeStyle = color;
-    ctx.lineWidth = 4;
-    ctx.setLineDash([8, 6]);
+    ctx.lineWidth = 3;
+    ctx.setLineDash([6, 5]);
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
     ctx.beginPath();
