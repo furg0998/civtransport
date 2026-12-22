@@ -8,7 +8,7 @@ The donkey is the initial vehicle and the visual centrepiece of the early transp
 
 ## Read first
 
-Read the design outlines, technical proposal, and accepted Prompt 01/02 reports.
+Read the design outlines, technical proposal, and accepted Prompt 01/02 reports. Also read the current transporter and cargo definitions in `packages/sim/src/config.ts`, `packages/sim/src/types.ts`, and the visual implementation notes in `docs/03-art-style-and-animation.md`.
 
 ## Design constraints
 
@@ -19,6 +19,7 @@ Read the design outlines, technical proposal, and accepted Prompt 01/02 reports.
 - The donkey must follow the same road geometry that the renderer displays.
 - Movement should not cut corners, travel through terrain features, jump at tile boundaries or visibly kink at the centre of a two-port hex.
 - Keep the current simulation movement state authoritative; do not make the sprite's animation determine simulation position.
+- **Preserve all existing transporter and cargo types** (currently Runner, Donkey, Horse, Horse & Cart, Ox & Cart; Food, Wood, Stone and Mail). This prompt is limited to donkey scale/path fidelity; do not remove, rename or regress the other classes or their access rules.
 
 ## Bounded implementation
 
@@ -40,6 +41,7 @@ Do not add new animation effects, new animals, wagons, vehicle classes or visual
 - [ ] Sprite position follows the road path at multiple points within a hex.
 - [ ] Movement is continuous across adjacent hex boundaries and elevation changes.
 - [ ] The simulation position remains independent of renderer frame rate.
+- [ ] Existing transporter classes, cargo presentations and vehicle-specific road restrictions remain intact.
 - [ ] Existing transport and rendering behaviour has no unrelated regressions.
 
 If the 6×6/8×8 target makes the donkey unrecognisable, show the evidence and recommend the smallest acceptable footprint. Do not silently choose a much larger size.
@@ -50,4 +52,4 @@ Capture the same donkey at close, normal and overview zoom. Include a short trav
 
 ## Completion report
 
-Create \`docs/evidence/stage-03-report.md\`. Do not begin Prompt 04.
+Create `docs/evidence/stage-03-report.md`. Do not begin Prompt 04.

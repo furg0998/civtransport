@@ -476,7 +476,7 @@ export function drawHexRoads(
     drawPass('#9c7046', 9.5);
     drawPass('#6e4a29', 7, [4, 4]);
   } else if (isCobble) {
-    // Broad stone-curbed Wide Road (fastest, all vehicles)
+    // Broad stone-curbed Cobblestone Road (fastest, all vehicles)
     drawPass('#3d444b', 14.5);
     drawPass('#8c969f', 11.2);
     drawPass('#c5ced6', 7.4, [4.5, 3.5]);

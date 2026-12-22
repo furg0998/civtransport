@@ -1,7 +1,11 @@
 import {
+  CITY_COLORS,
   directionBetween,
+  hexDistance,
   hexEquals,
   hexKey,
+  hexNeighbor,
+  SIM_CONFIG,
   type GameSimulation,
   type HexCoord,
   type HexTile,
@@ -223,6 +227,9 @@ export class WorldCanvasRenderer {
       }
     }
 
+    // Pass 3.6: City territory boundaries (area of control)
+    this.drawTerritoryBoundaries(ctx);
+
     // Pass 4: Hover, selection, and road-build preview highlights
     if (overlay.hoveredHex) {
       this.drawHexOutline(ctx, overlay.hoveredHex, 'rgba(255, 248, 214, 0.7)', 2.2);
@@ -284,6 +291,75 @@ export class WorldCanvasRenderer {
       ctx.restore();
     }
 
+    ctx.restore();
+  }
+
+  /** Direction 0..5 -> the two corner indices of the hex edge facing that neighbor. */
+  private static readonly EDGE_CORNERS: ReadonlyArray<readonly [number, number]> = [
+    [0, 1],
+    [5, 0],
+    [4, 5],
+    [3, 4],
+    [2, 3],
+    [1, 2],
+  ];
+
+  /** Draws each city's area-of-control: a soft tint over its territory + a dashed boundary ring. */
+  private drawTerritoryBoundaries(ctx: CanvasRenderingContext2D): void {
+    const cities = this.sim.state.cities;
+    if (cities.length === 0) return;
+
+    const ownerIndexAt = (coord: HexCoord): number => {
+      let best = Infinity;
+      let idx = -1;
+      for (let i = 0; i < cities.length; i++) {
+        const d = hexDistance(coord, cities[i].center);
+        if (d <= SIM_CONFIG.TERRITORY_RADIUS && d < best) {
+          best = d;
+          idx = i;
+        }
+      }
+      return idx;
+    };
+
+    const drawnEdges = new Set<string>();
+    const radius = 52;
+    ctx.save();
+    ctx.lineJoin = 'round';
+    for (const tile of this.sortedTiles) {
+      const oi = ownerIndexAt(tile);
+      if (oi < 0) continue;
+      const color = CITY_COLORS[oi % CITY_COLORS.length];
+      const center = hexToWorld(tile.q, tile.r, tile.elevation);
+      const corners = hexCorners(center.x, center.y, radius);
+
+      // Soft territorial tint
+      ctx.fillStyle = color + '14';
+      ctx.beginPath();
+      ctx.moveTo(corners[0].x, corners[0].y);
+      for (let i = 1; i < 6; i++) ctx.lineTo(corners[i].x, corners[i].y);
+      ctx.closePath();
+      ctx.fill();
+
+      // Boundary edges facing non-owned hexes
+      for (let d = 0; d < 6; d++) {
+        const n = hexNeighbor(tile, d);
+        if (ownerIndexAt(n) === oi) continue;
+        const k1 = `${tile.q},${tile.r}`;
+        const k2 = `${n.q},${n.r}`;
+        const edgeKey = k1 < k2 ? `${k1}|${k2}` : `${k2}|${k1}`;
+        if (drawnEdges.has(edgeKey)) continue;
+        drawnEdges.add(edgeKey);
+        const [c0, c1] = WorldCanvasRenderer.EDGE_CORNERS[d];
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 2.4;
+        ctx.setLineDash([7, 5]);
+        ctx.beginPath();
+        ctx.moveTo(corners[c0].x, corners[c0].y);
+        ctx.lineTo(corners[c1].x, corners[c1].y);
+        ctx.stroke();
+      }
+    }
     ctx.restore();
   }
 

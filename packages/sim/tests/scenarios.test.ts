@@ -221,7 +221,7 @@ describe('Branch 2: Simulation Variables, Economy & Tech Tree Scenarios', () => 
     }
   });
 
-  it('Scenario F: Terrain road restrictions and speed tiers (Donkey Trail vs Dirt Road vs Wide Road)', () => {
+  it('Scenario F: Terrain road restrictions and speed tiers (Donkey Trail vs Dirt Road vs Cobblestone Road)', () => {
     const sim = new GameSimulation(42, 8);
     sim.state.playerMoney = 1500;
 
@@ -272,7 +272,7 @@ describe('Branch 2: Simulation Variables, Economy & Tech Tree Scenarios', () => 
     expect(chainExisting.ok).toBe(true);
     expect(chainExisting.cost).toBe(0);
 
-    // Connecting into an existing Wide Road on a mountain from an adjacent plains tile works symmetrically
+    // Connecting into an existing Cobblestone Road on a mountain from an adjacent plains tile works symmetrically
     expect(sim.upgradeRoad({ q: 4, r: -2 }, 'cobble').ok).toBe(true);
     const dirtIntoWidePass = sim.connectHexes({ q: 4, r: -1 }, { q: 4, r: -2 }, false, 'dirt');
     expect(dirtIntoWidePass.ok).toBe(true);

@@ -10,19 +10,150 @@ import type {
 } from './types.js';
 
 export const SIM_CONFIG = {
-  SECONDS_PER_MONTH: 10,
+  // ─── Pacing ────────────────────────────────────────────────────────
+  SECONDS_PER_MONTH: 12,
   MONTHS_PER_YEAR: 12,
+  FIXED_STEP_SECONDS: 0.025,
+  /** Global throttle on all transporter movement speed (1 = def values). */
+  VEHICLE_SPEED_SCALE: 0.3,
+  /** Lower bound on per-edge traversal cost so vehicles never cross instantly. */
+  MIN_EDGE_COST: 0.4,
+  /** Min edge-progress spacing behind a same-direction vehicle on single-lane roads. */
+  MIN_FOLLOW_GAP: 0.22,
+  /** Unloading takes this fraction of a vehicle's load time. */
+  UNLOAD_TIME_FACTOR: 0.7,
+  /** Seconds a vehicle waits before retrying a blocked load/unload. */
+  WAIT_RETRY_SECONDS: 1.0,
+
+  // ─── Player economy ────────────────────────────────────────────────
   STARTING_MONEY: 420,
+  /** Global scale on all delivery payouts (1 = cargo def values). */
+  DELIVERY_PAYOUT_SCALE: 0.4,
+  /** Global scale on monthly vehicle upkeep. */
+  UPKEEP_SCALE: 1.0,
   STATION_BUILD_COST: 65,
   DIRT_UPGRADE_COST: 16,
   COBBLE_UPGRADE_COST: 30,
+  MIN_ROAD_SEGMENT_COST: 8,
+  /** Fraction of tile road cost charged for the already-anchored tile. */
+  ROAD_ANCHOR_TILE_FRACTION: 0.5,
+  /** Fraction of tile road cost charged when edging into an existing road. */
+  ROAD_JUNCTION_TILE_FRACTION: 0.45,
+  /** Payout bonus when a city is short on food. */
+  URGENT_FOOD_THRESHOLD: 2,
+  URGENT_FOOD_BONUS: 1.25,
+  /** Payout bonus for cargo a city construction project still needs. */
+  PROJECT_CARGO_BONUS: 1.3,
   MAX_TILE_STOCKPILE: 80,
+
+  // ─── Transport tech effects (player tree) ──────────────────────────
+  PACK_SADDLES_CAPACITY_MULT: 1.3,
+  REINFORCED_AXLES_CAPACITY_MULT: 1.35,
+  REINFORCED_AXLES_CART_UPKEEP_MULT: 0.75,
+  TIMBER_BRIDGES_COST_MULT: 0.6,
+  TIMBER_BRIDGES_SPEED_MULT: 1.2,
+  WAYSTATION_PAYOUT_MULT: 1.2,
+  WAYSTATION_LOAD_TIME_MULT: 0.6,
+
+  // ─── Civilisation tech effects (civ tree) ──────────────────────────
+  GRANARIES_FARM_MULT: 1.15,
+  GRANARIES_RESILIENCE_BONUS: 6,
+  FORESTRY_WOOD_MULT: 1.35,
+  MASONRY_STONE_MULT: 1.35,
+  MASONRY_BUILD_SPEED_MULT: 1.25,
+  METALLURGY_WEALTH_MULT: 1.25,
+  URBAN_PLANNING_HOUSE_CAPACITY: 15,
+  URBAN_PLANNING_SETTLER_RATE: 14,
+  URBAN_PLANNING_CAPACITY_BONUS: 3,
+
+  // ─── City economy ──────────────────────────────────────────────────
   DEFAULT_RESILIENCE_CAP: 6,
   RESILIENCE_PER_SURPLUS_YEAR: 2,
+  /** Months of stored food needed before a growth bonus kicks in. */
+  RESILIENCE_GROWTH_THRESHOLD: 2,
+  FOOD_BASE_PRODUCTION: 9.5,
+  FOOD_PRODUCTION_PER_HOUSE: 0.55,
+  FOOD_PER_POP: 0.36,
+  WEALTH_PER_POP: 0.16,
+  WEALTH_PER_WORKSHOP: 3.0,
   CITY_WEALTH_PER_100_CARGO: 2,
+  CITY_WEALTH_DELIVERY_MULT: 4,
+  POP_GROWTH_BASE: 0.35,
+  POP_GROWTH_PER_SURPLUS: 0.14,
+  POP_GROWTH_SURPLUS_CAP: 1.6,
+  POP_GROWTH_RESILIENCE_BONUS: 0.25,
+  POP_DECLINE_PER_MONTH: 0.5,
+  MIN_CITY_POPULATION: 10,
+  CITY_EXPANSION_RADIUS: 3,
+  /** Radius around a city center that only that city may build inside. */
+  TERRITORY_RADIUS: 4,
+  /** Mail units generated per month per citizen, stockpiled at the city hall. */
+  MAIL_PER_POP: 0.06,
+
+  // ─── City construction projects ────────────────────────────────────
+  CITY_HALL_HOUSING: 10,
+  HOUSE_HOUSING_CAPACITY: 12,
+  HOUSING_SHORTAGE_MARGIN: 6,
+  HOUSE_PROJECT_WEALTH: 28,
+  HOUSE_PROJECT_MONTHS: 12,
+  HOUSE_PROJECT_WOOD: 24,
+  WORKSHOP_MIN_HOUSES: 3,
+  WORKSHOP_PROJECT_WEALTH: 48,
+  WORKSHOP_PROJECT_MONTHS: 18,
+  WORKSHOP_PROJECT_WOOD: 24,
+  WORKSHOP_PROJECT_STONE: 18,
+  PUBLIC_ROAD_MIN_WEALTH: 40,
+  PUBLIC_ROAD_WEALTH_COST: 18,
+  PUBLIC_ROAD_MONTHS: 6,
+  PUBLIC_ROAD_STONE: 14,
+
+  // ─── Farms (city-founded food producers) ───────────────────────────
+  FARM_PROJECT_WEALTH: 22,
+  FARM_PROJECT_MONTHS: 10,
+  FARM_PROJECT_WOOD: 12,
+  /** Farms may appear on open plains within this distance of the city. */
+  FARM_SITE_MAX_DIST: 6,
+  FARM_PRODUCTION_RATE: 12,
+  FARM_INITIAL_STOCK: 15,
+  /** A city supports 1 base farm + 1 more per this much population. */
+  POP_PER_EXTRA_FARM: 25,
+
+  // ─── Settlement founding ───────────────────────────────────────────
+  MAX_CITIES: 5,
+  FOUNDING_MIN_POP: 48,
+  FOUNDING_MIN_WEALTH: 85,
+  SETTLER_PROGRESS_RATE: 9.5,
+  SETTLER_PROGRESS_GOAL: 100,
+  SETTLING_WEALTH_COST: 65,
+  NEW_CITY_POPULATION: 16,
+  NEW_CITY_WEALTH: 30,
+  NEW_CITY_FOOD_PRODUCTION: 10,
+  NEW_CITY_FOOD_DEMAND: 5.8,
+  NEW_CITY_RESILIENCE: 1.0,
+  NEW_CITY_SURPLUS: 4.2,
+  NEW_CITY_STARTER_MAIL: 3,
+  /** New sites must be no further than this from an existing city. */
+  SETTLEMENT_MAX_DIST: 7,
+  SITE_SCORE_RADIUS: 3,
+  SITE_INDUSTRY_SCORE: 12,
+  SITE_INDUSTRY_DIST_PENALTY: 2,
+  SITE_RIVER_SCORE: 6,
+  SITE_RIVER_MAX_DIST: 2,
+  SITE_PLAINS_SCORE: 3,
+
+  // ─── Civilisation research ─────────────────────────────────────────
+  RESEARCH_PER_POP: 0.08,
+  RESEARCH_PER_WORKSHOP: 1.4,
   SPONSOR_CIV_TECH_COST: 90,
   SPONSOR_CIV_TECH_POINTS: 45,
-  MAX_CITIES: 5,
+
+  // ─── Scoring & event log ───────────────────────────────────────────
+  PROSPERITY_PER_POP: 1.5,
+  PROSPERITY_PER_WEALTH: 0.25,
+  PROSPERITY_PER_CITY: 35,
+  PROSPERITY_PER_RESILIENCE: 12,
+  PROSPERITY_PER_CIV_TECH: 25,
+  MAX_RECENT_EVENTS: 40,
 } as const;
 
 export interface RoadDef {
@@ -54,7 +185,7 @@ export const ROAD_DEFS: Record<Exclude<RoadSurface, 'none'>, RoadDef> = {
   },
   cobble: {
     surface: 'cobble',
-    label: 'Wide Road',
+    label: 'Cobblestone Road',
     costMultiplier: 1.65,
     speedMultiplier: 1.4,
     allowsCart: true,
@@ -170,6 +301,7 @@ export interface VehicleDef {
   upkeepPerMonth: number;
   loadTimeSeconds: number;
   needsWideRoadOnRough: boolean; // carts cannot use dirt mountain/marsh paths
+  requiresCobblestone: boolean; // heavy wagons may only enter cobblestone tiles
   terrainSpeedMod: Partial<Record<TerrainType, number>>;
   summary: string;
 }
@@ -184,6 +316,7 @@ export const VEHICLE_DEFS: Record<VehicleKind, VehicleDef> = {
     upkeepPerMonth: 0.4,
     loadTimeSeconds: 0.6,
     needsWideRoadOnRough: false,
+    requiresCobblestone: false,
     terrainSpeedMod: { mountain: 0.85, marsh: 0.85 },
     summary: 'Nimble courier. Low capacity, cheap, crosses any trail.',
   },
@@ -196,6 +329,7 @@ export const VEHICLE_DEFS: Record<VehicleKind, VehicleDef> = {
     upkeepPerMonth: 0.8,
     loadTimeSeconds: 1.0,
     needsWideRoadOnRough: false,
+    requiresCobblestone: false,
     terrainSpeedMod: { hills: 0.95, mountain: 0.85, marsh: 0.8 },
     summary: 'Sure-footed workhorse. Excels on steep quarry & forest paths.',
   },
@@ -208,6 +342,7 @@ export const VEHICLE_DEFS: Record<VehicleKind, VehicleDef> = {
     upkeepPerMonth: 1.4,
     loadTimeSeconds: 0.9,
     needsWideRoadOnRough: false,
+    requiresCobblestone: false,
     terrainSpeedMod: { plains: 1.1, mountain: 0.65, marsh: 0.65 },
     summary: 'Fast long-distance carrier on open plains and hills.',
   },
@@ -220,8 +355,22 @@ export const VEHICLE_DEFS: Record<VehicleKind, VehicleDef> = {
     upkeepPerMonth: 2.2,
     loadTimeSeconds: 1.5,
     needsWideRoadOnRough: true,
+    requiresCobblestone: false,
     terrainSpeedMod: { plains: 1.05, hills: 0.75, forest: 0.85 },
     summary: 'Heavy bulk hauler. Needs cobblestone to cross mountains or marsh.',
+  },
+  ox_cart: {
+    kind: 'ox_cart',
+    label: 'Ox & Cart',
+    cost: 340,
+    speedHexPerSec: 0.72,
+    capacity: 45,
+    upkeepPerMonth: 3.2,
+    loadTimeSeconds: 2.2,
+    needsWideRoadOnRough: true,
+    requiresCobblestone: true,
+    terrainSpeedMod: { plains: 0.95, hills: 0.75, forest: 0.8 },
+    summary: 'Massive slow wagon. Huge capacity, but needs Cobblestone Roads end to end.',
   },
 };
 
@@ -254,6 +403,13 @@ export const CARGO_DEFS: Record<ResourceKind, CargoDef> = {
     basePayPerUnit: 2.5,
     distancePayPerUnitPerHex: 0.5,
     color: '#7d8892',
+  },
+  mail: {
+    kind: 'mail',
+    label: 'Mail',
+    basePayPerUnit: 6.0,
+    distancePayPerUnitPerHex: 0.8,
+    color: '#e9dfc8',
   },
 };
 
@@ -351,6 +507,17 @@ export const CITY_NAMES = [
   'Highcrag',
   'Millhaven',
   'Pinehollow',
+];
+
+/** Territory boundary colours, cycled per city in founding order. */
+export const CITY_COLORS = [
+  '#f2c14e',
+  '#7cd0f7',
+  '#9effa8',
+  '#ff9d9d',
+  '#c9a8ff',
+  '#ffb27c',
+  '#7cf7b2',
 ];
 
 export function getTechDef(id: CivTechId | PlayerTechId): TechDefinition | undefined {
