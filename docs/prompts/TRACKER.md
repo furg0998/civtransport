@@ -24,7 +24,7 @@ Single source of truth for sequential, **one-prompt-per-session** development an
 | Order | ID | Prompt | Status | Branch / PR | Commit | Evidence Report | OpenAI Review |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | 1 | `00` | [Baseline Audit (post-merge main)](./00-baseline-audit.md) | `DONE` | `devin/1797877222-prompt-00` / [PR #4 merged](https://github.com/furg0998/civtransport/pull/4) | [`d4ec0c2`](https://github.com/furg0998/civtransport/commit/d4ec0c281c52367fa4a1978cfcd3770121de5a9426b1d101bc09dd22a3ab218e) | [`docs/evidence/stage-00-report.md`](../evidence/stage-00-report.md) | Accepted 2026-12-22 |
-| 2 | `00b` | [Smaller Hexes & Map Scale](./00b-smaller-hexes-and-map-scale.md) | `CHANGES_REQUESTED` | `devin/1797963557-prompt-00b` / [PR #5 open](https://github.com/furg0998/civtransport/pull/5) | [`ca3d51d`](https://github.com/furg0998/civtransport/commit/ca3d51dfd96cdbafe12b6b794d046db9c1108762bba95a210943e5f0c9eaa157) | [`docs/evidence/stage-00b-report.md`](../evidence/stage-00b-report.md) | Needs correction 2026-12-23 |
+| 2 | `00b` | [Smaller Hexes & Map Scale](./00b-smaller-hexes-and-map-scale.md) | `READY_FOR_REVIEW` | `devin/1797963557-prompt-00b` / [PR #5 open](https://github.com/furg0998/civtransport/pull/5) | COMMIT_PLACEHOLDER | [`docs/evidence/stage-00b-report.md`](../evidence/stage-00b-report.md) | Correction ready for re-review 2026-12-23 |
 | 3 | `01` | [Per-Hex Road Geometry & Continuity](./01-road-geometry-and-continuity.md) *(preserve road tiers)* | `QUEUED` | — | — | `docs/evidence/stage-01-report.md` | Pending |
 | 4 | `02` | [Road-Building Interaction & Preview](./02-road-building-interaction.md) *(preserve road tiers)* | `QUEUED` | — | — | `docs/evidence/stage-02-report.md` | Pending |
 | 5 | `03` | [Donkey Scale & Path Following](./03-donkey-scale-and-path-following.md) *(calibrate to smaller hexes)* | `QUEUED` | — | — | `docs/evidence/stage-03-report.md` | Pending |
@@ -33,7 +33,7 @@ Single source of truth for sequential, **one-prompt-per-session** development an
 | 8 | `06` | [Evidence & Regression Process](./06-evidence-and-regression-process.md) | `QUEUED` | — | — | `docs/evidence/stage-06-report.md` | Pending |
 | 9 | `07` | River Barges & Wharves *(prompt TBD after `06`)* | `QUEUED` | — | — | — | Pending |
 
- > **Owner note:** Prompt `00` was independently accepted and merged in PR #4 on 2026-12-22. Prompt `00b` is the active increment but is `CHANGES_REQUESTED` pending correction of two fixed world-generation placements; do not start Prompt `01`.
+ > **Owner note:** Prompt `00` was independently accepted and merged in PR #4 on 2026-12-22. Prompt `00b` is the active increment; the two fixed world-generation placements have been corrected and it is `READY_FOR_REVIEW` again; do not start Prompt `01` until it is re-reviewed.
 
 ## Instructions for Each New Devin Session
 
@@ -51,6 +51,7 @@ Single source of truth for sequential, **one-prompt-per-session** development an
 | 2026-12-20 | Setup | [be100309](https://app.devin.ai/sessions/be100309b3b44ae089bd2816f7827b4c) | `main` (merged PRs #1, #2, #3 + review branch) | `DONE` | Consolidated all 4 branches and initialized `TRACKER.md` + `00b-smaller-hexes-and-map-scale.md`. |
 | 2026-12-22 | `00` | [e7fda182](https://app.devin.ai/sessions/e7fda182ef62465b92e5034ef789b2b5) | `devin/1797877222-prompt-00` / [PR #4](https://github.com/furg0998/civtransport/pull/4) | `READY_FOR_REVIEW` | Audited main `b3b9b53` (no code changes). typecheck/test (6/6)/build pass; 12 runtime screenshots. Top risks: spoke road geometry kinks, implicit entry/exit road building, donkey 29×31 px at default zoom vs 6–8 px target. Recommendation: READY FOR PROMPT 01 (take `00b` next per queue). Note: git proxy returned HTTP 403 for fetch/push, so the branch was pushed via the GitHub API. |
 | 2026-12-23 | `00b` | [3e00140f](https://app.devin.ai/sessions/3e00140fb0a14104aac8c2899837fa7a) | `devin/1797963557-prompt-00b` / [PR #5](https://github.com/furg0998/civtransport/pull/5) | `READY_FOR_REVIEW` | Implemented 30px hexes, radius-15/721-hex world, continuous 33-hex river, art scaling, viewport culling and pine sprite cache. Devin reports typecheck/build pass, 7/7 tests and six runtime screenshots. Independent review found two fixed placements silently skipped by river overlap; PR #5 now has REQUEST_CHANGES. |
+| 2026-12-23 | `00b` fix | [3e00140f](https://app.devin.ai/sessions/3e00140fb0a14104aac8c2899837fa7a) | `devin/1797963557-prompt-00b` / [PR #5](https://github.com/furg0998/civtransport/pull/5) | `READY_FOR_REVIEW` | Merged `main` @ `9e850cb`. Moved the lumber camp `(9,-8)`→`(10,-8)` and the marsh `(0,8)`→`(0,9)` into an exported `FIXED_PLACEMENTS` list; `generateWorld` now throws on any river overlap. New test asserts every fixed site's terrain/building/production. typecheck/build pass, 8/8 tests; six screenshots refreshed. Settlement spacing now follows `main`'s rule. |
 
 ## Independent Review Log
 
