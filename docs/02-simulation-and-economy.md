@@ -58,8 +58,9 @@ A non-city station can receive cargo into its bounded stockpile as a relay point
 ### Mail
 
 - Each city generates mail at `population × MAIL_PER_POP` per month and accumulates it at its City Hall.
-- Mail orders must originate at one City Hall and deliver to a different city.
-- Mail cannot be delivered to a station or back to the originating city.
+- Mail is generated and initially stockpiled at City Halls; the UI auto-suggests Mail when a City Hall is selected as the origin.
+- The simulation requires a city destination and rejects delivery back to the origin city when the origin is itself a city tile. It does not currently explicitly require the origin building to be a City Hall, so a source-building restriction should be tested/decided rather than assumed.
+- Mail cannot be delivered to a station.
 - New settlements receive a small starter mail stockpile and then generate mail as their population grows.
 
 ## City Growth, Wealth & Resilience
