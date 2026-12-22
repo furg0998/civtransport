@@ -71,7 +71,7 @@ export class GameSimulation {
       playerTechsUnlocked: [],
       metrics: {
         totalDeliveries: 0,
-        totalUnitsDelivered: { food: 0, wood: 0, stone: 0 },
+        totalUnitsDelivered: { food: 0, wood: 0, stone: 0, mail: 0 },
         totalRevenue: 0,
         totalInfrastructureSpent: 0,
         totalVehicleSpent: 0,
@@ -115,10 +115,10 @@ export class GameSimulation {
   public getVehicleCapacity(kind: VehicleKind): number {
     let cap = VEHICLE_DEFS[kind].capacity;
     if ((kind === 'donkey' || kind === 'horse') && this.hasPlayerTech('pack_saddles')) {
-      cap = Math.round(cap * 1.3);
+      cap = Math.round(cap * SIM_CONFIG.PACK_SADDLES_CAPACITY_MULT);
     }
     if (kind === 'horse_cart' && this.hasPlayerTech('reinforced_axles')) {
-      cap = Math.round(cap * 1.35);
+      cap = Math.round(cap * SIM_CONFIG.REINFORCED_AXLES_CAPACITY_MULT);
     }
     return cap;
   }
@@ -185,7 +185,7 @@ export class GameSimulation {
     const calcTileCost = (t: HexTile): number => {
       let c = TERRAIN_DEFS[t.terrain].roadCost;
       if (t.terrain === 'river' && this.hasPlayerTech('timber_bridges')) {
-        c = Math.round(c * 0.6);
+        c = Math.round(c * SIM_CONFIG.TIMBER_BRIDGES_COST_MULT);
       } else if (!TERRAIN_DEFS[t.terrain].requiresBridge) {
         const surf =
           t.roadMask !== 0 && t.roadSurface !== 'none'
@@ -197,14 +197,16 @@ export class GameSimulation {
     };
 
     let cost = 0;
-    if (ta.roadMask === 0) cost += Math.round(calcTileCost(ta) * 0.5);
+    if (ta.roadMask === 0) {
+      cost += Math.round(calcTileCost(ta) * SIM_CONFIG.ROAD_ANCHOR_TILE_FRACTION);
+    }
     if (tb.roadMask === 0) {
       cost += calcTileCost(tb);
     } else {
       // Adding a new junction edge into an existing road tile
-      cost += Math.round(calcTileCost(tb) * 0.45);
+      cost += Math.round(calcTileCost(tb) * SIM_CONFIG.ROAD_JUNCTION_TILE_FRACTION);
     }
-    return Math.max(8, cost);
+    return Math.max(SIM_CONFIG.MIN_ROAD_SEGMENT_COST, cost);
   }
 
   public connectHexes(
@@ -295,7 +297,7 @@ export class GameSimulation {
       return { ok: false, reason: 'Only donkey trails can be upgraded to dirt road' };
     }
     if (targetSurface === 'cobble' && tile.roadSurface !== 'trail' && tile.roadSurface !== 'dirt') {
-      return { ok: false, reason: 'Already a Wide Road' };
+      return { ok: false, reason: 'Already a Cobblestone Road' };
     }
     const cost =
       targetSurface === 'dirt' ? SIM_CONFIG.DIRT_UPGRADE_COST : SIM_CONFIG.COBBLE_UPGRADE_COST;
@@ -319,13 +321,7 @@ export class GameSimulation {
     if (tile.building !== 'none') {
       return { ok: false, reason: 'Tile already has a building' };
     }
-    const reservedByCity = this.state.cities.some(
-      (c) =>
-        c.activeProject &&
-        c.activeProject.kind !== 'public_road' &&
-        hexEquals(c.activeProject.targetCoord, coord)
-    );
-    if (reservedByCity) {
+    if (this.isReservedByCityProject(coord)) {
       return { ok: false, reason: 'Tile is reserved by an active city construction project' };
     }
     if (tile.terrain === 'river' || tile.terrain === 'mountain') {
@@ -356,10 +352,10 @@ export class GameSimulation {
       return { ok: false, reason: 'Place transporters on a road, station, or settlement' };
     }
     if (!canVehicleEnterTile(tile, kind)) {
-      return {
-        ok: false,
-        reason: `${VEHICLE_DEFS[kind].label} cannot operate on dirt ${TERRAIN_DEFS[tile.terrain].label} roads (upgrade to cobblestone)`,
-      };
+      const reason = VEHICLE_DEFS[kind].requiresCobblestone
+        ? `${VEHICLE_DEFS[kind].label} can only travel on Cobblestone Roads`
+        : `${VEHICLE_DEFS[kind].label} cannot operate on dirt ${TERRAIN_DEFS[tile.terrain].label} roads (upgrade to cobblestone)`;
+      return { ok: false, reason };
     }
     const def = VEHICLE_DEFS[kind];
     if (this.state.playerMoney < def.cost) {
@@ -419,6 +415,14 @@ export class GameSimulation {
     const destTile = this.getTile(order.destination);
     if (!destCity && destTile?.building !== 'station') {
       return { ok: false, reason: 'Destination must be a city or transport station' };
+    }
+    if (order.cargo === 'mail') {
+      if (!destCity) {
+        return { ok: false, reason: 'Mail must be delivered to a city' };
+      }
+      if (this.getCityAt(order.origin)?.id === destCity.id) {
+        return { ok: false, reason: 'Mail must be delivered to a different city' };
+      }
     }
 
     const deliveryRoute = findRoadRoute(
@@ -510,7 +514,7 @@ export class GameSimulation {
   public step(dtSeconds: number): void {
     if (dtSeconds <= 0) return;
 
-    const FIXED_STEP = 0.025;
+    const FIXED_STEP = SIM_CONFIG.FIXED_STEP_SECONDS;
     this.stepAccumulator += dtSeconds;
     while (this.stepAccumulator >= FIXED_STEP - 1e-9) {
       this.stepAccumulator = Math.max(0, this.stepAccumulator - FIXED_STEP);
@@ -592,7 +596,7 @@ export class GameSimulation {
     let t = VEHICLE_DEFS[vehicle.kind].loadTimeSeconds;
     const tile = this.getTile(coord);
     if (tile?.building === 'station' && this.hasPlayerTech('waystation_network')) {
-      t *= 0.6;
+      t *= SIM_CONFIG.WAYSTATION_LOAD_TIME_MULT;
     }
     return t;
   }
@@ -612,7 +616,7 @@ export class GameSimulation {
             this.routeVehicleTo(v, v.order.destination, 'to_destination');
           } else {
             // Wait briefly for stockpile to replenish
-            v.stateTimer = 1.0;
+            v.stateTimer = SIM_CONFIG.WAIT_RETRY_SECONDS;
           }
         }
         continue;
@@ -624,7 +628,7 @@ export class GameSimulation {
           const fullyUnloaded = this.completeDelivery(v);
           if (!fullyUnloaded) {
             // Relay stockpile is full; wait briefly for space to free up
-            v.stateTimer = 1.0;
+            v.stateTimer = SIM_CONFIG.WAIT_RETRY_SECONDS;
           } else if (v.order.repeat) {
             this.routeVehicleTo(v, v.order.origin, 'to_origin');
           } else {
@@ -658,8 +662,30 @@ export class GameSimulation {
         v.kind,
         this.state.playerTechsUnlocked
       );
-      const speed = VEHICLE_DEFS[v.kind].speedHexPerSec / Math.max(0.4, edgeCost);
+      const speed =
+        (VEHICLE_DEFS[v.kind].speedHexPerSec * SIM_CONFIG.VEHICLE_SPEED_SCALE) /
+        Math.max(SIM_CONFIG.MIN_EDGE_COST, edgeCost);
       v.edgeProgress += speed * dt;
+
+      // Single-lane surfaces (trail/dirt/bridge): a transporter cannot overtake a
+      // same-direction vehicle ahead of it on the same edge — it queues behind.
+      // Cobblestone Roads (on both ends) allow passing.
+      if (fromTile.roadSurface !== 'cobble' || toTile.roadSurface !== 'cobble') {
+        for (const other of this.state.vehicles) {
+          if (
+            other !== v &&
+            other.nextPos &&
+            hexEquals(other.pos, v.pos) &&
+            hexEquals(other.nextPos, v.nextPos) &&
+            other.edgeProgress > v.edgeProgress
+          ) {
+            v.edgeProgress = Math.min(
+              v.edgeProgress,
+              Math.max(0, other.edgeProgress - SIM_CONFIG.MIN_FOLLOW_GAP)
+            );
+          }
+        }
+      }
 
       if (v.edgeProgress >= 1) {
         v.pos = { ...v.nextPos };
@@ -673,7 +699,7 @@ export class GameSimulation {
             v.stateTimer = this.getLoadTime(v, v.pos);
           } else {
             v.state = 'unloading';
-            v.stateTimer = this.getLoadTime(v, v.pos) * 0.7;
+            v.stateTimer = this.getLoadTime(v, v.pos) * SIM_CONFIG.UNLOAD_TIME_FACTOR;
           }
         } else {
           v.nextPos = v.route[v.routeIndex + 1];
@@ -740,14 +766,14 @@ export class GameSimulation {
 
     let urgencyBonus = 1.0;
     if (destCity) {
-      if (cargo === 'food' && destCity.foodLastSurplus < 2) {
-        urgencyBonus = 1.25;
+      if (cargo === 'food' && destCity.foodLastSurplus < SIM_CONFIG.URGENT_FOOD_THRESHOLD) {
+        urgencyBonus = SIM_CONFIG.URGENT_FOOD_BONUS;
       } else if (
         destCity.activeProject &&
         (destCity.activeProject.quota[cargo] ?? 0) >
           (destCity.activeProject.delivered[cargo] ?? 0)
       ) {
-        urgencyBonus = 1.3;
+        urgencyBonus = SIM_CONFIG.PROJECT_CARGO_BONUS;
       }
     }
 
@@ -756,13 +782,14 @@ export class GameSimulation {
       this.hasPlayerTech('waystation_network') &&
       (originTile?.building === 'station' || destTile?.building === 'station')
     ) {
-      stationBonus = 1.2;
+      stationBonus = SIM_CONFIG.WAYSTATION_PAYOUT_MULT;
     }
 
     // Apply delivery to destination city, or stage cargo at a relay station (payout only on city delivery)
     if (destCity) {
       const payout = Math.round(
         units * (cargoDef.basePayPerUnit + dist * cargoDef.distancePayPerUnitPerHex) *
+          SIM_CONFIG.DELIVERY_PAYOUT_SCALE *
           urgencyBonus *
           stationBonus
       );
@@ -776,7 +803,8 @@ export class GameSimulation {
 
       destCity.totalDeliveriesReceived += units;
       // 2 civilisation wealth per 100 cargo delivered (per outline 03)
-      const civWealthGain = (units / 100) * SIM_CONFIG.CITY_WEALTH_PER_100_CARGO * 4;
+      const civWealthGain =
+        (units / 100) * SIM_CONFIG.CITY_WEALTH_PER_100_CARGO * SIM_CONFIG.CITY_WEALTH_DELIVERY_MULT;
       destCity.wealth += civWealthGain;
 
       if (cargo === 'food') {
@@ -824,9 +852,9 @@ export class GameSimulation {
     this.state.monthOfYear = (this.state.monthIndex % SIM_CONFIG.MONTHS_PER_YEAR) + 1;
 
     // 1. Resource tile production
-    const farmMult = this.hasCivTech('granaries') ? 1.15 : 1.0;
-    const woodMult = this.hasCivTech('forestry') ? 1.35 : 1.0;
-    const stoneMult = this.hasCivTech('masonry') ? 1.35 : 1.0;
+    const farmMult = this.hasCivTech('granaries') ? SIM_CONFIG.GRANARIES_FARM_MULT : 1.0;
+    const woodMult = this.hasCivTech('forestry') ? SIM_CONFIG.FORESTRY_WOOD_MULT : 1.0;
+    const stoneMult = this.hasCivTech('masonry') ? SIM_CONFIG.MASONRY_STONE_MULT : 1.0;
 
     for (const tile of this.state.tiles.values()) {
       if (tile.productionRate.food) {
@@ -850,9 +878,11 @@ export class GameSimulation {
     }
 
     // 2. Vehicle monthly upkeep
-    const cartUpkeepMult = this.hasPlayerTech('reinforced_axles') ? 0.75 : 1.0;
+    const cartUpkeepMult = this.hasPlayerTech('reinforced_axles')
+      ? SIM_CONFIG.REINFORCED_AXLES_CART_UPKEEP_MULT
+      : 1.0;
     for (const v of this.state.vehicles) {
-      let upkeep = VEHICLE_DEFS[v.kind].upkeepPerMonth;
+      let upkeep = VEHICLE_DEFS[v.kind].upkeepPerMonth * SIM_CONFIG.UPKEEP_SCALE;
       if (v.kind === 'horse_cart') upkeep *= cartUpkeepMult;
       this.state.playerMoney = Math.max(0, this.state.playerMoney - upkeep);
       v.totalUpkeepPaid += upkeep;
@@ -860,10 +890,13 @@ export class GameSimulation {
     }
 
     // 3. City simulation
-    const wealthMult = this.hasCivTech('metallurgy') ? 1.25 : 1.0;
-    const buildSpeedTechMult = this.hasCivTech('masonry') ? 1.25 : 1.0;
+    const wealthMult = this.hasCivTech('metallurgy') ? SIM_CONFIG.METALLURGY_WEALTH_MULT : 1.0;
+    const buildSpeedTechMult = this.hasCivTech('masonry')
+      ? SIM_CONFIG.MASONRY_BUILD_SPEED_MULT
+      : 1.0;
     const resilienceCap =
-      SIM_CONFIG.DEFAULT_RESILIENCE_CAP + (this.hasCivTech('granaries') ? 6 : 0);
+      SIM_CONFIG.DEFAULT_RESILIENCE_CAP +
+      (this.hasCivTech('granaries') ? SIM_CONFIG.GRANARIES_RESILIENCE_BONUS : 0);
 
     let totalCivPop = 0;
     let totalWorkshops = 0;
@@ -871,10 +904,23 @@ export class GameSimulation {
     // Iterate over snapshot since a city may found a new city during the loop
     const existingCities = [...this.state.cities];
     for (const city of existingCities) {
+      // Mail accumulates at the city hall for delivery to other cities
+      const centerTile = this.getTile(city.center);
+      if (centerTile) {
+        const mailRate = city.population * SIM_CONFIG.MAIL_PER_POP;
+        centerTile.productionRate.mail = mailRate;
+        centerTile.stockpile.mail = Math.min(
+          SIM_CONFIG.MAX_TILE_STOCKPILE,
+          centerTile.stockpile.mail + mailRate
+        );
+      }
+
       city.foodResilienceCap = resilienceCap;
       city.foodLocalProduction =
-        (9.5 + city.houseCount * 0.55) * (this.hasCivTech('granaries') ? 1.15 : 1.0);
-      city.foodDemand = city.population * 0.36;
+        (SIM_CONFIG.FOOD_BASE_PRODUCTION +
+          city.houseCount * SIM_CONFIG.FOOD_PRODUCTION_PER_HOUSE) *
+        (this.hasCivTech('granaries') ? SIM_CONFIG.GRANARIES_FARM_MULT : 1.0);
+      city.foodDemand = city.population * SIM_CONFIG.FOOD_PER_POP;
 
       const totalFood = city.foodLocalProduction + city.foodDeliveredThisMonth;
       const surplus = totalFood - city.foodDemand;
@@ -888,9 +934,14 @@ export class GameSimulation {
         );
         if (city.population < city.housingCapacity) {
           const growth =
-            0.35 +
-            Math.min(1.6, surplus * 0.14) +
-            (city.foodResilienceMonths >= 2 ? 0.25 : 0);
+            SIM_CONFIG.POP_GROWTH_BASE +
+            Math.min(
+              SIM_CONFIG.POP_GROWTH_SURPLUS_CAP,
+              surplus * SIM_CONFIG.POP_GROWTH_PER_SURPLUS
+            ) +
+            (city.foodResilienceMonths >= SIM_CONFIG.RESILIENCE_GROWTH_THRESHOLD
+              ? SIM_CONFIG.POP_GROWTH_RESILIENCE_BONUS
+              : 0);
           city.population = Math.min(city.housingCapacity, city.population + growth);
         }
       } else {
@@ -898,14 +949,20 @@ export class GameSimulation {
         const severity = Math.min(1.0, Math.abs(surplus) / Math.max(1, city.foodDemand));
         city.foodResilienceMonths = Math.max(0, city.foodResilienceMonths - severity);
         if (city.foodResilienceMonths <= 0) {
-          city.population = Math.max(10, city.population - 0.5);
+          city.population = Math.max(
+            SIM_CONFIG.MIN_CITY_POPULATION,
+            city.population - SIM_CONFIG.POP_DECLINE_PER_MONTH
+          );
         }
       }
 
       city.foodDeliveredThisMonth = 0;
 
       // Population-driven city wealth
-      city.wealth += (city.population * 0.16 + city.workshopCount * 3.0) * wealthMult;
+      city.wealth +=
+        (city.population * SIM_CONFIG.WEALTH_PER_POP +
+          city.workshopCount * SIM_CONFIG.WEALTH_PER_WORKSHOP) *
+        wealthMult;
 
       // Independent city construction
       this.stepCityConstruction(city, buildSpeedTechMult);
@@ -919,7 +976,9 @@ export class GameSimulation {
 
     // 4. Independent Civ Tech research
     if (this.state.civActiveResearch) {
-      this.state.civResearchPoints += totalCivPop * 0.08 + totalWorkshops * 1.4;
+      this.state.civResearchPoints +=
+        totalCivPop * SIM_CONFIG.RESEARCH_PER_POP +
+        totalWorkshops * SIM_CONFIG.RESEARCH_PER_WORKSHOP;
       this.checkCivTechCompletion();
     }
   }
@@ -927,51 +986,74 @@ export class GameSimulation {
   private stepCityConstruction(city: City, techSpeedMult: number): void {
     if (!city.activeProject) {
       // Decide next project independently
-      const needsHousing = city.population >= city.housingCapacity - 6;
-      if (needsHousing && city.wealth >= 28) {
+      const needsHousing =
+        city.population >= city.housingCapacity - SIM_CONFIG.HOUSING_SHORTAGE_MARGIN;
+      // Pre-check a farm site so a city that can't place one still falls through
+      // to public roads instead of stalling on an unbuildable farm.
+      const farmSite =
+        city.wealth >= SIM_CONFIG.FARM_PROJECT_WEALTH &&
+        this.countFarmsNear(city.center) < this.maxFarmsFor(city)
+          ? this.findFarmSite(city)
+          : null;
+      if (needsHousing && city.wealth >= SIM_CONFIG.HOUSE_PROJECT_WEALTH) {
         const site = this.findCityExpansionSite(city);
         if (site) {
-          city.wealth -= 28;
+          city.wealth -= SIM_CONFIG.HOUSE_PROJECT_WEALTH;
           city.activeProject = {
             id: `proj-${this.nextProjectId++}`,
             kind: 'house',
             targetCoord: site,
-            totalMonths: 12,
+            totalMonths: SIM_CONFIG.HOUSE_PROJECT_MONTHS,
             progressMonths: 0,
-            quota: { wood: 24 },
+            quota: { wood: SIM_CONFIG.HOUSE_PROJECT_WOOD },
             delivered: { wood: 0 },
           };
         }
       } else if (
-        city.houseCount >= 3 &&
+        city.houseCount >= SIM_CONFIG.WORKSHOP_MIN_HOUSES &&
         city.workshopCount < Math.floor(city.houseCount / 2) &&
-        city.wealth >= 48
+        city.wealth >= SIM_CONFIG.WORKSHOP_PROJECT_WEALTH
       ) {
         const site = this.findCityExpansionSite(city);
         if (site) {
-          city.wealth -= 48;
+          city.wealth -= SIM_CONFIG.WORKSHOP_PROJECT_WEALTH;
           city.activeProject = {
             id: `proj-${this.nextProjectId++}`,
             kind: 'workshop',
             targetCoord: site,
-            totalMonths: 18,
+            totalMonths: SIM_CONFIG.WORKSHOP_PROJECT_MONTHS,
             progressMonths: 0,
-            quota: { wood: 24, stone: 18 },
+            quota: {
+              wood: SIM_CONFIG.WORKSHOP_PROJECT_WOOD,
+              stone: SIM_CONFIG.WORKSHOP_PROJECT_STONE,
+            },
             delivered: { wood: 0, stone: 0 },
           };
         }
-      } else if (city.wealth >= 40) {
+      } else if (farmSite) {
+        // Found a new farm on open plains nearby — creates fresh haulage demand
+        city.wealth -= SIM_CONFIG.FARM_PROJECT_WEALTH;
+        city.activeProject = {
+          id: `proj-${this.nextProjectId++}`,
+          kind: 'farm',
+          targetCoord: farmSite,
+          totalMonths: SIM_CONFIG.FARM_PROJECT_MONTHS,
+          progressMonths: 0,
+          quota: { wood: SIM_CONFIG.FARM_PROJECT_WOOD },
+          delivered: { wood: 0 },
+        };
+      } else if (city.wealth >= SIM_CONFIG.PUBLIC_ROAD_MIN_WEALTH) {
         const roadSite = this.findPublicRoadStep(city);
         if (roadSite) {
-          city.wealth -= 18;
+          city.wealth -= SIM_CONFIG.PUBLIC_ROAD_WEALTH_COST;
           city.activeProject = {
             id: `proj-${this.nextProjectId++}`,
             kind: 'public_road',
             targetCoord: roadSite.to,
             roadFromCoord: roadSite.from,
-            totalMonths: 6,
+            totalMonths: SIM_CONFIG.PUBLIC_ROAD_MONTHS,
             progressMonths: 0,
-            quota: { stone: 14 },
+            quota: { stone: SIM_CONFIG.PUBLIC_ROAD_STONE },
             delivered: { stone: 0 },
           };
         }
@@ -1022,7 +1104,9 @@ export class GameSimulation {
         tile.cityId = city.id;
         city.tiles.push({ ...proj.targetCoord });
         city.houseCount += 1;
-        city.housingCapacity += this.hasCivTech('urban_planning') ? 15 : 12;
+        city.housingCapacity += this.hasCivTech('urban_planning')
+          ? SIM_CONFIG.URBAN_PLANNING_HOUSE_CAPACITY
+          : SIM_CONFIG.HOUSE_HOUSING_CAPACITY;
         this.connectTileToCityRoad(city, proj.targetCoord);
         this.pushEvent('construction', `${city.name} built a new house`, proj.targetCoord);
       }
@@ -1034,6 +1118,13 @@ export class GameSimulation {
         city.workshopCount += 1;
         this.connectTileToCityRoad(city, proj.targetCoord);
         this.pushEvent('construction', `${city.name} built a workshop`, proj.targetCoord);
+      }
+    } else if (proj.kind === 'farm') {
+      if (tile.building === 'none') {
+        tile.building = 'farm';
+        tile.productionRate = { food: SIM_CONFIG.FARM_PRODUCTION_RATE };
+        tile.stockpile.food = SIM_CONFIG.FARM_INITIAL_STOCK;
+        this.pushEvent('construction', `New farm established near ${city.name}`, proj.targetCoord);
       }
     } else if (proj.kind === 'public_road' && proj.roadFromCoord) {
       this.connectHexes(proj.roadFromCoord, proj.targetCoord, true);
@@ -1051,6 +1142,70 @@ export class GameSimulation {
     }
   }
 
+  /** True when `coord` lies inside a *different* city's area of control. */
+  private isForeignTerritory(coord: HexCoord, city: City): boolean {
+    return this.state.cities.some(
+      (c) => c.id !== city.id && hexDistance(coord, c.center) <= SIM_CONFIG.TERRITORY_RADIUS
+    );
+  }
+
+  /** The city whose area of control contains `coord`, if any (nearest centre wins). */
+  public territoryOwnerAt(coord: HexCoord): City | null {
+    let owner: City | null = null;
+    let best = Infinity;
+    for (const c of this.state.cities) {
+      const d = hexDistance(coord, c.center);
+      if (d <= SIM_CONFIG.TERRITORY_RADIUS && d < best) {
+        best = d;
+        owner = c;
+      }
+    }
+    return owner;
+  }
+
+  private isReservedByCityProject(coord: HexCoord): boolean {
+    return this.state.cities.some(
+      (c) =>
+        c.activeProject &&
+        c.activeProject.kind !== 'public_road' &&
+        hexEquals(c.activeProject.targetCoord, coord)
+    );
+  }
+
+  private maxFarmsFor(city: City): number {
+    return 1 + Math.floor(city.population / SIM_CONFIG.POP_PER_EXTRA_FARM);
+  }
+
+  private countFarmsNear(center: HexCoord): number {
+    let n = 0;
+    for (const tile of this.state.tiles.values()) {
+      if (
+        tile.building === 'farm' &&
+        hexDistance({ q: tile.q, r: tile.r }, center) <= SIM_CONFIG.FARM_SITE_MAX_DIST
+      ) {
+        n += 1;
+      }
+    }
+    return n;
+  }
+
+  private findFarmSite(city: City): HexCoord | null {
+    let best: HexCoord | null = null;
+    let bestDist = Infinity;
+    for (const tile of this.state.tiles.values()) {
+      if (tile.terrain !== 'plains' || tile.building !== 'none' || tile.cityId !== null) {
+        continue;
+      }
+      const coord = { q: tile.q, r: tile.r };
+      const d = hexDistance(coord, city.center);
+      if (d > SIM_CONFIG.FARM_SITE_MAX_DIST || d >= bestDist) continue;
+      if (this.isForeignTerritory(coord, city) || this.isReservedByCityProject(coord)) continue;
+      bestDist = d;
+      best = coord;
+    }
+    return best;
+  }
+
   private findCityExpansionSite(city: City): HexCoord | null {
     const candidates: HexCoord[] = [];
     const seen = new Set<string>();
@@ -1065,7 +1220,8 @@ export class GameSimulation {
           tile.building === 'none' &&
           tile.cityId === null &&
           TERRAIN_DEFS[tile.terrain].buildableForCity &&
-          hexDistance(n, city.center) <= 3
+          hexDistance(n, city.center) <= SIM_CONFIG.CITY_EXPANSION_RADIUS &&
+          !this.isForeignTerritory(n, city)
         ) {
           candidates.push(n);
         }
@@ -1089,7 +1245,8 @@ export class GameSimulation {
           nt &&
           nt.cityId === null &&
           nt.roadMask === 0 &&
-          (nt.terrain === 'plains' || nt.terrain === 'forest')
+          (nt.terrain === 'plains' || nt.terrain === 'forest') &&
+          !this.isForeignTerritory(n, city)
         ) {
           return { from: ct, to: n };
         }
@@ -1100,17 +1257,21 @@ export class GameSimulation {
 
   private stepSettlementFounding(city: City): void {
     if (this.state.cities.length >= SIM_CONFIG.MAX_CITIES) return;
-    if (city.population < 48 || city.wealth < 85) return;
+    if (city.population < SIM_CONFIG.FOUNDING_MIN_POP || city.wealth < SIM_CONFIG.FOUNDING_MIN_WEALTH) {
+      return;
+    }
 
-    const rate = this.hasCivTech('urban_planning') ? 14 : 9.5;
+    const rate = this.hasCivTech('urban_planning')
+      ? SIM_CONFIG.URBAN_PLANNING_SETTLER_RATE
+      : SIM_CONFIG.SETTLER_PROGRESS_RATE;
     city.settlerProgress += rate;
-    if (city.settlerProgress < 100) return;
+    if (city.settlerProgress < SIM_CONFIG.SETTLER_PROGRESS_GOAL) return;
 
     const site = this.findNewSettlementSite();
     if (!site) return;
 
     city.settlerProgress = 0;
-    city.wealth -= 65;
+    city.wealth -= SIM_CONFIG.SETTLING_WEALTH_COST;
 
     const newIndex = this.state.cities.length;
     const newId = `city-${newIndex + 1}`;
@@ -1119,6 +1280,8 @@ export class GameSimulation {
     const centerTile = this.getTile(site)!;
     centerTile.building = 'city_hall';
     centerTile.cityId = newId;
+    centerTile.stockpile.mail = SIM_CONFIG.NEW_CITY_STARTER_MAIL;
+    centerTile.productionRate.mail = SIM_CONFIG.NEW_CITY_POPULATION * SIM_CONFIG.MAIL_PER_POP;
     if (centerTile.roadSurface === 'none') {
       centerTile.roadSurface = 'dirt';
     }
@@ -1152,18 +1315,24 @@ export class GameSimulation {
       name: newName,
       center: site,
       tiles: newTiles,
-      population: 16,
-      housingCapacity: 10 + houseCount * (this.hasCivTech('urban_planning') ? 15 : 12),
+      population: SIM_CONFIG.NEW_CITY_POPULATION,
+      housingCapacity:
+        SIM_CONFIG.CITY_HALL_HOUSING +
+        houseCount *
+          (this.hasCivTech('urban_planning')
+            ? SIM_CONFIG.URBAN_PLANNING_HOUSE_CAPACITY
+            : SIM_CONFIG.HOUSE_HOUSING_CAPACITY),
       houseCount,
       workshopCount: 0,
-      wealth: 30,
-      foodLocalProduction: 10,
-      foodDemand: 5.8,
+      wealth: SIM_CONFIG.NEW_CITY_WEALTH,
+      foodLocalProduction: SIM_CONFIG.NEW_CITY_FOOD_PRODUCTION,
+      foodDemand: SIM_CONFIG.NEW_CITY_FOOD_DEMAND,
       foodDeliveredThisMonth: 0,
-      foodLastSurplus: 4.2,
-      foodResilienceMonths: 1.0,
+      foodLastSurplus: SIM_CONFIG.NEW_CITY_SURPLUS,
+      foodResilienceMonths: SIM_CONFIG.NEW_CITY_RESILIENCE,
       foodResilienceCap:
-        SIM_CONFIG.DEFAULT_RESILIENCE_CAP + (this.hasCivTech('granaries') ? 6 : 0),
+        SIM_CONFIG.DEFAULT_RESILIENCE_CAP +
+        (this.hasCivTech('granaries') ? SIM_CONFIG.GRANARIES_RESILIENCE_BONUS : 0),
       activeProject: null,
       foundedYear: this.state.year,
       totalDeliveriesReceived: 0,
@@ -1190,10 +1359,8 @@ export class GameSimulation {
         const d = hexDistance(coord, c.center);
         if (d < minDist) minDist = d;
       }
-      if (
-        minDist < SIM_CONFIG.SETTLEMENT_MIN_SPACING ||
-        minDist > SIM_CONFIG.SETTLEMENT_MAX_SPACING
-      ) {
+      // New settlements must found outside every existing city's territory
+      if (minDist <= SIM_CONFIG.TERRITORY_RADIUS || minDist > SIM_CONFIG.SETTLEMENT_MAX_DIST) {
         continue;
       }
 
@@ -1201,12 +1368,14 @@ export class GameSimulation {
       let score = 0;
       for (const other of this.state.tiles.values()) {
         const d = hexDistance(coord, other);
-        if (d > 3) continue;
+        if (d > SIM_CONFIG.SITE_SCORE_RADIUS) continue;
         if (other.building === 'farm' || other.building === 'lumber_camp' || other.building === 'quarry') {
-          score += 12 - d * 2;
+          score += SIM_CONFIG.SITE_INDUSTRY_SCORE - d * SIM_CONFIG.SITE_INDUSTRY_DIST_PENALTY;
         }
-        if (other.terrain === 'river' && d <= 2) score += 6;
-        if (other.terrain === 'plains' && d === 1) score += 3;
+        if (other.terrain === 'river' && d <= SIM_CONFIG.SITE_RIVER_MAX_DIST) {
+          score += SIM_CONFIG.SITE_RIVER_SCORE;
+        }
+        if (other.terrain === 'plains' && d === 1) score += SIM_CONFIG.SITE_PLAINS_SCORE;
       }
 
       if (score > bestScore) {
@@ -1229,7 +1398,7 @@ export class GameSimulation {
       this.state.civTechsUnlocked.push(activeId);
       if (activeId === 'urban_planning') {
         for (const c of this.state.cities) {
-          c.housingCapacity += c.houseCount * 3;
+          c.housingCapacity += c.houseCount * SIM_CONFIG.URBAN_PLANNING_CAPACITY_BONUS;
         }
       }
       this.pushEvent('tech', `Civilisation discovered ${def.name}`);
@@ -1253,11 +1422,11 @@ export class GameSimulation {
       this.state.cities.reduce((sum, c) => sum + c.foodResilienceMonths, 0) /
       Math.max(1, this.state.cities.length);
     return Math.round(
-      totalPop * 1.5 +
-        totalWealth * 0.25 +
-        this.state.cities.length * 35 +
-        avgResilience * 12 +
-        this.state.civTechsUnlocked.length * 25
+      totalPop * SIM_CONFIG.PROSPERITY_PER_POP +
+        totalWealth * SIM_CONFIG.PROSPERITY_PER_WEALTH +
+        this.state.cities.length * SIM_CONFIG.PROSPERITY_PER_CITY +
+        avgResilience * SIM_CONFIG.PROSPERITY_PER_RESILIENCE +
+        this.state.civTechsUnlocked.length * SIM_CONFIG.PROSPERITY_PER_CIV_TECH
     );
   }
 
@@ -1275,7 +1444,7 @@ export class GameSimulation {
       text,
       amount,
     });
-    if (this.state.recentEvents.length > 40) {
+    if (this.state.recentEvents.length > SIM_CONFIG.MAX_RECENT_EVENTS) {
       this.state.recentEvents.shift();
     }
   }

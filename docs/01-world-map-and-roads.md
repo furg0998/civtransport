@@ -10,7 +10,7 @@
 No seasonal changes — terrain properties stay persistent as established in Outline 02:
 
 | Terrain | Elevation | Base Road Cost | Move Cost | Cart on Dirt? | Special |
-|---|---|---|---|---|---|
+|---|---:|---:|---:|---|---|
 | Plains | 1 | $14 | 1.00 | Yes | Buildable by cities |
 | Forest | 1 | $22 | 1.25 | Yes | Hosts lumber camps; buildable by cities |
 | Hills | 2 | $30 | 1.45 | Yes | Hosts stone quarries |
@@ -23,9 +23,21 @@ No seasonal changes — terrain properties stay persistent as established in Out
 - **Logical connectivity (`HexTile.roadMask`):** A 6-bit integer where bit `d` indicates a road connection across edge `d`.
 - **Mutual agreement invariant:** Whenever hex `A` connects to neighbor `B` in direction `d`, `B` always sets bit `(d + 3) % 6`. Verified by Scenario E in `packages/sim/tests/scenarios.test.ts`.
 - **Instantaneous player construction:** `GameSimulation.connectHexes(a, b)` deducts money and opens the road immediately.
-- **Public vs. private roads:** Cities build public dirt roads (`roadOwner: 'public'`) as they expand; players can connect directly onto public roads at no toll.
-- **Surfaces:** `'dirt'`, `'cobble'` (upgradable after researching Cobblestone Roads), and `'bridge'` (auto-selected on river tiles).
+- **Public vs. private roads:** Cities can build public dirt roads (`roadOwner: 'public'`) as they expand; players can connect directly onto public roads at no toll.
+- **Road surfaces:** `trail` (Donkey Trail), `dirt` (Dirt Road), `cobble` (Cobblestone Road), and `bridge` (Timber Bridge, automatically selected on river tiles). Surface affects cost, speed and vehicle access.
+- **Tier restrictions:** Dirt roads do not admit carts on mountain or marsh terrain. Cobblestone roads admit the Horse & Cart on those terrains. The Ox & Cart requires cobblestone roads on every tile along its route.
+- **Traffic rule:** Trail, dirt and bridge links behave as single-lane links: a transporter queues behind a same-direction transporter on the same edge. Cobblestone links allow passing. This is a prototype movement rule, not a general traffic simulation.
 
-## Buildings in Initial Scope
+## City Territory & Settlement Space
 
-Limited to the core loop: `city_hall`, `house`, `workshop`, `farm` (Food), `lumber_camp` (Wood), `quarry` (Stone), and player `station`.
+- Each city has a computed area of control with radius `SIM_CONFIG.TERRITORY_RADIUS` (currently 4 hexes from its centre).
+- The nearest city centre owns a hex when territory ranges overlap. Ownership is calculated from city centres; it is not stored as a permanent owner field on each tile.
+- City expansion, farm-site selection and new-settlement founding avoid foreign territory. New settlements must be outside existing city territory and within the configured settlement distance.
+- The renderer draws a subtle city-coloured territory tint and dashed boundary. Hover information identifies the owning city.
+- These rules are part of the current prototype branch and should be regression-tested before being treated as final design.
+
+## Buildings in Current Prototype
+
+`city_hall`, `house`, `workshop`, `farm` (Food), `lumber_camp` (Wood), `quarry` (Stone), and player `station`.
+
+Cities can independently establish houses, workshops, farms and public-road extensions. Player stations remain separate transport infrastructure.

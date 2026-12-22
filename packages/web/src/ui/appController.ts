@@ -1,5 +1,6 @@
 import {
   CARGO_DEFS,
+  CITY_COLORS,
   CIV_TECHS,
   directionBetween,
   GameSimulation,
@@ -32,6 +33,30 @@ const MONTH_NAMES = [
   'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
 ];
 
+const CARGO_ICONS: Record<ResourceKind, string> = {
+  food: '🌾',
+  wood: '🪵',
+  stone: '🪨',
+  mail: '✉️',
+};
+
+const VEHICLE_ICONS: Record<VehicleKind, string> = {
+  runner: '🏃',
+  donkey: '🫏',
+  horse: '🐴',
+  horse_cart: '🛒',
+  ox_cart: '🐂',
+};
+
+const TERRAIN_ICONS: Record<string, string> = {
+  plains: '🌿',
+  forest: '🌲',
+  hills: '⛰️',
+  mountain: '🏔️',
+  marsh: '🌾',
+  river: '🌊',
+};
+
 export class AppController {
   private root: HTMLElement;
   private canvas: HTMLCanvasElement;
@@ -44,6 +69,7 @@ export class AppController {
   private fleetEl: HTMLElement;
   private techEl: HTMLElement;
   private toastEl: HTMLElement;
+  private tooltipEl: HTMLElement;
   private spriteViewerHostEl: HTMLElement;
   private spriteViewer: SpriteViewerController | null = null;
 
@@ -69,6 +95,8 @@ export class AppController {
   private keysPressed = new Set<string>();
   private toastTimer = 0;
   private uiRefreshAccum = 0;
+  private menuSignature = '';
+  private tooltipsEnabled = true;
 
   constructor(root: HTMLElement, sim: GameSimulation) {
     this.root = root;
@@ -82,6 +110,7 @@ export class AppController {
       <div class="fleet-strip" id="fleet-strip"></div>
       <div id="tech-drawer-host"></div>
       <div id="toast-host"></div>
+      <div id="hex-tooltip" class="hex-tooltip"></div>
       <div id="sprite-viewer-host"></div>
     `;
 
@@ -92,6 +121,7 @@ export class AppController {
     this.fleetEl = this.root.querySelector('#fleet-strip') as HTMLElement;
     this.techEl = this.root.querySelector('#tech-drawer-host') as HTMLElement;
     this.toastEl = this.root.querySelector('#toast-host') as HTMLElement;
+    this.tooltipEl = this.root.querySelector('#hex-tooltip') as HTMLElement;
     this.spriteViewerHostEl = this.root.querySelector('#sprite-viewer-host') as HTMLElement;
 
     this.renderer = new WorldCanvasRenderer(this.canvas, this.sim);
@@ -256,13 +286,22 @@ export class AppController {
           this.canvas.classList.add('dragging');
           this.renderer.camera.x = this.camStart.x - dx / this.renderer.camera.zoom;
           this.renderer.camera.y = this.camStart.y - dy / this.renderer.camera.zoom;
+          this.tooltipEl.style.display = 'none';
         }
         return;
       }
 
       if (e.target === this.canvas) {
         this.hoveredHex = this.renderer.pickHexAtScreen(sx, sy);
+        this.renderTooltip(e.clientX, e.clientY);
+      } else {
+        this.tooltipEl.style.display = 'none';
       }
+    });
+
+    this.canvas.addEventListener('mouseleave', () => {
+      this.hoveredHex = null;
+      this.tooltipEl.style.display = 'none';
     });
 
     window.addEventListener('mouseup', (e) => {
@@ -341,6 +380,7 @@ export class AppController {
       if (tile.building === 'farm') this.orderCargo = 'food';
       else if (tile.building === 'lumber_camp') this.orderCargo = 'wood';
       else if (tile.building === 'quarry') this.orderCargo = 'stone';
+      else if (tile.building === 'city_hall') this.orderCargo = 'mail';
       this.mode = 'pick_destination';
       this.refreshUI();
       return;
@@ -424,6 +464,138 @@ export class AppController {
     this.toastEl.innerHTML = `<div class="toast">${msg}</div>`;
   }
 
+  private renderTooltip(clientX: number, clientY: number): void {
+    if (this.spriteViewer || !this.tooltipsEnabled) {
+      this.tooltipEl.style.display = 'none';
+      return;
+    }
+
+    const rect = this.canvas.getBoundingClientRect();
+    const sx = clientX - rect.left;
+    const sy = clientY - rect.top;
+
+    let title = '';
+    const chips: string[] = [];
+    const hints: string[] = [];
+    const chip = (icon: string, text: string) =>
+      chips.push(`<span class="tt-chip"><i>${icon}</i>${text}</span>`);
+    const labelize = (s: string) =>
+      s.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+
+    const vid = this.renderer.pickVehicleAtScreen(sx, sy);
+    const vehicle = vid ? this.sim.state.vehicles.find((x) => x.id === vid) : null;
+
+    if (vehicle) {
+      title = `${VEHICLE_ICONS[vehicle.kind]} ${vehicle.name}`;
+      chip('⏱️', labelize(vehicle.state));
+      chip(
+        vehicle.cargoKind && vehicle.cargoAmount > 0 ? CARGO_ICONS[vehicle.cargoKind] : '📦',
+        vehicle.cargoKind && vehicle.cargoAmount > 0 ? `${vehicle.cargoAmount}` : 'Empty'
+      );
+      chip('🔁', `${vehicle.tripsCompleted}`);
+      chip('💰', `$${vehicle.totalEarned}`);
+      if (vehicle.order) {
+        hints.push(`${CARGO_ICONS[vehicle.order.cargo]} route — click to manage`);
+      } else {
+        hints.push('👆 click to assign a delivery');
+      }
+    } else if (this.hoveredHex) {
+      const tile = this.sim.getTile(this.hoveredHex);
+      if (!tile) {
+        this.tooltipEl.style.display = 'none';
+        return;
+      }
+      const tDef = TERRAIN_DEFS[tile.terrain];
+      const city = this.sim.getCityAt(this.hoveredHex);
+      const isProducer =
+        tile.building === 'farm' || tile.building === 'lumber_camp' || tile.building === 'quarry';
+
+      if (city) {
+        const ci = this.sim.state.cities.indexOf(city);
+        const dot = `<span class="tt-dot" style="background:${CITY_COLORS[ci % CITY_COLORS.length]}"></span>`;
+        title = `${dot}🏙️ ${city.name}`;
+        chip('👥', `${Math.round(city.population)}/${city.housingCapacity}`);
+        chip('🌾', `${city.foodLastSurplus >= 0 ? '+' : ''}${city.foodLastSurplus.toFixed(1)}/mo`);
+        chip('💰', `${Math.round(city.wealth)}`);
+        if (tile.building === 'city_hall') {
+          chip('✉️', `${Math.floor(tile.stockpile.mail)}`);
+        }
+        const proj = city.activeProject;
+        if (proj) {
+          const remaining = (Object.keys(proj.quota) as ResourceKind[])
+            .map((k) => `${CARGO_ICONS[k]}${Math.max(0, (proj.quota[k] ?? 0) - (proj.delivered[k] ?? 0))}`)
+            .join(' ');
+          hints.push(
+            `🔨 ${proj.kind.replace('_', ' ')} ${Math.round((proj.progressMonths / proj.totalMonths) * 100)}% — needs ${remaining}`
+          );
+        }
+      } else if (isProducer) {
+        const kind: ResourceKind =
+          tile.building === 'farm' ? 'food' : tile.building === 'lumber_camp' ? 'wood' : 'stone';
+        title = `${CARGO_ICONS[kind]} ${labelize(tile.building)}`;
+        chip('⚙️', `+${tile.productionRate[kind]}/mo`);
+        chip('📦', `${Math.floor(tile.stockpile[kind])}/${SIM_CONFIG.MAX_TILE_STOCKPILE}`);
+      } else {
+        title = tile.building !== 'none' ? labelize(tile.building) : tDef.label;
+        chip(TERRAIN_ICONS[tile.terrain] ?? '🗺️', tDef.label);
+      }
+
+      if (tile.roadMask > 0 && tile.roadSurface !== 'none') {
+        const rDef = ROAD_DEFS[tile.roadSurface];
+        chip('🛣️', `${rDef.label} ×${rDef.speedMultiplier}`);
+        hints.push(
+          tile.roadSurface === 'cobble'
+            ? '↔️ overtaking allowed'
+            : '🚫 single lane — no overtaking'
+        );
+      } else if (tile.terrain === 'river') {
+        hints.push('🌉 needs a Timber Bridge');
+      } else if (tile.terrain === 'mountain' || tile.terrain === 'marsh') {
+        hints.push('⚠️ carts need a Cobblestone Road here');
+      } else if (isProducer) {
+        hints.push('⚠️ no road — connect one to haul goods out');
+      } else if (!city && tile.building === 'none') {
+        hints.push(`🛣️ ${tDef.allowedRoadSurfaces.map((s) => ROAD_DEFS[s].label).join(' · ')}`);
+      }
+
+      // Flag foreign territory so the boundary is legible on hover
+      if (!city) {
+        const owner = this.sim.territoryOwnerAt(this.hoveredHex);
+        if (owner) hints.push(`🚩 ${owner.name} territory`);
+      }
+
+      // Live segment cost/blocked feedback while chaining roads
+      if (
+        this.mode === 'build_road' &&
+        this.roadAnchorHex &&
+        directionBetween(this.roadAnchorHex, this.hoveredHex) !== -1
+      ) {
+        const check = this.sim.canBuildRoadSegment(
+          this.roadAnchorHex,
+          this.hoveredHex,
+          this.selectedRoadSurface
+        );
+        hints.unshift(
+          check.ok
+            ? `🛣️ ${ROAD_DEFS[this.selectedRoadSurface].label}: $${check.cost}`
+            : `⛔ ${check.reason}`
+        );
+      }
+    }
+
+    if (!title) {
+      this.tooltipEl.style.display = 'none';
+      return;
+    }
+
+    const chipsHtml = chips.length ? `<div class="tt-chips">${chips.join('')}</div>` : '';
+    const hintsHtml = hints.map((h) => `<div class="tt-hint">${h}</div>`).join('');
+    this.tooltipEl.innerHTML = `<div class="tt-title">${title}</div>${chipsHtml}${hintsHtml}`;
+    this.tooltipEl.style.display = 'block';
+    this.tooltipEl.style.left = `${Math.max(4, Math.min(window.innerWidth - 250, clientX + 16))}px`;
+    this.tooltipEl.style.top = `${Math.max(4, Math.min(window.innerHeight - 150, clientY + 18))}px`;
+  }
+
   private refreshUI(): void {
     this.canvas.classList.toggle('crosshair', this.mode !== 'inspect');
     this.renderHud();
@@ -461,8 +633,11 @@ export class AppController {
           <button class="hud-btn" data-speed="3">3x</button>
           <button class="hud-btn" data-speed="10">10x</button>
           <button class="hud-btn" data-action="tech"></button>
-          <button class="hud-btn" data-action="sprites" title="Inspect all 4 transporter sprites up close">
+          <button class="hud-btn" data-action="sprites" title="Inspect all 5 transporter sprites up close">
             Sprites
+          </button>
+          <button class="hud-btn" data-action="tooltips" title="Toggle hover tooltips">
+            Tips
           </button>
           <button class="hud-btn primary" data-action="quickstart" title="Build starter roads to Farm, Forest & Quarry and deploy 3 donkeys">
             Auto-Start Demo
@@ -488,6 +663,11 @@ export class AppController {
       });
       this.hudEl.querySelector('[data-action="sprites"]')?.addEventListener('click', () => {
         this.openSpriteViewer();
+      });
+      this.hudEl.querySelector('[data-action="tooltips"]')?.addEventListener('click', () => {
+        this.tooltipsEnabled = !this.tooltipsEnabled;
+        if (!this.tooltipsEnabled) this.tooltipEl.style.display = 'none';
+        this.renderHud();
       });
       this.hudEl.querySelector('[data-action="quickstart"]')?.addEventListener('click', () => {
         this.runQuickStartDemo();
@@ -525,6 +705,9 @@ export class AppController {
       const label = `Tech (${s.civTechsUnlocked.length + s.playerTechsUnlocked.length})`;
       if (techBtn.textContent !== label) techBtn.textContent = label;
     }
+
+    const tipsBtn = this.hudEl.querySelector('[data-action="tooltips"]');
+    if (tipsBtn) tipsBtn.classList.toggle('active', this.tooltipsEnabled);
   }
 
   private runQuickStartDemo(): void {
@@ -548,7 +731,7 @@ export class AppController {
       if (!t) return 0;
       let cost = TERRAIN_DEFS[t.terrain].roadCost;
       if (t.terrain === 'river' && this.sim.hasPlayerTech('timber_bridges')) {
-        cost = Math.round(cost * 0.6);
+        cost = Math.round(cost * SIM_CONFIG.TIMBER_BRIDGES_COST_MULT);
       }
       return cost;
     };
@@ -569,9 +752,13 @@ export class AppController {
         if (this.sim.getRoadSegmentCost(a, b) === 0) continue;
 
         let segCost = 0;
-        if (!isRoaded(a)) segCost += Math.round(tileRoadCost(a) * 0.5);
-        segCost += isRoaded(b) ? Math.round(tileRoadCost(b) * 0.45) : tileRoadCost(b);
-        estimatedRoadCost += Math.max(8, segCost);
+        if (!isRoaded(a)) {
+          segCost += Math.round(tileRoadCost(a) * SIM_CONFIG.ROAD_ANCHOR_TILE_FRACTION);
+        }
+        segCost += isRoaded(b)
+          ? Math.round(tileRoadCost(b) * SIM_CONFIG.ROAD_JUNCTION_TILE_FRACTION)
+          : tileRoadCost(b);
+        estimatedRoadCost += Math.max(SIM_CONFIG.MIN_ROAD_SEGMENT_COST, segCost);
         simulatedRoaded.add(ka);
         simulatedRoaded.add(kb);
       }
@@ -611,16 +798,21 @@ export class AppController {
     this.refreshUI();
   }
 
+  private clearMenu(): void {
+    this.menuSignature = '';
+    if (this.menuEl.innerHTML !== '') this.menuEl.innerHTML = '';
+  }
+
   private renderContextMenu(): void {
     if (this.mode !== 'inspect') {
-      this.menuEl.innerHTML = '';
+      this.clearMenu();
       return;
     }
 
     if (this.selectedVehicleId) {
       const v = this.sim.state.vehicles.find((x) => x.id === this.selectedVehicleId);
       if (!v) {
-        this.menuEl.innerHTML = '';
+        this.clearMenu();
         return;
       }
       this.renderVehicleMenu(v);
@@ -628,13 +820,13 @@ export class AppController {
     }
 
     if (!this.selectedHex) {
-      this.menuEl.innerHTML = '';
+      this.clearMenu();
       return;
     }
 
     const tile = this.sim.getTile(this.selectedHex);
     if (!tile) {
-      this.menuEl.innerHTML = '';
+      this.clearMenu();
       return;
     }
 
@@ -711,7 +903,7 @@ export class AppController {
           return `
             <button class="submenu-card" data-buy-vehicle="${k}" ${disabled}>
               <span class="name">${d.label}</span>
-              <span class="meta">$${d.cost} • Cap ${cap} • Spd ${d.speedHexPerSec}</span>
+              <span class="meta">$${d.cost} • Cap ${cap} • Spd ${(d.speedHexPerSec * SIM_CONFIG.VEHICLE_SPEED_SCALE).toFixed(2)}</span>
             </button>
           `;
         })
@@ -746,7 +938,7 @@ export class AppController {
           ${
             canUpgradeCobble
               ? `<button class="action-btn" data-ctx="upgrade_cobble" ${this.sim.state.playerMoney < SIM_CONFIG.COBBLE_UPGRADE_COST ? 'disabled' : ''}>
-                  <span>Upgrade to Wide Road</span>
+                  <span>Upgrade to Cobblestone Road</span>
                   <span class="action-cost">$${SIM_CONFIG.COBBLE_UPGRADE_COST}</span>
                 </button>`
               : ''
@@ -755,7 +947,7 @@ export class AppController {
             hasRoadOrBuilding
               ? `<button class="action-btn" data-ctx="open_buy_vehicle">
                   <span>Place Transporter</span>
-                  <span class="action-cost">4 types →</span>
+                  <span class="action-cost">5 types →</span>
                 </button>`
               : `<div class="tile-menu-sub" style="padding:2px 4px">Connect a road here to place transporters.</div>`
           }
@@ -768,6 +960,20 @@ export class AppController {
       : tile.building !== 'none'
         ? tile.building.replace('_', ' ').replace(/\b\w/g, (c) => c.toUpperCase())
         : terrainDef.label;
+
+    // Rebuild only when the rendered content changes; otherwise just keep the
+    // panel anchored to the hex. Rebuilding the DOM on every refresh replays
+    // the pop-in animation and steals hover/focus — the visible "blink".
+    const signature = `tile|${tile.q},${tile.r}|${title}|${statsHtml}|${bodyHtml}`;
+    if (signature === this.menuSignature) {
+      const el = this.menuEl.querySelector<HTMLElement>('.tile-menu');
+      if (el) {
+        el.style.left = `${left}px`;
+        el.style.top = `${top}px`;
+        return;
+      }
+    }
+    this.menuSignature = signature;
 
     this.menuEl.innerHTML = `
       <div class="tile-menu" style="left:${left}px; top:${top}px">
@@ -785,7 +991,7 @@ export class AppController {
 
     this.menuEl.querySelector('[data-ctx="close"]')?.addEventListener('click', () => {
       this.selectedHex = null;
-      this.menuEl.innerHTML = '';
+      this.clearMenu();
     });
     this.menuEl.querySelector('[data-ctx="build_road"]')?.addEventListener('click', () => {
       this.mode = 'build_road';
@@ -804,7 +1010,7 @@ export class AppController {
     });
     this.menuEl.querySelector('[data-ctx="upgrade_cobble"]')?.addEventListener('click', () => {
       const res = this.sim.upgradeRoad(this.selectedHex!, 'cobble');
-      this.showToast(res.ok ? 'Upgraded to Wide Road!' : res.reason ?? 'Cannot upgrade');
+      this.showToast(res.ok ? 'Upgraded to Cobblestone Road!' : res.reason ?? 'Cannot upgrade');
       this.refreshUI();
     });
     this.menuEl.querySelector('[data-ctx="open_buy_vehicle"]')?.addEventListener('click', () => {
@@ -843,6 +1049,19 @@ export class AppController {
       ? `${CARGO_DEFS[v.order.cargo].label}: (${v.order.origin.q},${v.order.origin.r}) → (${v.order.destination.q},${v.order.destination.r})`
       : 'No route assigned';
 
+    // Same memoization as the tile menu: rebuild only on content change,
+    // otherwise just re-anchor to the (possibly moving) vehicle's tile.
+    const signature = `vehicle|${v.id}|${v.name}|${v.state}|${orderText}|${v.cargoKind}|${v.cargoAmount}|${v.tripsCompleted}|${v.totalEarned}`;
+    if (signature === this.menuSignature) {
+      const el = this.menuEl.querySelector<HTMLElement>('.tile-menu');
+      if (el) {
+        el.style.left = `${left}px`;
+        el.style.top = `${top}px`;
+        return;
+      }
+    }
+    this.menuSignature = signature;
+
     this.menuEl.innerHTML = `
       <div class="tile-menu" style="left:${left}px; top:${top}px">
         <div class="tile-menu-header">
@@ -868,7 +1087,7 @@ export class AppController {
 
     this.menuEl.querySelector('[data-vctx="close"]')?.addEventListener('click', () => {
       this.selectedVehicleId = null;
-      this.menuEl.innerHTML = '';
+      this.clearMenu();
     });
     this.menuEl.querySelector('[data-vctx="assign"]')?.addEventListener('click', () => {
       this.mode = 'pick_origin';
@@ -902,12 +1121,12 @@ export class AppController {
     } else if (this.mode === 'pick_origin') {
       this.bannerEl.innerHTML = `
         <div class="mode-banner">
-          <span>Step 1/2: Click the Origin tile to load cargo (Farm, Forest, Quarry, or Station)</span>
+          <span>Step 1/2: Click the Origin tile to load cargo (Farm, Forest, Quarry, City Hall for mail, or Station)</span>
           <button class="hud-btn" data-banner="done">Cancel</button>
         </div>
       `;
     } else if (this.mode === 'pick_destination') {
-      const cargoBtns = (['food', 'wood', 'stone'] as ResourceKind[])
+      const cargoBtns = (['food', 'wood', 'stone', 'mail'] as ResourceKind[])
         .map(
           (c) =>
             `<button class="hud-btn ${this.orderCargo === c ? 'active' : ''}" data-cargo="${c}">${CARGO_DEFS[c].label}</button>`

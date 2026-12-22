@@ -22,7 +22,7 @@ export function createRng(seed: number): () => number {
 }
 
 function emptyStockpile(): Record<ResourceKind, number> {
-  return { food: 0, wood: 0, stone: 0 };
+  return { food: 0, wood: 0, stone: 0, mail: 0 };
 }
 
 export interface GeneratedWorld {
@@ -93,6 +93,81 @@ export function riverCorridor(): HexCoord[] {
   return path;
 }
 
+export interface FixedPlacement {
+  coord: HexCoord;
+  terrain: TerrainType;
+  building: HexTile['building'];
+}
+
+/**
+ * Hand-placed resource sites and terrain features around the capital. None may sit on
+ * `riverCorridor()`: generateWorld throws rather than silently dropping an overlapping placement.
+ */
+export const FIXED_PLACEMENTS: readonly FixedPlacement[] = [
+  // Place guaranteed nearby starting industries (3-4 hexes away) so player immediately has clear opportunities
+  { coord: { q: -3, r: 1 }, terrain: 'plains', building: 'farm' },
+  { coord: { q: -2, r: 1 }, terrain: 'plains', building: 'none' },
+  { coord: { q: -1, r: 1 }, terrain: 'plains', building: 'none' },
+
+  { coord: { q: -1, r: -3 }, terrain: 'forest', building: 'lumber_camp' },
+  { coord: { q: 0, r: -2 }, terrain: 'forest', building: 'none' },
+
+  { coord: { q: 3, r: -2 }, terrain: 'hills', building: 'quarry' },
+  // Scenic eastern alpine massif behind the quarry showcasing multiple mountain variants
+  { coord: { q: 3, r: -3 }, terrain: 'mountain', building: 'none' },
+  { coord: { q: 4, r: -4 }, terrain: 'mountain', building: 'none' },
+  { coord: { q: 4, r: -3 }, terrain: 'mountain', building: 'none' },
+  { coord: { q: 4, r: -2 }, terrain: 'mountain', building: 'none' },
+  { coord: { q: 5, r: -3 }, terrain: 'mountain', building: 'none' },
+  { coord: { q: 5, r: -4 }, terrain: 'mountain', building: 'none' },
+  { coord: { q: 5, r: -2 }, terrain: 'mountain', building: 'none' },
+  { coord: { q: 6, r: -4 }, terrain: 'mountain', building: 'none' },
+  { coord: { q: 6, r: -3 }, terrain: 'mountain', building: 'none' },
+  { coord: { q: 3, r: -4 }, terrain: 'mountain', building: 'none' },
+  // Western crag range running north-south
+  { coord: { q: -6, r: -1 }, terrain: 'mountain', building: 'none' },
+  { coord: { q: -6, r: 0 }, terrain: 'mountain', building: 'none' },
+  { coord: { q: -7, r: 1 }, terrain: 'mountain', building: 'none' },
+  { coord: { q: -7, r: 2 }, terrain: 'mountain', building: 'none' },
+  { coord: { q: -6, r: 2 }, terrain: 'mountain', building: 'none' },
+  { coord: { q: -7, r: 3 }, terrain: 'mountain', building: 'none' },
+  { coord: { q: -8, r: 3 }, terrain: 'mountain', building: 'none' },
+  // Southern ridge beyond the marshlands
+  { coord: { q: 0, r: 5 }, terrain: 'mountain', building: 'none' },
+  { coord: { q: 1, r: 4 }, terrain: 'mountain', building: 'none' },
+  { coord: { q: 1, r: 5 }, terrain: 'mountain', building: 'none' },
+  { coord: { q: -1, r: 6 }, terrain: 'mountain', building: 'none' },
+
+  // Lowland marshes south of the capital
+  { coord: { q: -1, r: 3 }, terrain: 'marsh', building: 'none' },
+  { coord: { q: -1, r: 4 }, terrain: 'marsh', building: 'none' },
+  { coord: { q: -3, r: 3 }, terrain: 'marsh', building: 'none' },
+
+  // Secondary resource cluster further out (for expansion & new settlements)
+  { coord: { q: 5, r: 1 }, terrain: 'plains', building: 'farm' },
+  { coord: { q: 2, r: 4 }, terrain: 'forest', building: 'lumber_camp' },
+  { coord: { q: -4, r: 4 }, terrain: 'hills', building: 'quarry' },
+  { coord: { q: -5, r: 0 }, terrain: 'forest', building: 'lumber_camp' },
+  { coord: { q: 4, r: -5 }, terrain: 'hills', building: 'quarry' },
+  { coord: { q: -2, r: -5 }, terrain: 'plains', building: 'farm' },
+
+  // Outer-ring resource sites for the wider map (skipped automatically on smaller radii)
+  { coord: { q: 8, r: 2 }, terrain: 'plains', building: 'farm' },
+  { coord: { q: 10, r: -8 }, terrain: 'forest', building: 'lumber_camp' },
+  { coord: { q: 3, r: -10 }, terrain: 'plains', building: 'farm' },
+  { coord: { q: -4, r: -9 }, terrain: 'forest', building: 'lumber_camp' },
+  { coord: { q: -10, r: -1 }, terrain: 'hills', building: 'quarry' },
+  { coord: { q: -9, r: 4 }, terrain: 'plains', building: 'farm' },
+  { coord: { q: -6, r: 11 }, terrain: 'forest', building: 'lumber_camp' },
+  { coord: { q: 1, r: 8 }, terrain: 'plains', building: 'farm' },
+  { coord: { q: 11, r: -4 }, terrain: 'hills', building: 'quarry' },
+
+  // Riverside reed marshes along the southern river bend
+  { coord: { q: 0, r: 9 }, terrain: 'marsh', building: 'none' },
+  { coord: { q: -3, r: 11 }, terrain: 'marsh', building: 'none' },
+  { coord: { q: 3, r: 6 }, terrain: 'marsh', building: 'none' },
+];
+
 export function generateWorld(seed = 42, radius = DEFAULT_MAP_RADIUS): GeneratedWorld {
   const rng = createRng(seed);
   const tiles = new Map<string, HexTile>();
@@ -114,7 +189,7 @@ export function generateWorld(seed = 42, radius = DEFAULT_MAP_RADIUS): Generated
       let terrain: TerrainType = 'plains';
       if (distFromCenter <= 1) {
         terrain = 'plains';
-      } else if (h > 0.72 && distFromCenter >= 4) {
+      } else if (h > 0.6 && distFromCenter >= 4) {
         terrain = 'mountain';
       } else if (h > 0.36) {
         terrain = 'hills';
@@ -163,8 +238,10 @@ export function generateWorld(seed = 42, radius = DEFAULT_MAP_RADIUS): Generated
   const setTile = (coord: HexCoord, terrain: TerrainType, building: HexTile['building'] = 'none') => {
     const t = tiles.get(hexKey(coord));
     if (!t) return;
-    // Never break the river channel's continuity with fixed placements
-    if (riverKeys.has(hexKey(coord))) return;
+    // Never break the river channel's continuity, and never drop a fixed placement silently
+    if (riverKeys.has(hexKey(coord))) {
+      throw new Error(`Fixed world placement ${hexKey(coord)} (${terrain}/${building}) overlaps the river`);
+    }
     t.terrain = terrain;
     t.elevation = TERRAIN_DEFS[terrain].elevation;
     t.building = building;
@@ -183,6 +260,11 @@ export function generateWorld(seed = 42, radius = DEFAULT_MAP_RADIUS): Generated
   // Starting capital at (0, 0)
   const capitalCenter: HexCoord = { q: 0, r: 0 };
   setTile(capitalCenter, 'plains', 'city_hall');
+  const hallTile = tiles.get(hexKey(capitalCenter));
+  if (hallTile) {
+    hallTile.stockpile.mail = 5;
+    hallTile.productionRate.mail = 26 * SIM_CONFIG.MAIL_PER_POP;
+  }
   setTile({ q: -1, r: 0 }, 'plains', 'house');
   setTile({ q: 0, r: -1 }, 'plains', 'house');
   setTile({ q: 1, r: 0 }, 'plains', 'none'); // open expansion tile
@@ -208,50 +290,7 @@ export function generateWorld(seed = 42, radius = DEFAULT_MAP_RADIUS): Generated
   connectPublic({ q: 0, r: 0 }, { q: -1, r: 0 });
   connectPublic({ q: 0, r: 0 }, { q: 0, r: -1 });
 
-  // Place guaranteed nearby starting industries (3-4 hexes away) so player immediately has clear opportunities
-  setTile({ q: -3, r: 1 }, 'plains', 'farm');
-  setTile({ q: -2, r: 1 }, 'plains', 'none');
-  setTile({ q: -1, r: 1 }, 'plains', 'none');
-
-  setTile({ q: -1, r: -3 }, 'forest', 'lumber_camp');
-  setTile({ q: 0, r: -2 }, 'forest', 'none');
-
-  setTile({ q: 3, r: -2 }, 'hills', 'quarry');
-  // Scenic eastern alpine massif behind the quarry showcasing multiple mountain variants
-  setTile({ q: 3, r: -3 }, 'mountain', 'none');
-  setTile({ q: 4, r: -4 }, 'mountain', 'none');
-  setTile({ q: 4, r: -3 }, 'mountain', 'none');
-  setTile({ q: 4, r: -2 }, 'mountain', 'none');
-  setTile({ q: 5, r: -3 }, 'mountain', 'none');
-
-  // Lowland marshes south of the capital
-  setTile({ q: -1, r: 3 }, 'marsh', 'none');
-  setTile({ q: -1, r: 4 }, 'marsh', 'none');
-  setTile({ q: -3, r: 3 }, 'marsh', 'none');
-
-  // Secondary resource cluster further out (for expansion & new settlements)
-  setTile({ q: 5, r: 1 }, 'plains', 'farm');
-  setTile({ q: 2, r: 4 }, 'forest', 'lumber_camp');
-  setTile({ q: -4, r: 4 }, 'hills', 'quarry');
-  setTile({ q: -5, r: 0 }, 'forest', 'lumber_camp');
-  setTile({ q: 4, r: -5 }, 'hills', 'quarry');
-  setTile({ q: -2, r: -5 }, 'plains', 'farm');
-
-  // Outer-ring resource sites for the wider map (skipped automatically on smaller radii)
-  setTile({ q: 8, r: 2 }, 'plains', 'farm');
-  setTile({ q: 9, r: -8 }, 'forest', 'lumber_camp');
-  setTile({ q: 3, r: -10 }, 'plains', 'farm');
-  setTile({ q: -4, r: -9 }, 'forest', 'lumber_camp');
-  setTile({ q: -10, r: -1 }, 'hills', 'quarry');
-  setTile({ q: -9, r: 4 }, 'plains', 'farm');
-  setTile({ q: -6, r: 11 }, 'forest', 'lumber_camp');
-  setTile({ q: 1, r: 8 }, 'plains', 'farm');
-  setTile({ q: 11, r: -4 }, 'hills', 'quarry');
-
-  // Riverside reed marshes along the southern river bend
-  setTile({ q: 0, r: 8 }, 'marsh', 'none');
-  setTile({ q: -3, r: 11 }, 'marsh', 'none');
-  setTile({ q: 3, r: 6 }, 'marsh', 'none');
+  for (const p of FIXED_PLACEMENTS) setTile(p.coord, p.terrain, p.building);
 
   const capitalId = 'city-1';
   const capitalTiles: HexCoord[] = [

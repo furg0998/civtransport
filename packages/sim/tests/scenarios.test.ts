@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_MAP_RADIUS,
+  FIXED_PLACEMENTS,
+  generateWorld,
   edgeTraversalCost,
   GameSimulation,
   hexDistance,
@@ -225,7 +227,7 @@ describe('Branch 2: Simulation Variables, Economy & Tech Tree Scenarios', () => 
     }
   });
 
-  it('Scenario F: Terrain road restrictions and speed tiers (Donkey Trail vs Dirt Road vs Wide Road)', () => {
+  it('Scenario F: Terrain road restrictions and speed tiers (Donkey Trail vs Dirt Road vs Cobblestone Road)', () => {
     const sim = new GameSimulation(42);
     sim.state.playerMoney = 1500;
 
@@ -276,7 +278,7 @@ describe('Branch 2: Simulation Variables, Economy & Tech Tree Scenarios', () => 
     expect(chainExisting.ok).toBe(true);
     expect(chainExisting.cost).toBe(0);
 
-    // Connecting into an existing Wide Road on a mountain from an adjacent plains tile works symmetrically
+    // Connecting into an existing Cobblestone Road on a mountain from an adjacent plains tile works symmetrically
     expect(sim.upgradeRoad({ q: 4, r: -2 }, 'cobble').ok).toBe(true);
     const dirtIntoWidePass = sim.connectHexes({ q: 4, r: -1 }, { q: 4, r: -2 }, false, 'dirt');
     expect(dirtIntoWidePass.ok).toBe(true);
@@ -337,5 +339,44 @@ describe('Branch 2: Simulation Variables, Economy & Tech Tree Scenarios', () => 
       expect(other.decorSeed).toBe(tile.decorSeed);
     }
     expect(again.state.tiles.get(hexKey({ q: 0, r: 0 }))!.building).toBe('city_hall');
+  });
+
+  it('World scale: every fixed resource site and terrain feature survives the river carve', () => {
+    const sim = new GameSimulation(42);
+    const riverKeys = new Set(riverCorridor().map(hexKey));
+    const expectedProduction = { farm: 'food', lumber_camp: 'wood', quarry: 'stone' } as const;
+
+    for (const p of FIXED_PLACEMENTS) {
+      expect(riverKeys.has(hexKey(p.coord)), `${hexKey(p.coord)} overlaps the river`).toBe(false);
+      const tile = sim.getTile(p.coord);
+      expect(tile, `${hexKey(p.coord)} missing`).toBeDefined();
+      expect(tile!.terrain, hexKey(p.coord)).toBe(p.terrain);
+      expect(tile!.building, hexKey(p.coord)).toBe(p.building);
+      if (p.building === 'farm' || p.building === 'lumber_camp' || p.building === 'quarry') {
+        const res = expectedProduction[p.building];
+        expect(tile!.productionRate[res] ?? 0, hexKey(p.coord)).toBeGreaterThan(0);
+        expect(tile!.stockpile[res], hexKey(p.coord)).toBeGreaterThan(0);
+      }
+    }
+
+    // Relocated sites from the 00b review: riverside lumber camp and southern reed marsh
+    const lumber = sim.getTile({ q: 10, r: -8 })!;
+    expect(lumber.terrain).toBe('forest');
+    expect(lumber.building).toBe('lumber_camp');
+    expect(lumber.productionRate.wood).toBeGreaterThan(0);
+    expect(lumber.stockpile.wood).toBeGreaterThan(0);
+    expect(sim.getTile({ q: 0, r: 9 })!.terrain).toBe('marsh');
+    expect(sim.getTile({ q: 9, r: -8 })!.terrain).toBe('river');
+    expect(sim.getTile({ q: 0, r: 8 })!.terrain).toBe('river');
+
+    const counts = { farm: 0, lumber_camp: 0, quarry: 0, marsh: 0 };
+    for (const p of FIXED_PLACEMENTS) {
+      if (p.building in counts) counts[p.building as keyof typeof counts]++;
+      if (p.terrain === 'marsh') counts.marsh++;
+    }
+    expect(counts).toEqual({ farm: 7, lumber_camp: 6, quarry: 5, marsh: 6 });
+
+    // Smaller maps drop out-of-range placements but never throw on river overlap
+    expect(() => generateWorld(42, 8)).not.toThrow();
   });
 });
