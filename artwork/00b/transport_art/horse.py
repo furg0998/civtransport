@@ -1,94 +1,90 @@
-"""Native pack-horse pixels. Contact anchor (8, 11); 6 directions, 4 strides.
+"""Proportioned original pack horse.
 
-At this scale we use deliberately authored projected silhouettes rather than
-rotating a larger sprite (which rotates the anatomy and mixes pixels).
-The head, crest and body remain fixed. Alternating planted/swing hooves give
-a short four-phase walk, with the top-side pack only on loaded frames.
+The approved donkey is six pixels across and tall. The horse is longer,
+taller, chestnut, with short ears, a dark mane, longer legs and a pale
+muzzle. The same horse anatomy is used in the horse-cart rig. All cells
+retain their original contact anchor; no raster scaling or rotation.
 """
-from PIL import Image
+from PIL import Image, ImageColor
 
 SIZE = (16, 16)
 ANCHOR = (8, 11)
 COLORS = {
-    "tail": "#614135",
-    "mane": "#48382F",
-    "far": "#6B4B39",
-    "hoof": "#47382F",
-    "body": "#A56A43",
-    "light": "#C18B58",
-    "dark": "#80553B",
-    "head": "#A9754F",
-    "blaze": "#DBBA86",
-    "pack": "#D6B16C",
-    "strap": "#9B7548",
+    "t":"#51402e", "m":"#4b362b", "e":"#ba956d",
+    "H":"#d5a36d", "h":"#aa744c", "k":"#493323",
+    "b":"#dbbc8d", "l":"#c08a56", "L":"#d49d62",
+    "c":"#a76b46", "d":"#795039", "g":"#916244",
+    "f":"#684b38", "o":"#49372b",
+    "p":"#c49150", "P":"#e6c281", "s":"#815734",
+    "a":"#e0cc96",  # tack / harness
 }
 
-# Relative coordinates for the three eastward poses: E, NE and SE.
-# Other poses mirror horizontally, preserving the vertical screen axis.
-# Tuple coordinates are relative to the contact anchor and use whole pixels.
-TORSOS = {
-    # Broad four-pixel-long body, long head/neck, short dark mane.
-    "E": [
-        (-3,-2,"tail"),(-2,-3,"dark"),(-1,-3,"light"),(0,-3,"light"),
-        (1,-3,"body"),(-2,-2,"dark"),(-1,-2,"body"),(0,-2,"body"),
-        (1,-2,"dark"),(1,-4,"mane"),(2,-4,"head"),(2,-3,"blaze"),
-    ],
-    # Shoulder rises as the horse faces away. The mane is a distinct dark pixel.
-    "NE": [
-        (-3,-1,"tail"),(-2,-2,"dark"),(-1,-3,"light"),(0,-3,"light"),
-        (-1,-2,"body"),(0,-2,"body"),(-2,-1,"dark"),(-1,-1,"dark"),
-        (1,-4,"mane"),(1,-3,"body"),(2,-4,"head"),(2,-5,"blaze"),
-    ],
-    # Shoulder is below the rump as it faces towards the viewer.
-    "SE": [
-        (-3,-3,"tail"),(-2,-4,"dark"),(-1,-4,"light"),(-2,-3,"dark"),
-        (-1,-3,"body"),(0,-3,"light"),(0,-2,"body"),(-1,-2,"dark"),
-        (1,-3,"mane"),(1,-2,"body"),(2,-3,"head"),(2,-2,"blaze"),
-    ],
+# Row patterns are native pixels in E, NE, SE; other bearings mirror x.
+# Short ears, rising neck and extended tail distinguish the horse.
+TORSO = {
+    "E": [(1,-7,"me"),(1,-6,"mhH"),(0,-5,"mHkb"),
+          (-3,-4,"lLLcch"),(-4,-3,"tdcccd"),(-4,-2,"t")],
+    "NE":[(1,-7,"me"),(1,-6,"mhH"),(0,-5,"mHkb"),
+          (-2,-5,"lL"),(-3,-4,"lLccd"),(-4,-3,"tdcccd"),
+          (-3,-2,"dc"),(-4,-2,"t")],
+    "SE":[(1,-6,"me"),(-3,-5,"lLL.mhH"),
+          (-4,-4,"tdcccHkb"),(-4,-3,"tdcccdh"),
+          (-2,-2,"dc.d")],
 }
-# The offside limbs are shorter and darker. The near fore/hind pairs alternate
-# and their hooves sweep around their individual contact points, not the body.
-# Per-direction authored phase locations keep the footprint inside the native
-# silhouette and avoid a fake sideways body translation.
+
+# Authored offside/front and nearside/hind limb placements. Each stride
+# changes planted/swing hooves, while the barrel and neck remain fixed.
 LEGS = {
     "E": [
-        [(-2,-1,"far"),(1,-1,"far"),(-2,0,"hoof"),(1,0,"hoof")],
-        [(-1,-1,"far"),(1,-1,"far"),(-1,0,"hoof"),(2,-1,"hoof")],
-        [(-2,-1,"far"),(0,-1,"far"),(-1,-1,"hoof"),(0,0,"hoof")],
-        [(-2,-1,"far"),(1,-1,"far"),(-3,-1,"hoof"),(1,0,"hoof")],
+        [(-3,-2,"g"),(-3,-1,"g"),(-3,0,"o"),(-2,-1,"f"),(1,-2,"g"),(1,-1,"g"),(2,0,"o"),(0,-1,"f")],
+        [(-3,-2,"f"),(-2,-1,"g"),(-2,0,"o"),(-3,-1,"f"),(1,-2,"g"),(2,-1,"g"),(3,-1,"o"),(0,0,"o")],
+        [(-3,-2,"g"),(-3,-1,"g"),(-4,0,"o"),(-2,-1,"f"),(1,-2,"g"),(0,-1,"g"),(0,0,"o"),(2,-1,"f")],
+        [(-3,-2,"g"),(-2,-1,"g"),(-1,0,"o"),(-3,-1,"f"),(1,-2,"f"),(1,-1,"g"),(1,0,"o"),(2,-1,"f")],
     ],
-    "NE": [
-        [(-2,0,"hoof"),(-1,0,"far"),(0,-1,"far"),(1,-1,"hoof")],
-        [(-1,0,"hoof"),(-2,0,"far"),(0,-1,"far"),(1,-2,"hoof")],
-        [(-1,0,"hoof"),(0,0,"far"),(0,-1,"hoof"),(1,-1,"far")],
-        [(-3,0,"hoof"),(-1,0,"far"),(0,-1,"hoof"),(1,-1,"far")],
+    "NE":[
+        [(-3,-1,"g"),(-3,0,"o"),(-2,-1,"f"),(-2,0,"f"),(1,-3,"g"),(1,-2,"g"),(2,-1,"o"),(0,-2,"f")],
+        [(-3,-1,"f"),(-2,0,"o"),(-3,0,"f"),(1,-3,"g"),(2,-2,"g"),(3,-2,"o"),(0,-1,"o")],
+        [(-3,-1,"g"),(-4,0,"o"),(-2,0,"f"),(1,-3,"g"),(0,-2,"g"),(0,-1,"o"),(2,-2,"f")],
+        [(-3,-1,"g"),(-1,0,"o"),(-3,0,"f"),(1,-3,"f"),(1,-2,"g"),(1,-1,"o"),(2,-2,"f")],
     ],
-    "SE": [
-        [(-2,-2,"far"),(-2,-1,"hoof"),(0,-1,"far"),(1,0,"hoof")],
-        [(-2,-2,"far"),(-1,-1,"hoof"),(1,-1,"far"),(2,0,"hoof")],
-        [(-1,-2,"far"),(-2,-1,"hoof"),(0,-1,"hoof"),(0,0,"hoof")],
-        [(-2,-2,"far"),(-1,-1,"hoof"),(1,-1,"hoof"),(0,0,"far")],
+    "SE":[
+        [(-3,-2,"g"),(-3,-1,"g"),(-3,0,"o"),(-2,-1,"f"),(1,-2,"g"),(1,-1,"g"),(2,0,"o"),(0,-1,"f")],
+        [(-3,-2,"f"),(-2,-1,"g"),(-2,-1,"o"),(-3,0,"f"),(1,-2,"g"),(2,-1,"g"),(3,0,"o"),(0,-1,"f")],
+        [(-3,-2,"g"),(-4,-1,"o"),(-2,0,"f"),(1,-2,"g"),(0,-1,"g"),(0,0,"o"),(2,-1,"f")],
+        [(-3,-2,"g"),(-2,-1,"g"),(-1,0,"o"),(-3,-1,"f"),(1,-2,"f"),(1,-1,"g"),(1,0,"o"),(2,-1,"f")],
     ],
-}
-SADDLES = {
-    "E": [(-1,-4,"pack"),(0,-4,"pack"),(0,-3,"strap")],
-    "NE": [(-1,-4,"pack"),(0,-4,"pack"),(0,-3,"strap")],
-    "SE": [(-1,-5,"pack"),(0,-4,"pack"),(0,-3,"strap")],
 }
 
-def render(direction: int, frame: int, loaded: bool) -> Image.Image:
-    """Return exact RGBA pixels (no resampling; transparent outside silhouette)."""
-    if not 0 <= direction < 6 or not 0 <= frame < 4:
-        raise ValueError("direction must be 0..5 and frame 0..3")
-    pose = ("E","NE","NE","E","SE","SE")[direction]
-    mirror = -1 if direction in (2,3,4) else 1
-    image = Image.new("RGBA", SIZE)
-    from PIL import ImageColor
-    # Paint hooves first, then torso to avoid overpainting the animal body.
-    pixels = LEGS[pose][frame] + TORSOS[pose]
-    if loaded:
-        pixels += SADDLES[pose]
-    for x, y, color in pixels:
-        image.putpixel((ANCHOR[0] + mirror*x, ANCHOR[1] + y),
-                       ImageColor.getcolor(COLORS[color], "RGBA"))
-    return image
+PACK = {
+    "E": [(-2,-6,"PP"),(-2,-5,"pP"),(-2,-4,"ps"),(-2,-3,"s")],
+    "NE":[(-2,-6,"PP"),(-2,-5,"pP"),(-2,-4,"ps"),(-2,-3,"s")],
+    "SE":[(-2,-6,"PP"),(-2,-5,"pP"),(-2,-4,"ps"),(-2,-3,"s")],
+}
+
+
+def paint_horse(put, pose, frame, loaded=False, harness=False, dx=0, dy=0):
+    """Draw the same anatomy onto its own frame or a horse-cart frame."""
+    def pixel(x,y,c): put(x+dx,y+dy,COLORS[c])
+    def rows(pattern):
+        for x,y,row in pattern:
+            for i,c in enumerate(row):
+                if c!=".": pixel(x+i,y,c)
+    for x,y,c in LEGS[pose][frame]: pixel(x,y,c)
+    rows(TORSO[pose])
+    if loaded: rows(PACK[pose])
+    if harness:
+        # Breast collar and shaft attachment, not a pack on the cart horse.
+        pixel(0,-4,"a"); pixel(1,-3,"a")
+        pixel(-2,-3,"s")
+
+
+def render(direction, frame, loaded):
+    if direction not in range(6) or frame not in range(4):
+        raise ValueError("direction must be 0..5 and frame must be 0..3")
+    pose=("E","NE","NE","E","SE","SE")[direction]
+    mirror=-1 if direction in (2,3,4) else 1
+    im=Image.new("RGBA",SIZE)
+    def put(x,y,color):
+        im.putpixel((ANCHOR[0]+mirror*x,ANCHOR[1]+y),ImageColor.getcolor(color,"RGBA"))
+    paint_horse(put,pose,frame,loaded)
+    return im

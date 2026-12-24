@@ -1,6 +1,6 @@
 import { DIRECTION_NAMES, VEHICLE_DEFS, type VehicleKind } from '@civtransport/sim';
 import { drawTransporterSprite } from '../renderer/sprites.js';
-import { getTransportAtlas, transportPreviewPhase, type TransportAtlas } from '../renderer/transportArt.js';
+import { getTransportAtlas, transportHitBounds, transportPreviewPhase, type TransportAtlas } from '../renderer/transportArt.js';
 
 const VEHICLE_ORDER: VehicleKind[] = ['runner', 'donkey', 'horse', 'horse_cart', 'ox_cart'];
 type DirectionMode = number | 'both';
@@ -100,7 +100,7 @@ export class SpriteViewerController {
     if(this.atlas.state!==this.lastState){
       this.lastState=this.atlas.state;
       const status=this.root.querySelector('[data-art-status]');
-      if(status)status.textContent=this.atlas.ready?'Native pixel art · six directions · four phases · generic cargo load':
+      if(status)status.textContent=this.atlas.ready?'Native pixel art · 1.5× world size · six directions · four phases':
         this.atlas.state==='loading'?'Loading native transporter sprites…':'Legacy vector fallback · left/right facing';
     }
     const dpr=Math.min(window.devicePixelRatio||1,2);
@@ -118,11 +118,16 @@ export class SpriteViewerController {
   }
 
   private drawCell(ctx:CanvasRenderingContext2D,w:number,h:number,kind:VehicleKind,loaded:boolean,timeSec:number):void {
-    // Equal native magnification for every transporter, so scale comparisons
-    // are meaningful. At smaller widths cap the entire 16 px cell identically.
+    // Fit the largest visible silhouette (not transparent atlas padding) at
+    // one common magnification, including the 1.5x production world scale.
     const dirs=this.direction==='both'?[0,3]:[this.direction];
-    const scale=Math.max(1,Math.min(this.zoom,Math.floor(w/dirs.length/16),Math.floor(h/16)));
-    const y=Math.round(h*.69),roadHeight=Math.max(14,scale*3);
+    const y=Math.round(h*.69);
+    const bounds=VEHICLE_ORDER.map(transportHitBounds);
+    const halfW=Math.max(...bounds.map(b=>b.halfW));
+    const top=Math.max(...bounds.map(b=>b.top));
+    const bottom=Math.max(...bounds.map(b=>b.bottom));
+    const scale=Math.max(1,Math.min(this.zoom,Math.floor((w/dirs.length/2-4)/halfW),Math.floor((y-4)/top),Math.floor((h-y-4)/bottom)));
+    const roadHeight=Math.max(14,scale*3);
     ctx.fillStyle='#80974e';ctx.fillRect(0,0,w,h);
     ctx.fillStyle='#a78758';ctx.fillRect(0,y-roadHeight/2,w,roadHeight);
     ctx.fillStyle='#b99b66';ctx.fillRect(0,y-roadHeight/2+2,w,roadHeight-4);

@@ -26,9 +26,10 @@ import {
   sortTilesForPainter,
   type Point2D,
 } from './geometry.js';
-import { drawHexBase, drawHexFeatureAndBuilding, drawHexRoads } from './terrainArt.js';
+import { drawHexBase, drawHexFeatureAndBuilding, drawHexRoads, drawPixelBuildingLabels } from './terrainArt.js';
 import { drawVehicleSprite, getVehicleHitBounds } from './sprites.js';
 import { TileSystem, type TileArtStats } from './tileSystem.js';
+import { BuildingAtlas, type BuildingPlacement } from './buildingArt.js';
 import { TerrainLayerCache } from './terrainCache.js';
 import { getTransportAtlas, transportHitBounds, transportMovementPhase, type TransportAtlas } from './transportArt.js';
 
@@ -84,6 +85,7 @@ export class WorldCanvasRenderer {
   private sim: GameSimulation;
   public readonly tileArt: TileSystem;
   public readonly transportArt: TransportAtlas;
+  public readonly buildingArt: BuildingAtlas;
   private readonly terrainCache: TerrainLayerCache;
   public camera: CameraState = { x: 0, y: 0, zoom: DEFAULT_ZOOM };
   public stats: RenderStats = { totalTiles: 0, visibleTiles: 0 };
@@ -102,6 +104,7 @@ export class WorldCanvasRenderer {
     const params=new URLSearchParams(window.location.search);
     this.tileArt = new TileSystem(params.get('art') !== 'legacy');
     this.transportArt = getTransportAtlas(params.get('art') !== 'legacy' && params.get('transport') !== 'legacy');
+    this.buildingArt = new BuildingAtlas(params.get('art') !== 'legacy' && params.get('buildings') !== 'legacy');
     this.terrainCache=new TerrainLayerCache(params.get('terrainCache') !== 'off');
     this.setSortedTiles();
   }
@@ -292,11 +295,24 @@ export class WorldCanvasRenderer {
       }
     }
 
-    // Pass 3: Terrain features (trees, snow mountains) & buildings
+    // Pass 3: Terrain features and buildings. Building art is dynamic (city
+    // construction), so it stays outside the static overview terrain cache.
+    this.tileArt.stats.buildingState=this.buildingArt.state;
+    const buildingLabels: {tile:HexTile; placement:BuildingPlacement}[]=[];
     for (let i=0; i<visibleTiles.length; i++) {
       const tile=visibleTiles[i];
-      drawHexFeatureAndBuilding(ctx, tile, timeSec, this.sim.state.cities, this.sim.state.tiles, !!plans[i].template);
+      const placement=this.buildingArt.ready?this.buildingArt.placement(tile,plans[i]):null;
+      drawHexFeatureAndBuilding(ctx, tile, timeSec, this.sim.state.cities, this.sim.state.tiles, !!plans[i].template, !!placement);
+      if (placement) {
+        this.buildingArt.draw(ctx,placement);
+        this.tileArt.stats.pixelBuildings++;
+        if (placement.kind==='city_hall' || placement.kind==='farm' || placement.kind==='lumber_camp' || placement.kind==='quarry') {
+          buildingLabels.push({tile,placement});
+        }
+      }
     }
+    // Labels stay readable over neighbouring sprites.
+    for(const {tile,placement} of buildingLabels) drawPixelBuildingLabels(ctx,tile,placement,this.sim.state.cities);
 
     // Pass 3.5: Active city construction scaffolding
     for (const city of this.sim.state.cities) {

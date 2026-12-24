@@ -9,7 +9,7 @@ from pathlib import Path
 from urllib.parse import urlparse
 from playwright.async_api import async_playwright
 
-OUT=Path('docs/evidence/art-00b-transport')
+OUT=Path(os.environ.get('CIV_TRANSPORT_EVIDENCE_DIR','docs/evidence/art-00b-transport'))
 SETUP="""()=>{
   const c=__civ,s=c.sim;c.paused=true;s.state.playerMoney=100000;
   const tech=[s.researchPlayerTech('pack_saddles'),s.researchPlayerTech('cobblestone_roads')];
