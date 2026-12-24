@@ -14,6 +14,8 @@ or `?buildings=legacy` to compare the original building artwork independently.
 All modes use the same gameplay restrictions.
 
 ## Preview
+- [Donkey before/after readability comparison](previews/donkey_readability.png)
+- [Donkey playtest evidence](../../docs/evidence/donkey-readability.md)
 - [Building sprite catalogue (14 sprites)](previews/building_catalogue.png)
 - [Building/transport size integration evidence](../../docs/evidence/art-buildings-integration.md)
 - [Animated fleet comparison (GIF)](previews/transport_fleet.gif)
@@ -93,9 +95,13 @@ in `transport_art/`: runner, donkey, horse, horse cart and ox cart. Each has
 Cells share a 16×16 transparent canvas and road-contact anchor (8,11);
 the runtime draws the cell at 24×24 world pixels (1.5× in width and height)
 with nearest-neighbour sampling. The road-contact point is unchanged, and
-selection bounds scale with the silhouette. The donkey retains exactly six
-opaque source pixels per frame; displayed area is 2.25× the original. Larger horses
-and carts are sized proportionally. Generic pack/cargo colors distinguish
+selection bounds scale with the silhouette. The donkey readability revision
+replaces the six-opaque-pixel icon with a 6×6 native silhouette (19–22 opaque
+pixels), rendered at 9×9 world pixels with the same anchor and multiplier.
+The pack horse, runner and carts have not been rescaled in this revision:
+the proposed donkey is the reference for a subsequent fleet proportion
+review. See the [donkey scale comparison](previews/donkey_readability.png).
+Generic pack/cargo colors distinguish
 loaded from empty; individual food/wood/stone/mail art is not yet separate.
 
 The animation frame follows actual simulated travel progress through the
@@ -170,6 +176,7 @@ npm run build
 python artwork/00b/browser_smoke_v3.py
 python artwork/00b/browser_smoke_transport.py
 python artwork/00b/browser_smoke_buildings.py
+python artwork/00b/browser_smoke_donkey.py
 ```
 
 See the [v3 evidence](../../docs/evidence/art-00b-v3-integration.md) for

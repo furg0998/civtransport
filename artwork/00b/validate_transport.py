@@ -34,7 +34,12 @@ for kind,rec in m['kinds'].items():
                 assert set(alpha)=={0,255}
                 box=im.getbbox();assert box and 0<box[0]<box[2]<16 and 0<box[1]<box[3]<16
                 ink=sum(v!=0 for v in alpha)
-                if kind=='donkey':assert ink==6,(d,phase,key,ink)
+                if kind=='donkey':
+                    # All 48 redrawn donkey frames have a compact 6×6
+                    # silhouette and sufficient authored pixels for the ears,
+                    # body, muzzle and gait. Never regress to the six-ink icon.
+                    assert (box[2]-box[0],box[3]-box[1])==(6,6),(d,phase,key,box)
+                    assert 19<=ink<=22,(d,phase,key,ink)
                 counts.append(ink);boxes.append(box)
                 images.append(im.tobytes());all_frames.add(im.tobytes());kind_frames.append(im.tobytes())
             assert len(set(images))==4,(kind,d,key,'phase duplicates')

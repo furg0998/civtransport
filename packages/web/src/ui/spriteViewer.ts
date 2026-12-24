@@ -100,7 +100,7 @@ export class SpriteViewerController {
     if(this.atlas.state!==this.lastState){
       this.lastState=this.atlas.state;
       const status=this.root.querySelector('[data-art-status]');
-      if(status)status.textContent=this.atlas.ready?'Pixel art · 1.5× world size · six directions · four phases':
+      if(status)status.textContent=this.atlas.ready?'Native pixel art · 1.5× world size · six directions · four phases':
         this.atlas.state==='loading'?'Loading native transporter sprites…':'Legacy vector fallback · left/right facing';
     }
     const dpr=Math.min(window.devicePixelRatio||1,2);

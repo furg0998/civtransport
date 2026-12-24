@@ -13,6 +13,7 @@ Read the design outlines, technical proposal, and accepted Prompt 01/02 reports.
 ## Design constraints
 
 - **Playtest decision (24 Dec 2026):** all five native transporters render at 1.5× their previous width and height, about the same ground-contact anchor. Preserve this approved multiplier; the 6×6 or 8×8 initial target is a historical estimate, not a reason to shrink the current sprites. Measure rendered silhouettes at representative zooms rather than measuring transparent atlas cells.
+- Follow-up playtest (24 Dec 2026): the six-ink-pixel donkey was not identifiable. The new reference silhouette occupies 6×6 native pixels (19–22 opaque pixels), or 9×9 world pixels at the approved 1.5× multiplier. Keep that candidate size and the visible ears/muzzle/legs; evaluate it in-game before proposing fleet-wide changes. The pack horse and carts still use their previous art and should be proportioned in a separate visual pass after reference approval.
 - The donkey should be small relative to a hex, road and terrain features.
 - The visual scale must be evaluated at close, normal and overview zoom.
 - Clicking/selection hit bounds must be independent of the visible sprite dimensions.
@@ -24,7 +25,7 @@ Read the design outlines, technical proposal, and accepted Prompt 01/02 reports.
 ## Bounded implementation
 
 1. Measure the current donkey's rendered pixel bounds at the three requested zoom levels.
-2. Verify the approved 1.5× footprint and retain a recognisable donkey silhouette; only recommend a further change with evidence and explicit design review.
+2. Verify the new 6×6 native / 9×9 world-pixel donkey footprint at the approved 1.5× multiplier; retain a recognisable silhouette, and only recommend further changes with evidence and explicit design review.
 3. Keep a separate, usable hit area for selection.
 4. Align sprite orientation with travel direction.
 5. Sample movement along the shared road path geometry from Prompt 01.

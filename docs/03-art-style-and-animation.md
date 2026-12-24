@@ -13,6 +13,13 @@ transporter types render **1.5× their previous width and height**; the road
 anchor, paths, movement and six-direction animation frames stay unchanged.
 The map and Sprite Viewer use the same scale and selection bounds.
 
+Follow-up playtest: the original six-ink-pixel donkey was too abstract. The
+redrawn reference donkey uses a 6×6 native silhouette (9×9 world pixels at
+the existing multiplier), with visible upright ears, legs, muzzle, tail
+and optional cargo. Keep the runner, horse and carts unchanged until Glen
+has approved this reference scale; their relative proportions may need
+a separate art pass.
+
 All seven building kinds now use two deterministic native pixel variants
 each, with transparent ground-anchored sprites: residential houses, civic
 hall, wheat farm, lumber camp, stone quarry, transport station and workshop.

@@ -46,11 +46,11 @@ describe('native transporter atlas',()=>{
       expect(transportHitBounds(kind)).toEqual({halfW:Math.max(-l,r)*1.5,top:Math.max(0,-t)*1.5,bottom:Math.max(0,b)*1.5});
     }
   });
-  it('retains relative selection bounds and larger carts',()=>{
+  it('uses the redrawn donkey bounds and keeps the carts wider',()=>{
     const runner=transportHitBounds('runner'),donkey=transportHitBounds('donkey'),horse=transportHitBounds('horse');
     expect(runner.halfW).toBeLessThanOrEqual(3);
-    expect(donkey.halfW).toBeLessThanOrEqual(4.5);
-    expect(horse.halfW).toBeGreaterThanOrEqual(donkey.halfW);
+    expect(donkey).toEqual({halfW:6,top:7.5,bottom:1.5});
+    expect(horse.halfW).toBe(6); // old horse art is retained pending donkey scale review
     expect(transportHitBounds('horse_cart').halfW).toBeGreaterThan(horse.halfW);
     expect(transportHitBounds('ox_cart').halfW).toBeGreaterThan(transportHitBounds('horse_cart').halfW-1);
   });
