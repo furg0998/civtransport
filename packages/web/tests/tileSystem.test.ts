@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GameSimulation, hexKey, hexNeighbor, type HexTile, type RoadSurface } from '@civtransport/sim';
+import { GameSimulation, hexKey, hexNeighbor, mountainTopology, isRoadMaskAllowed, type HexTile, type RoadSurface } from '@civtransport/sim';
 import { resolveTilePlan, riverPortMask, samplePolyline, splitPolyline, TileSystem } from '../src/renderer/tileSystem.js';
 import { hexEdgeMidpoint, hexToWorld } from '../src/renderer/geometry.js';
 
@@ -53,24 +53,43 @@ describe('native 00b tile catalog resolver',()=>{
     }
   });
   it('renders only authored mountain routes and does not silently invent cliff paths',()=>{
-    for(let q=0;q<3;q++){
+    for(let q=-6;q<6;q++){
       const t=tile(q,0,'mountain');
       const m=map(t);const tmpl=resolveTilePlan(t,m).template!;
+      expect(tmpl.id).toBe(mountainTopology(t)?.id);
+      expect(tmpl.access).toEqual(mountainTopology(t)?.access);
+      expect(tmpl.routes.map(r=>r.edges)).toEqual(mountainTopology(t)?.pairs);
       const allowed=new Set(tmpl.routes.map(r=>r.edges.reduce((mask,d)=>mask|(1<<d),0)));
       for(let mask=1;mask<64;mask++){
         t.roadMask=mask;t.roadSurface='trail';
         const plan=resolveTilePlan(t,m);
         const single=tmpl.arms.some(a=>mask===(1<<a.edge));
         expect(!!plan.template).toBe(single||allowed.has(mask));
+        expect(!!plan.template).toBe(isRoadMaskAllowed(t,mask));
         if(plan.template){checkEndpoints(t,plan);t.roadSurface='cobble';expect(resolveTilePlan(t,m).template?.id).toBe(tmpl.id);}
         else expect(plan.fallbackReason).toBe('mountain-mask');
       }
     }
   });
-  it('uses an explicit legacy plan for forest, hills, marsh and multiport rivers',()=>{
+  it('supports every forest, hills and marsh variant, mask and applicable road grade',()=>{
     for(const terrain of ['forest','hills','marsh'] as const){
-      const t=tile(0,0,terrain);expect(resolveTilePlan(t,map(t)).fallbackReason).toBe('legacy-terrain');
+      const variants=new Set<string>();
+      for(let q=0;q<3;q++)for(let mask=0;mask<64;mask++){
+        const t=tile(q,0,terrain,mask,mask?'trail':'none'),m=map(t);
+        const base=resolveTilePlan(t,m).template!.id;variants.add(base);
+        for(const grade of ['trail','dirt','cobble'] as const){
+          t.roadSurface=mask?grade:'none';
+          const plan=resolveTilePlan(t,m);
+          if(mask&&terrain==='marsh'&&grade==='dirt'){expect(plan.fallbackReason).toBe('surface');continue;}
+          expect(plan.template?.id).toBe(base);
+          checkEndpoints(t,plan);
+          expect(plan.roadOverlays.length>0).toBe(mask>0);
+        }
+      }
+      expect(variants.size).toBe(3);
     }
+  });
+  it('uses an explicit legacy plan for unusual multiport rivers',()=>{
     const t=tile(0,0,'river');
     const neighbors=[0,1,2].map(d=>{const n=hexNeighbor(t,d);return tile(n.q,n.r,'river');});
     expect(resolveTilePlan(t,map(t,...neighbors)).fallbackReason).toBe('river-ports');
@@ -97,7 +116,7 @@ describe('native 00b tile catalog resolver',()=>{
     expect(path.some(p=>Math.hypot(p.x-join.x,p.y-join.y)<.0001)).toBe(true);
     // The cache must invalidate after road replacement, and legacy hub curves
     // still use the identical seam.
-    b.terrain='forest';const mixed=ts.edgePath(a,b,0,m);
+    b.terrain='river';const mixed=ts.edgePath(a,b,0,m);
     close(mixed[mixed.length-1],hexToWorld(b.q,b.r,b.elevation));
     close(ts.sample(a,b,0,.5,m),join);
   });
@@ -110,7 +129,7 @@ describe('native 00b tile catalog resolver',()=>{
       if(plan.template)atlas++;
       if(t.terrain==='river'){if(plan.template)riverAtlas++;else riverLegacy++;}
     }
-    expect(sim.state.tiles.size).toBe(721);expect(atlas).toBeGreaterThan(250);
+    expect(sim.state.tiles.size).toBe(721);expect(atlas).toBe(721);
     expect(riverAtlas).toBeGreaterThan(25);expect(riverLegacy).toBeLessThan(8);
     expect(JSON.stringify([...sim.state.tiles])).toBe(initial);
   });

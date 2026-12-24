@@ -16,6 +16,7 @@ P=[tuple(round(z,5) for z in p) for p in P]
 GRASS=['#4b6039','#5d743e','#6e8546','#80974e','#91a857','#a2b45e','#b4c36e']
 ROCK=['#343e48','#495460','#606b6b','#817c6c','#a28f74','#c0aa86','#d0bc94']
 SNOW=['#809ba5','#a4bdc4','#c6d3cc','#e6dfc5','#f5eacb']
+MARSH=['#495c3b','#617047','#798347','#8c9652','#a0a261']
 WATER=['#315f70','#387c8a','#4d9baa','#64b3ba','#91c6be']
 ROAD={'trail':['#806747','#b29a65','#d2bb81'],'dirt':['#826a47','#bd9b65','#d5b67d'],'cobble':['#454b49','#88877d','#b7b6a1'],'bridge':['#4d4335','#9c7950','#d0aa70']}
 TYPES=['trail','dirt','cobble']
@@ -68,9 +69,27 @@ SPEC=[
  dict(id='river_bend',terrain='river',seed=72,peaks=[],water=(3,1,[(-13,1),(-2,4),(6,-5)]),cross=(2,5,[(-2,0)])),
  dict(id='river_gorge',terrain='river',seed=84,peaks=[(-5,-12,10,23,12),(6,12,12,22,11)],water=(3,0,[(-10,0),(0,2),(13,-1)]),cross=(2,5,[(0,1)])),
 ]
+# Additional landforms. All new non-mountain land tiles have a stable shared
+# centre hub, with paths winding around their relief or vegetation.
+# Mountain alternatives intentionally have different approaches and no
+# all-six-way cliff junction. Do not rotate sprites: regenerate their relief.
+REFERENCE_SPEC=SPEC[:]
+SPEC.extend([
+ dict(id='mountain_north_col',terrain='mountain',seed=103,peaks=[(0,-5,35,11,18),(-22,1,21,6,12),(22,1,23,6,12)],routes=[(1,5,[(14,-10),(16,-3),(15,6),(13,12)]),(2,4,[(-14,-10),(-17,-3),(-15,6),(-13,12)])]),
+ dict(id='mountain_ridge',terrain='mountain',seed=109,peaks=[(-6,-7,37,18,15),(-15,3,22,13,13),(4,5,13,8,11)],routes=[(3,1,[(-17,3),(-11,9),(3,11),(17,5),(16,-7)]),(0,4,[(17,5),(8,10),(-3,12),(-8,14)])]),
+ dict(id='mountain_cirque',terrain='mountain',seed=117,peaks=[(-23,0,21,7,15),(0,-7,38,11,17),(15,-1,32,14,18)],routes=[(2,0,[(-15,-10),(-16,-3),(-12,7),(5,12),(19,7)]),(4,5,[(-8,14),(-3,10),(3,10),(9,13)])]),
+ dict(id='forest_pines',terrain='forest',seed=121,peaks=[],trees='pine'),
+ dict(id='forest_mixed',terrain='forest',seed=127,peaks=[(-12,-3,2,12,9)],trees='mixed'),
+ dict(id='forest_oaks',terrain='forest',seed=133,peaks=[],trees='broadleaf'),
+ dict(id='hills_rolling',terrain='hills',seed=139,peaks=[(-11,-4,12,21,17),(13,4,7,15,12)]),
+ dict(id='hills_ridge',terrain='hills',seed=143,peaks=[(-8,-4,14,17,17),(8,-2,11,16,15),(16,6,5,11,11)]),
+ dict(id='hills_knolls',terrain='hills',seed=149,peaks=[(-12,3,9,14,13),(4,-9,11,14,11),(14,7,8,13,11)]),
+ dict(id='marsh_reeds',terrain='marsh',seed=151,peaks=[],pools=[(-12,-5,7,5),(12,9,8,4)],reeds=True),
+ dict(id='marsh_pools',terrain='marsh',seed=157,peaks=[],pools=[(0,-11,9,4),(-15,8,7,5),(15,4,6,4)],reeds=True),
+ dict(id='marsh_fen',terrain='marsh',seed=163,peaks=[],pools=[(12,-8,8,4),(-5,9,8,5)],reeds=True),
+])
 # Additional native river orientations; ground-plane geometry is regenerated,
 # never rotate a raster (that would rotate the projection/lighting as well).
-REFERENCE_SPEC=SPEC[:]
 known={tuple(sorted(s['water'][:2])) for s in SPEC if 'water' in s}
 for a in range(6):
     for b in range(a+1,6):
@@ -80,11 +99,28 @@ for a in range(6):
         mid=[(va[0]*.53,va[1]*.53),((va[0]+vb[0])*.13,(va[1]+vb[1])*.13),(vb[0]*.53,vb[1]*.53)]
         cross=next((u,(u+3)%6,[(0,0)]) for u in range(3) if not {u,(u+3)%6}&{a,b})
         SPEC.append(dict(id=f'river_ports_{a}{b}',terrain='river',seed=91+a*6+b,peaks=[],water=(a,b,mid),cross=cross))
+def land_arms(s):
+    arms={}
+    for direction,(x,y) in enumerate(P):
+        if s['terrain']=='hills':
+            # Contour-softened paths turn around the hill, meeting the same hub.
+            bend=(2.5+(s['seed']%3)) * (1 if direction%2 else -1)
+        elif s['terrain']=='forest':bend=2.5 * (1 if direction%2 else -1)
+        elif s['terrain']=='marsh':bend=-3 * (1 if direction%2 else -1)
+        else:bend=0
+        length=math.hypot(x,y)
+        arms[direction]=smooth([(0,0),(x*.50-y/length*bend,y*.50+x/length*bend),(x,y)])
+    return arms
 for s in SPEC:
     if s['terrain']=='plains':
         s['routes']=[(a,b,[(2*math.sin((a+b)*2.0),2*math.cos((a+b)*1.5))]) for a in range(6) for b in range(a+1,6)]
     elif s['terrain']=='river':s['routes']=[s['cross']]
-    s['paths']={(a,b):route(a,b,mid) for a,b,mid in s['routes']}
+    if s['terrain'] in ('forest','hills','marsh'):
+        s['arm_paths']=land_arms(s)
+        # Three common through-routes have a single overlay. All other
+        # masks use the same composable hub arms (including arbitrary bends).
+        s['paths']={(a,a+3):list(reversed(s['arm_paths'][a]))+s['arm_paths'][a+3][1:] for a in range(3)}
+    else:s['paths']={(a,b):route(a,b,mid) for a,b,mid in s['routes']}
     if 'water' in s:
         a,b,mid=s['water'];s['riverpath']=route(a,b,mid)
 def height(s,x,y):
@@ -103,10 +139,17 @@ def height(s,x,y):
                 if s['id']=='mountain_switchback':cap=4+min(16,z*.72)
                 z=min(z,cap+(z-cap)*clamp((d-1.6)/2.8,0,1)) if z>cap else z
         z+=max(0, min(ed/3,1))*(clustered(x,y,s['seed'])-.5)*1.8
+    if s['terrain']=='hills':
+        # Carve subtle shelves on the composable corridors rather than paths
+        # climbing the tallest parts of the knolls.
+        d=min(distline((x,y),p)[0] for p in s['arm_paths'].values())
+        if d<3.2:z*=.70+.30*clamp(d/3.2,0,1)
     if s['terrain']=='river':
         d=distline((x,y),s['riverpath'])[0]
         if d<5:z*=clamp((d-2.6)/2.4,0,1)
     return max(0,z)
+def pool(s,x,y):
+    return min((math.hypot((x-cx)/rx,(y-cy)/ry) for cx,cy,rx,ry in s.get('pools',[])),default=9)
 def mat(s,x,y,z,dx,dy):
     k=clustered(x,y,s['seed'])
     # Upper left lighting: front/right faces are darker, north/west catch sunlight.
@@ -117,6 +160,15 @@ def mat(s,x,y,z,dx,dy):
             # Consistent width and bank colour at the ports; discrete ripple clusters.
             return WATER[2+(1 if k>.62 else -1 if k<.37 else 0)]
         if d<3.7:return '#d1bc83' if k>.56 else '#9b9d6d'
+    if s['terrain']=='marsh':
+        p=pool(s,x,y)
+        if p<.8:return ['#42696a','#537f7d','#69908a'][clamp(round(1+(k-.5)*3),0,2)]
+        if p<1.08:return '#7b8961'
+        return MARSH[clamp(round(2+(k-.5)*4),0,4)]
+    if s['terrain']=='hills' and z>6 and k>.64:
+        return ROCK[clamp(round(3+shade+(k-.5)*2),0,6)]
+    if s['terrain']=='forest':
+        return GRASS[clamp(round(2+shade+(k-.5)*3.4),0,6)]
     if s['terrain']=='mountain' and z>6:
         ix=clamp(round(3.2+shade+(k-.5)*2.9),0,6)
         if z>22+k*4:return SNOW[clamp(round(2+shade+(k-.5)*2),0,4)]
@@ -157,6 +209,43 @@ def draw_terrain(s):
         if noise(sx,sy,s['seed']+33)>.984:
             d.point((sx,sy),fill='#b6bf79')
             if noise(sx,sy,s['seed']+3)>.65 and (sx,sy-1) in fields:d.point((sx,sy-1),fill='#d8cf8e')
+    # Pixel-scale tree and reed silhouettes in the six inter-port wedges.
+    # Clear all of the shared route arms so the overlay never paints a road
+    # across a tree trunk. Ground coordinates and actual projected y agree.
+    if s['terrain'] in ('forest','marsh'):
+        arms=s['arm_paths'].values()
+        slots=[]
+        for i in range(6):
+            angle=math.radians(60*i+30)
+            for rad in (15,21):
+                x=rad*math.cos(angle)+(noise(i,rad,s['seed'])-.5)*3
+                y=rad*math.sin(angle)*YS+(noise(i,rad,s['seed']+5)-.5)*2
+                if edge_distance(x,y)<3:continue
+                if min(distline((x,y),p)[0] for p in arms)<(4.5 if s['terrain']=='forest' else 3.2):continue
+                slots.append((x,y))
+        for i,(x,y) in enumerate(sorted(slots,key=lambda p:p[1])):
+            px=round(AX+x);py=round(AY+y-height(s,x,y))
+            if s['terrain']=='forest':
+                tall=8+round(noise(i,0,s['seed'])*5)
+                broad=s['trees']=='broadleaf' or s['trees']=='mixed' and i%3==0
+                d.line([(px,py-2),(px,py)],fill='#6c553a',width=2)
+                if broad:
+                    d.ellipse((px-4,py-tall,px+4,py-3),fill='#37543d')
+                    d.ellipse((px-4,py-tall,px+1,py-5),fill='#63804c')
+                    d.point((px-2,py-tall+2),fill='#8fa461')
+                else:
+                    for j in range(3):
+                        ty=py-tall+j*3
+                        half=2+j
+                        d.polygon([(px,ty),(px-half,ty+5),(px+half,ty+5)],fill='#344f3e')
+                        d.polygon([(px,ty),(px-half,ty+4),(px,ty+4)],fill='#58784a')
+                    d.point((px,py-tall+1),fill='#8eaa63')
+            else:
+                if pool(s,x,y)<.75:continue
+                for k in (-1,0,1):
+                    reed=3+round(noise(i,k,s['seed'])*3)
+                    d.line([(px+k,py),(px+k,py-reed)],fill='#53613a' if k==1 else '#a5ab67')
+                    if k==0:d.point((px+k,py-reed),fill='#624d36')
     return im,fields
 def overlay(s,fields,path,tier):
     im=Image.new('RGBA',(W,H));d=ImageDraw.Draw(im)
@@ -177,6 +266,9 @@ def overlay(s,fields,path,tier):
                 if dist>1.75:continue
                 c=ROAD['dirt'][0 if dist>1.25 else 1]
             else:c=col[0 if dist>1.55 else (2 if int(al)%3==0 else 1)]
+        elif s['terrain']=='marsh' and tier=='trail' and pool(s,x,y)<1.1:
+            # A narrow boardwalk in the permanent wet pools.
+            c=ROAD['bridge'][0 if dist>.75 else 2 if int(al)%2==0 else 1]
         elif tier=='cobble':
             c=col[0 if dist>1.8 else 2 if (int(al)%3==0 or v>.7) else 1]
         elif tier=='dirt':
@@ -191,18 +283,18 @@ def render_path(s,path):
     return [[round(x+AX,3),round(y-height(s,x,y)+AY,3)] for x,y in path]
 def compose(im,over):
     a=im.copy();a.alpha_composite(over);return a
-manifest={'version':2,'baseCommit':'0cd944c0261f7b7286c4f90a35c310e55bec3bbc52c3b82776dabe1617383306',
+manifest={'version':3,'baseCommit':'0cd944c0261f7b7286c4f90a35c310e55bec3bbc52c3b82776dabe1617383306',
  'geometry':{'radius':R,'yScale':YS,'elevationPx':9*30/52,'footprint':[2*A,2*R*YS],'canvas':[W,H],'anchor':[AX,AY],
  'edgeOrder':['E','NE','NW','W','SW','SE'],'edgeMidpoints':[[round(x+AX,5),round(y+AY,5)]for x,y in P]},
  'terrain':[]}
 bases={};overs={};fields_by={}
 for s in SPEC:
     base,fields=draw_terrain(s);bases[s['id']]=base;fields_by[s['id']]=fields
-    rec={'id':s['id'],'terrain':s['terrain'],'base':save(base,s['id']),'access':sorted({a for pair in s['paths'] for a in pair}),'routes':[]}
+    rec={'id':s['id'],'terrain':s['terrain'],'base':save(base,s['id']),'access':sorted({a for pair in s['paths'] for a in pair}) if s['terrain']=='mountain' else list(range(6)),'routes':[]}
     if 'water' in s:
         rec['riverEdges']=list(s['water'][:2]);rec['riverCenterline']=render_path(s,s['riverpath'])
     for (a,b),path in s['paths'].items():
-        tiers=['trail','cobble'] if s['terrain']=='mountain' else ['bridge'] if s['terrain']=='river' else TYPES
+        tiers=['trail','cobble'] if s['terrain'] in ('mountain','marsh') else ['bridge'] if s['terrain']=='river' else TYPES
         roads={}
         for tier in tiers:
             im=overlay(s,fields,path,tier)
@@ -210,12 +302,13 @@ for s in SPEC:
             overs[s['id'],a,b,tier]=im
         rec['routes'].append({'edges':[a,b],'centerline':render_path(s,path),'overlays':roads})
     rec['arms']=[]
-    tiers=['trail','cobble'] if s['terrain']=='mountain' else ['bridge'] if s['terrain']=='river' else TYPES
+    tiers=['trail','cobble'] if s['terrain'] in ('mountain','marsh') else ['bridge'] if s['terrain']=='river' else TYPES
     for direction in (rec['access'] if s['terrain']=='mountain' else range(6)):
         if s['terrain']=='mountain':
             pair,path=next((pair,path) for pair,path in s['paths'].items() if direction in pair)
             m=len(path)//2
             path=list(reversed(path[:m+1])) if direction==pair[0] else path[m:]
+        elif 'arm_paths' in s:path=s['arm_paths'][direction]
         else:
             x,y=P[direction]
             # Hub-to-port arms are composable in any mask; curve gently with
@@ -271,6 +364,21 @@ for row,s in enumerate(REFERENCE_SPEC):
         im=im.resize((im.width*mag,im.height*mag),Image.Resampling.NEAREST)
         sheet.paste(im,(x+(140-im.width)//2,y+(140-im.height)//2),im)
 sheet.save(PRE/'terrain_catalogue.png',optimize=True)
+NEW=[s for s in SPEC if s['id'] not in {v['id'] for v in REFERENCE_SPEC} and s['terrain']!='river']
+sheet=Image.new('RGB',(816,len(NEW)*148+66),'#eae5d6');d=ImageDraw.Draw(sheet)
+d.text((12,10),'CIV TRANSPORT / new landforms / 2× native tiles',font=fb,fill='#35453b')
+for i,t in enumerate(cols):d.text((160+i*160,40),t,font=f,fill='#38483b')
+for row,s in enumerate(NEW):
+    y=66+row*148;d.text((10,y+50),s['id'].replace('_',' '),font=f,fill='#38483b')
+    a,b=next(iter(s['paths']))
+    for j,tier in enumerate([None,'trail','dirt','cobble']):
+        x=160+j*160
+        if tier and (s['id'],a,b,tier) not in overs:
+            d.text((x+18,y+52),'not allowed',font=f,fill='#847b6c');continue
+        im=bases[s['id']] if not tier else compose(bases[s['id']],overs[s['id'],a,b,tier])
+        im=im.crop(im.getbbox());im=im.resize((im.width*2,im.height*2),Image.Resampling.NEAREST)
+        sheet.paste(im,(x+(140-im.width)//2,y+(140-im.height)//2),im)
+sheet.save(PRE/'new_landforms.png',optimize=True)
 # 19-hex continuous landscape: actual 00b coordinates and elevation. Sample
 # water runs west-east along r=0, connected road parallels it, with an eastern crossing.
 layout={}
@@ -355,5 +463,19 @@ for name,paths,cell,cols in [
         manifest['spriteFrames']['sprites/'+p.name]={'atlas':'atlases/'+name+'.png','rect':[x,y,cw,ch]}
     atlas.save(ATLAS/(name+'.png'),optimize=True)
 manifest['preview']={'layout':[{'q':q,'r':r,'terrain':v,'route':roads.get((q,r))}for(q,r),v in sorted(layout.items())]}
-(ROOT/'manifest.json').write_text(json.dumps(manifest,indent=2)+'\n')
+# Compact the generated manifest (one template per line; readable diffs without
+# hundreds of thousands of bytes of indentation). The generated sim module is
+# deliberately independent of browser/asset loading.
+parts=['{']
+for key,value in manifest.items():
+    if key=='terrain':parts.append('  "terrain": [\n'+',\n'.join('    '+json.dumps(t,separators=(',',':')) for t in value)+'\n  ],')
+    elif key=='spriteFrames':parts.append('  "spriteFrames": {\n'+',\n'.join('    '+json.dumps(k)+': '+json.dumps(v,separators=(',',':')) for k,v in value.items())+'\n  },')
+    else:parts.append('  '+json.dumps(key)+': '+json.dumps(value,separators=(',',':'))+',')
+parts[-1]=parts[-1].rstrip(',');parts.append('}')
+(ROOT/'manifest.json').write_text('\n'.join(parts)+'\n')
+mountains=[t for t in manifest['terrain'] if t['terrain']=='mountain']
+contract=[{'id':t['id'],'access':t['access'],'pairs':[r['edges'] for r in t['routes']]} for t in mountains]
+target=ROOT.parent.parent/'packages/sim/src/mountainTopology.generated.ts'
+target.write_text('// Generated by artwork/00b/generate_tiles.py. Do not edit by hand.\n'
+    +'export const MOUNTAIN_TOPOLOGY = '+json.dumps(contract,indent=2)+' as const;\n')
 print('sprites:',len(list(OUT.glob('*.png'))),'terrain:',len(manifest['terrain']),'road overlays:',sum(len(r['overlays'])for t in manifest['terrain'] for r in t['routes']))

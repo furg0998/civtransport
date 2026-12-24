@@ -1,6 +1,8 @@
 import {
   CITY_COLORS,
   addEdge,
+  mountainTopology,
+  canAddRoadEdge,
   oppositeDir,
   TERRAIN_DEFS,
   type BuildableRoadSurface,
@@ -27,6 +29,7 @@ import {
 import { drawHexBase, drawHexFeatureAndBuilding, drawHexRoads } from './terrainArt.js';
 import { drawVehicleSprite, getVehicleHitBounds } from './sprites.js';
 import { TileSystem, type TileArtStats } from './tileSystem.js';
+import { TerrainLayerCache } from './terrainCache.js';
 
 export const DEFAULT_ZOOM = 1.3;
 export const MIN_ZOOM = 0.45;
@@ -79,6 +82,7 @@ export class WorldCanvasRenderer {
   private ctx: CanvasRenderingContext2D;
   private sim: GameSimulation;
   public readonly tileArt: TileSystem;
+  private readonly terrainCache: TerrainLayerCache;
   public camera: CameraState = { x: 0, y: 0, zoom: DEFAULT_ZOOM };
   public stats: RenderStats = { totalTiles: 0, visibleTiles: 0 };
   private sortedTiles: HexTile[] = [];
@@ -93,7 +97,9 @@ export class WorldCanvasRenderer {
     if (!ctx) throw new Error('Could not acquire 2D canvas context');
     this.ctx = ctx;
     this.sim = sim;
-    this.tileArt = new TileSystem(new URLSearchParams(window.location.search).get('art') !== 'legacy');
+    const params=new URLSearchParams(window.location.search);
+    this.tileArt = new TileSystem(params.get('art') !== 'legacy');
+    this.terrainCache=new TerrainLayerCache(params.get('terrainCache') !== 'off');
     this.setSortedTiles();
   }
 
@@ -123,6 +129,7 @@ export class WorldCanvasRenderer {
   public setSim(sim: GameSimulation): void {
     this.sim = sim;
     this.setSortedTiles();
+    this.terrainCache.invalidate();
     this.popups = [];
     this.lastSeenEventId = 0;
   }
@@ -248,6 +255,11 @@ export class WorldCanvasRenderer {
       return plan;
     });
 
+    // At overview scale, draw the complete native static terrain layer once;
+    // road changes invalidate it, but camera movement and vehicles don't.
+    const cacheStatus=this.terrainCache.draw(ctx,this.camera.zoom,this.sortedTiles,this.sim.state.tiles,this.tileArt);
+    this.tileArt.stats.terrainCache=cacheStatus;
+    if(cacheStatus==='off'||cacheStatus==='oversize'){
     // Pass 1: terrain and atlas roads in painter order. Drawing the complete
     // tile together lets foreground ground cover the lower parts of rear peaks.
     for (let i=0; i<visibleTiles.length; i++) {
@@ -263,6 +275,8 @@ export class WorldCanvasRenderer {
       const tile=visibleTiles[i], plan=plans[i];
       if (plan.template) this.tileArt.drawSeams(ctx,tile,plan,this.sim.state.tiles);
       else drawHexRoads(ctx,tile,this.sim.state.tiles);
+    }
+
     }
 
     // Pass 2.5: Route preview & active vehicle route highlight
@@ -323,6 +337,7 @@ export class WorldCanvasRenderer {
     }
     if (overlay.roadAnchorHex) {
       this.drawHexOutline(ctx, overlay.roadAnchorHex, '#63d8ff', 2.2);
+      this.drawMountainAccess(ctx,overlay.roadAnchorHex,overlay.roadBuildSurface);
       if (
         overlay.hoveredHex &&
         directionBetween(overlay.roadAnchorHex, overlay.hoveredHex) !== -1
@@ -478,6 +493,34 @@ export class WorldCanvasRenderer {
     ctx.restore();
   }
 
+  /** Active mountain ports: green dot = connection possible, red cross = cliff
+   * or incompatible existing pass, hollow blue = already connected. */
+  private drawMountainAccess(ctx:CanvasRenderingContext2D,coord:HexCoord,surface?:BuildableRoadSurface):void {
+    const tile=this.sim.getTile(coord);
+    if (!tile || !mountainTopology(tile)) return;
+    const center=hexToWorld(tile.q,tile.r,tile.elevation);
+    const radius=3.1/Math.max(.85,this.camera.zoom);
+    ctx.save();
+    for(let d=0;d<6;d++){
+      const p=hexEdgeMidpoint(center.x,center.y,d);
+      const n=this.sim.getTile(hexNeighbor(tile,d));
+      if(!n)continue;
+      const connected=(tile.roadMask&(1<<d))!==0 && (n.roadMask&(1<<oppositeDir(d)))!==0;
+      const allowed=canAddRoadEdge(tile,d)&&this.sim.canBuildRoadSegment(tile,n,surface).ok;
+      ctx.lineWidth=Math.max(.9,radius*.4);
+      ctx.fillStyle='#27392f';ctx.strokeStyle=connected?'#63d8ff':allowed?'#95ef9a':'#ff8c8c';
+      ctx.beginPath();ctx.arc(p.x,p.y,radius+1,0,Math.PI*2);ctx.fill();
+      if(connected||allowed){
+        ctx.beginPath();ctx.arc(p.x,p.y,radius*.65,0,Math.PI*2);
+        if(connected)ctx.stroke();else{ctx.fillStyle='#95ef9a';ctx.fill();}
+      }else{
+        ctx.beginPath();ctx.moveTo(p.x-radius*.65,p.y-radius*.65);ctx.lineTo(p.x+radius*.65,p.y+radius*.65);
+        ctx.moveTo(p.x+radius*.65,p.y-radius*.65);ctx.lineTo(p.x-radius*.65,p.y+radius*.65);ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+
   private drawRoadBuildPreview(
     ctx: CanvasRenderingContext2D,
     from: HexCoord,
@@ -504,7 +547,7 @@ export class WorldCanvasRenderer {
       // Preview the post-build mask without mutating the simulation or changing
       // pricing/legality. Surface changes affect only new tiles here.
       const target=(t:HexTile,d:number):HexTile=>({...t,roadMask:addEdge(t.roadMask,d),
-        roadSurface:t.roadSurface!=='none'?t.roadSurface:TERRAIN_DEFS[t.terrain].requiresBridge?'bridge':surface??TERRAIN_DEFS[t.terrain].defaultRoadSurface});
+        roadSurface:t.roadMask!==0&&t.roadSurface!=='none'?t.roadSurface:TERRAIN_DEFS[t.terrain].requiresBridge?'bridge':surface??TERRAIN_DEFS[t.terrain].defaultRoadSurface});
       const path=this.tileArt.edgePath(target(ta,dir),target(tb,oppositeDir(dir)),dir,this.sim.state.tiles);
       path.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));
     }else{ctx.moveTo(pA.x,pA.y);ctx.lineTo(pB.x,pB.y);}

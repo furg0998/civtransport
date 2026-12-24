@@ -1,6 +1,6 @@
 import {
-  hasEdge, hexKey, hexNeighbor, listEdges, oppositeDir,
-  type HexTile, type RoadSurface, type Vehicle,
+  hasEdge, hexKey, hexNeighbor, isRoadMaskAllowed, listEdges, mountainTopology, oppositeDir,
+  type HexTile, type RoadSurface, type TerrainType, type Vehicle,
 } from '@civtransport/sim';
 import catalog from '../../../../artwork/00b/manifest.json';
 import {
@@ -18,7 +18,7 @@ interface PairArt extends RoadArt { edges: [number, number] }
 interface ArmArt extends RoadArt { edge: number }
 interface TileArt {
   id: string;
-  terrain: 'plains' | 'mountain' | 'river';
+  terrain: TerrainType;
   base: string;
   access: number[];
   routes: PairArt[];
@@ -35,8 +35,12 @@ interface TileCatalog {
 }
 const data = catalog as unknown as TileCatalog;
 const terrainById = new Map(data.terrain.map((t) => [t.id, t]));
-const mountainIds = ['mountain_horn', 'mountain_saddle', 'mountain_switchback'];
-const plainsIds = ['plains_meadow', 'plains_rocky', 'plains_rolling'];
+const landIds: Record<Exclude<TerrainType,'mountain'|'river'>, string[]> = {
+  plains: ['plains_meadow', 'plains_rocky', 'plains_rolling'],
+  forest: ['forest_pines','forest_mixed','forest_oaks'],
+  hills: ['hills_rolling','hills_ridge','hills_knolls'],
+  marsh: ['marsh_reeds','marsh_pools','marsh_fen'],
+};
 const riverByMask = new Map<number, TileArt[]>();
 for (const t of data.terrain) {
   if (!t.riverEdges) continue;
@@ -126,18 +130,26 @@ export function samplePolyline(points: Point2D[], t: number): Point2D {
 /** Deterministic artwork selection. Surface upgrades never select a different base. */
 export function resolveTilePlan(tile: HexTile, tiles: Map<string, HexTile>, ports = tile.terrain === 'river' ? riverPortMask(tile,tiles) : 0): TileRenderPlan {
   let template: TileArt | undefined;
-  if (tile.terrain === 'plains') template=terrainById.get(plainsIds[mod(tile.q-tile.r,3)]);
-  else if (tile.terrain === 'mountain') template=terrainById.get(mountainIds[mod(tile.q-tile.r,3)]);
+  if (tile.terrain === 'mountain') {
+    if (!isRoadMaskAllowed(tile,tile.roadMask)) return legacyPlan(tile,'mountain-mask');
+    template=terrainById.get(mountainTopology(tile)!.id);
+  }
   else if (tile.terrain === 'river') {
     const options=riverByMask.get(ports);
     if (!options?.length) return legacyPlan(tile,'river-ports');
     template=options[mod(tile.decorSeed,options.length)];
-  } else return legacyPlan(tile,'legacy-terrain');
+  } else {
+    const ids=landIds[tile.terrain];
+    template=terrainById.get(ids[mod(tile.q-tile.r,ids.length)]);
+  }
   if (!template) return legacyPlan(tile,'legacy-terrain');
 
   const dirs=listEdges(tile.roadMask);
   const plan: TileRenderPlan={template,roadOverlays:[],arms:{},hub:{x:0,y:0}};
-  if (!dirs.length) return plan;
+  if (!dirs.length) {
+    if (tile.terrain!=='mountain' && template.arms.length) plan.hub=toLocal(template.arms[0].centerline[0]);
+    return plan;
+  }
   const grade=tile.roadSurface;
   if (grade==='none') return legacyPlan(tile,'surface');
   if (dirs.length===2) {
@@ -169,8 +181,9 @@ export interface TileArtStats {
   mountainFallbacks: number;
   riverFallbacks: number;
   tinyDonkeys: number;
+  terrainCache: 'off' | 'hit' | 'rebuild' | 'oversize';
 }
-const DEFAULT_STATS: TileArtStats={assetState:'loading',atlasTiles:0,atlasRoadTiles:0,legacyTiles:0,mountainFallbacks:0,riverFallbacks:0,tinyDonkeys:0};
+const DEFAULT_STATS: TileArtStats={assetState:'loading',atlasTiles:0,atlasRoadTiles:0,legacyTiles:0,mountainFallbacks:0,riverFallbacks:0,tinyDonkeys:0,terrainCache:'off'};
 
 interface CachedPlan { terrain: HexTile['terrain']; mask: number; surface: RoadSurface; seed: number; elevation: number; ports: number; plan:TileRenderPlan }
 export class TileSystem {
@@ -229,7 +242,7 @@ export class TileSystem {
   public drawGround(ctx:CanvasRenderingContext2D,tile:HexTile,tiles:Map<string,HexTile>):void {
     const p=hexToWorld(tile.q,tile.r,tile.elevation), corners=hexCorners(p.x,p.y);
     const faces=[[0,1,0],[1,2,5],[2,3,4]] as const;
-    const colors=['#677c45','#52663c','#627641'];
+    const colors=tile.terrain==='marsh'?['#60704a','#495c3b','#596747']:['#677c45','#52663c','#627641'];
     for(let i=0;i<faces.length;i++){
       const [a,b,d]=faces[i],n=tiles.get(hexKey(hexNeighbor(tile,d)));
       const depth=n?Math.max(0,(tile.elevation-n.elevation)*ELEVATION_PX):4+tile.elevation*ELEVATION_PX;
@@ -238,7 +251,7 @@ export class TileSystem {
       ctx.lineTo(corners[b].x,corners[b].y);ctx.lineTo(corners[b].x,corners[b].y+depth);
       ctx.lineTo(corners[a].x,corners[a].y+depth);ctx.closePath();ctx.fill();
     }
-    ctx.fillStyle='#80974e';ctx.beginPath();ctx.moveTo(corners[0].x,corners[0].y);
+    ctx.fillStyle=tile.terrain==='marsh'?'#798347':tile.terrain==='forest'?'#6e8546':'#80974e';ctx.beginPath();ctx.moveTo(corners[0].x,corners[0].y);
     for(let i=1;i<6;i++)ctx.lineTo(corners[i].x,corners[i].y);
     ctx.closePath();ctx.fill();
   }

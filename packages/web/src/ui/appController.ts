@@ -1,5 +1,8 @@
 import {
   CARGO_DEFS,
+  DIRECTION_NAMES,
+  mountainTopology,
+  canAddRoadEdge,
   CITY_COLORS,
   CIV_TECHS,
   directionBetween,
@@ -872,11 +875,16 @@ export class AppController {
       const allowedLabels = terrainDef.allowedRoadSurfaces
         .map((s) => ROAD_DEFS[s].label)
         .join(', ');
+      const topology=mountainTopology(tile);
+      const passHtml=topology? `
+          <div class="stat-row"><span>Mountain passes</span><strong>${topology.pairs.map(([a,b])=>DIRECTION_NAMES[a]+'–'+DIRECTION_NAMES[b]).join(', ')}</strong></div>
+          <div class="stat-row"><span>Available edges</span><strong>${topology.access.filter(d=>canAddRoadEdge(tile,d)&&!(tile.roadMask&(1<<d))).map(d=>DIRECTION_NAMES[d]).join(', ')||'None'}</strong></div>`:'';
       statsHtml = `
         <div class="tile-stats">
           <div class="stat-row"><span>Terrain</span><strong>${terrainDef.label}</strong></div>
           <div class="stat-row"><span>Road</span><strong>${surfaceLabel}</strong></div>
           <div class="stat-row"><span>Allowed Roads</span><strong>${allowedLabels}</strong></div>
+          ${passHtml}
         </div>
       `;
     }

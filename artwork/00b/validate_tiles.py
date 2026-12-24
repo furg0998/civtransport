@@ -5,10 +5,11 @@ from PIL import Image
 root=Path(__file__).parent
 m=json.loads((root/'manifest.json').read_text())
 g=m['geometry']; assert g['radius']==30 and g['yScale']==.78
-assert len(m['terrain'])==22
+assert len(m['terrain'])==34
+assert m['version']==3
 assert len({tuple(sorted(t['riverEdges'])) for t in m['terrain'] if t['terrain']=='river'})==15
-assert len(m['spriteFrames'])==367
-atlases={f['atlas']:Image.open(root/f['atlas']).convert('RGBA') for f in m['spriteFrames'].values()}
+assert len(m['spriteFrames'])==631
+atlases={name:Image.open(root/name).convert('RGBA') for name in {f['atlas'] for f in m['spriteFrames'].values()}}
 def frame(key):
     f=m['spriteFrames'][key]; x,y,w,h=f['rect']; im=atlases[f['atlas']]
     assert 0<=x and 0<=y and x+w<=im.width and y+h<=im.height
@@ -17,9 +18,9 @@ def frame(key):
     return a
 for t in m['terrain']:
     assert frame(t['base']).size==(64,96)
-    count={'plains':15,'mountain':2,'river':1}[t['terrain']]
+    count={'plains':15,'mountain':2,'river':1,'hills':3,'forest':3,'marsh':3}[t['terrain']]
     assert len(t['routes'])==count
-    assert sorted({x for r in t['routes'] for x in r['edges']})==t['access']
+    assert (sorted({x for r in t['routes'] for x in r['edges']}) if t['terrain']=='mountain' else list(range(6)))==t['access']
     if t['terrain']=='river':
         assert len(t['riverEdges'])==2
         for i,p in [(t['riverEdges'][0],t['riverCenterline'][0]),(t['riverEdges'][1],t['riverCenterline'][-1])]:
@@ -29,7 +30,7 @@ for t in m['terrain']:
         path=r['centerline']
         assert math.dist(path[0],g['edgeMidpoints'][a])<.002,(t['id'],a)
         assert math.dist(path[-1],g['edgeMidpoints'][b])<.002,(t['id'],b)
-        assert set(r['overlays'])=={'plains':{'trail','dirt','cobble'},'mountain':{'trail','cobble'},'river':{'bridge'}}[t['terrain']]
+        assert set(r['overlays'])=={'plains':{'trail','dirt','cobble'},'forest':{'trail','dirt','cobble'},'hills':{'trail','dirt','cobble'},'marsh':{'trail','cobble'},'mountain':{'trail','cobble'},'river':{'bridge'}}[t['terrain']]
         for tier,key in r['overlays'].items():
             im=frame(key);assert im.size==(64,96)
             alpha=im.getchannel('A')
@@ -40,6 +41,7 @@ for t in m['terrain']:
 for t in m['terrain']:
     assert {x['edge'] for x in t['arms']}==set(t['access'] if t['terrain']=='mountain' else range(6))
     for arm in t['arms']:
+        assert set(arm['overlays'])=={'plains':{'trail','dirt','cobble'},'forest':{'trail','dirt','cobble'},'hills':{'trail','dirt','cobble'},'marsh':{'trail','cobble'},'mountain':{'trail','cobble'},'river':{'bridge'}}[t['terrain']]
         point=arm['centerline'][-1]
         assert math.dist(point,g['edgeMidpoints'][arm['edge']])<.002
         for tier,key in arm['overlays'].items():
@@ -63,4 +65,8 @@ for (q,r),k in layout.items():
         for i in (a,b):
             dq,dr=dirs[i];n=layout.get((q+dq,r+dr))
             if n:assert n['route'] and (i+3)%6 in n['route'][:2],(q,r,i)
-print('PASS: 367 RGBA atlas frames, 163 paired road overlays, 170 arm overlays, 67 route definitions, 124 arms, 15 river orientations, 12 tiny donkey frames, 19 connected-preview hexes; declared endpoints and terrain restrictions checked.')
+generated=(root.parent.parent/'packages/sim/src/mountainTopology.generated.ts').read_text()
+contract=json.loads(generated.split('export const MOUNTAIN_TOPOLOGY = ',1)[1].rsplit(' as const;',1)[0])
+assert contract==[{'id':t['id'],'access':t['access'],'pairs':[r['edges'] for r in t['routes']]} for t in m['terrain'] if t['terrain']=='mountain']
+pairs=sum(len(t['routes']) for t in m['terrain']);arms=sum(len(t['arms']) for t in m['terrain'])
+print(f"PASS: {len(m['spriteFrames'])} RGBA atlas frames, {len(m['terrain'])} terrain variants, {pairs} route definitions, {arms} arms, 15 river orientations, 12 donkey frames, 19 preview hexes; simulation contract matches manifest.")
