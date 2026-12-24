@@ -26,9 +26,10 @@ import {
   sortTilesForPainter,
   type Point2D,
 } from './geometry.js';
-import { drawHexBase, drawHexFeatureAndBuilding, drawHexRoads } from './terrainArt.js';
+import { drawHexBase, drawHexFeatureAndBuilding, drawHexRoads, drawPixelBuildingLabels } from './terrainArt.js';
 import { drawVehicleSprite, getVehicleHitBounds } from './sprites.js';
 import { TileSystem, type TileArtStats } from './tileSystem.js';
+import { BuildingAtlas, type BuildingPlacement } from './buildingArt.js';
 import { TerrainLayerCache } from './terrainCache.js';
 import { getTransportAtlas, transportHitBounds, transportMovementPhase, type TransportAtlas } from './transportArt.js';
 
@@ -84,6 +85,7 @@ export class WorldCanvasRenderer {
   private sim: GameSimulation;
   public readonly tileArt: TileSystem;
   public readonly transportArt: TransportAtlas;
+  public readonly buildingArt: BuildingAtlas;
   private readonly terrainCache: TerrainLayerCache;
   public camera: CameraState = { x: 0, y: 0, zoom: DEFAULT_ZOOM };
   public stats: RenderStats = { totalTiles: 0, visibleTiles: 0 };
@@ -102,6 +104,7 @@ export class WorldCanvasRenderer {
     const params=new URLSearchParams(window.location.search);
     this.tileArt = new TileSystem(params.get('art') !== 'legacy');
     this.transportArt = getTransportAtlas(params.get('art') !== 'legacy' && params.get('transport') !== 'legacy');
+    this.buildingArt = new BuildingAtlas(params.get('art') !== 'legacy' && params.get('buildings') !== 'legacy');
     this.terrainCache=new TerrainLayerCache(params.get('terrainCache') !== 'off');
     this.setSortedTiles();
   }
@@ -277,7 +280,7 @@ export class WorldCanvasRenderer {
     for (let i=0; i<visibleTiles.length; i++) {
       const tile=visibleTiles[i], plan=plans[i];
       if (plan.template) this.tileArt.drawSeams(ctx,tile,plan,this.sim.state.tiles);
-      else drawHexRoads(ctx,tile,this.sim.state.tiles);
+      else if(tile.terrain!=='mountain') drawHexRoads(ctx,tile,this.tileArt.roadPaths(tile,this.sim.state.tiles));
     }
 
     }
@@ -292,11 +295,25 @@ export class WorldCanvasRenderer {
       }
     }
 
-    // Pass 3: Terrain features (trees, snow mountains) & buildings
+    // Pass 3: Terrain features and buildings. Building art is dynamic (city
+    // construction), so it stays outside the static overview terrain cache.
+    this.tileArt.stats.buildingState=this.buildingArt.state;
+    const buildingLabels: {tile:HexTile; placement:BuildingPlacement}[]=[];
     for (let i=0; i<visibleTiles.length; i++) {
       const tile=visibleTiles[i];
-      drawHexFeatureAndBuilding(ctx, tile, timeSec, this.sim.state.cities, this.sim.state.tiles, !!plans[i].template);
+      const placement=this.buildingArt.ready?this.buildingArt.placement(tile,plans[i]):null;
+      drawHexFeatureAndBuilding(ctx, tile, timeSec, this.sim.state.cities, this.sim.state.tiles, !!plans[i].template, !!placement);
+      if(!plans[i].template&&tile.terrain==='mountain')drawHexRoads(ctx,tile,this.tileArt.roadPaths(tile,this.sim.state.tiles));
+      if (placement) {
+        this.buildingArt.draw(ctx,placement);
+        this.tileArt.stats.pixelBuildings++;
+        if (placement.kind==='city_hall' || placement.kind==='farm' || placement.kind==='lumber_camp' || placement.kind==='quarry') {
+          buildingLabels.push({tile,placement});
+        }
+      }
     }
+    // Labels stay readable over neighbouring sprites.
+    for(const {tile,placement} of buildingLabels) drawPixelBuildingLabels(ctx,tile,placement,this.sim.state.cities);
 
     // Pass 3.5: Active city construction scaffolding
     for (const city of this.sim.state.cities) {
@@ -364,7 +381,8 @@ export class WorldCanvasRenderer {
       const ta=this.sim.getTile(v.pos), tb=v.nextPos?this.sim.getTile(v.nextPos)??null:null;
       const dir=tb?directionBetween(v.pos,tb):v.facingDir;
       const selected=v.id===overlay.selectedVehicleId;
-      const pos=(this.tileArt.ready||this.transportArt.ready)&&ta?this.tileArt.sample(ta,tb,dir,v.edgeProgress,this.sim.state.tiles):undefined;
+      if(!ta)continue;
+      const pos=this.tileArt.sample(ta,tb,dir,v.edgeProgress,this.sim.state.tiles);
       let facing=v.facingDir;
       if(pos&&ta&&tb&&dir>=0&&this.transportArt.ready){
         const a=this.tileArt.sample(ta,tb,dir,Math.max(0,v.edgeProgress-.02),this.sim.state.tiles);
@@ -384,7 +402,7 @@ export class WorldCanvasRenderer {
         if(loaded)this.tileArt.stats.loadedTransporters++;
         if(v.kind==='donkey')this.tileArt.stats.tinyDonkeys++;
       }
-      const wpos=pixelDrawn?pos!:drawVehicleSprite(ctx,v,this.sim.state.tiles,timeSec,selected,pos);
+      const wpos=pixelDrawn?pos!:drawVehicleSprite(ctx,v,timeSec,selected,pos);
       this.vehicleScreenPositions.set(v.id,wpos);
     }
 
@@ -606,12 +624,14 @@ export class WorldCanvasRenderer {
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
     ctx.beginPath();
+    let connected=false;
     for (let i=1; i<route.length; i++) {
       const a=this.sim.getTile(route[i-1]), b=this.sim.getTile(route[i]);
       const dir=directionBetween(route[i-1],route[i]);
-      if(!a||!b||dir<0)continue;
+      if(!a||!b||dir<0){connected=false;continue;}
       const path=this.tileArt.edgePath(a,b,dir,this.sim.state.tiles);
-      path.forEach((p,j)=>j?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));
+      path.forEach((p,j)=>j||connected?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));
+      connected=true;
     }
     ctx.stroke();
     ctx.restore();

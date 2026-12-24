@@ -12,7 +12,8 @@ Read the design outlines, technical proposal, and accepted Prompt 01/02 reports.
 
 ## Design constraints
 
-- The technical proposal's initial target is approximately 6×6 or 8×8 pixels. Treat this as a target to evaluate, not an excuse to make the donkey unreadable.
+- **Playtest decision (24 Dec 2026):** all five native transporters render at 1.5× their previous width and height, about the same ground-contact anchor. Preserve this approved multiplier; the 6×6 or 8×8 initial target is a historical estimate, not a reason to shrink the current sprites. Measure rendered silhouettes at representative zooms rather than measuring transparent atlas cells.
+- Follow-up playtest (24 Dec 2026): the six-ink-pixel donkey was not identifiable. The new reference silhouette occupies 6×6 native pixels (19–22 opaque pixels), or 9×9 world pixels at the approved 1.5× multiplier. **Glen approved this donkey on 25 Dec 2026.** Preserve its exact frames and the visible ears/muzzle/legs. The runner, pack horse, horse cart and ox cart have subsequently been redrawn to this reference, without changing the common scale or road-contact anchor. See [fleet proportions](../evidence/fleet-proportions.md).
 - The donkey should be small relative to a hex, road and terrain features.
 - The visual scale must be evaluated at close, normal and overview zoom.
 - Clicking/selection hit bounds must be independent of the visible sprite dimensions.
@@ -24,7 +25,7 @@ Read the design outlines, technical proposal, and accepted Prompt 01/02 reports.
 ## Bounded implementation
 
 1. Measure the current donkey's rendered pixel bounds at the three requested zoom levels.
-2. Adjust the visible sprite footprint towards the documented target while retaining a recognisable donkey silhouette.
+2. Verify the new 6×6 native / 9×9 world-pixel donkey footprint at the approved 1.5× multiplier; retain a recognisable silhouette, and only recommend further changes with evidence and explicit design review.
 3. Keep a separate, usable hit area for selection.
 4. Align sprite orientation with travel direction.
 5. Sample movement along the shared road path geometry from Prompt 01.
@@ -44,7 +45,7 @@ Do not add new animation effects, new animals, wagons, vehicle classes or visual
 - [ ] Existing transporter classes, cargo presentations and vehicle-specific road restrictions remain intact.
 - [ ] Existing transport and rendering behaviour has no unrelated regressions.
 
-If the 6×6/8×8 target makes the donkey unrecognisable, show the evidence and recommend the smallest acceptable footprint. Do not silently choose a much larger size.
+If the approved 1.5× multiplier still makes the donkey unrecognisable, show the evidence and recommend a follow-up. Do not silently change the approved size.
 
 ## Evidence required
 

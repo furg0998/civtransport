@@ -58,5 +58,13 @@ A green build is necessary but not sufficient. A visually convincing screenshot 
 | 03 | Donkey scale and movement fidelity | The donkey and the road must look and behave like one coherent system. |
 | 04 | Independent donkey orders and multiple vehicles | Validate the core operational loop before broadening the simulation. |
 | 05 | Civilisation/economy assumptions and regression | Check that transport supports an independent civilisation without prematurely locking provisional values. |
+| 06 | Repeatable evidence and regression process | Establish deterministic fixtures and evidence before economic changes. |
+| 06a | [Transporter stamina and traffic recovery](06a-transporter-stamina.md) | Owner-directed extension, one bounded increment after the previous accepted stage. |
+| 06b | [Cargo lots, persistent provenance and station transfers](06b-cargo-lots-and-transfer-history.md) | Owner-directed extension, one bounded increment after the previous accepted stage. |
+| 06c | [Cargo-specific time and distance payment curves](06c-time-sensitive-delivery-payments.md) | Owner-directed extension, one bounded increment after the previous accepted stage. |
+| 06d | [Operating costs and financial reconciliation](06d-operating-cost-ledger.md) | Owner-directed extension, one bounded increment after the previous accepted stage. |
+| 06e | [Contextual cargo and profitability graphs](06e-cargo-and-profitability-graphs.md) | Owner-directed extension, one bounded increment after the previous accepted stage. |
+| 07 | River Barges & Wharves (existing placeholder; scope TBD) | Separate future transport mode; specific design requires approval. |
+| 08 | [Mechanical condition and reliability](08-mechanical-condition-and-reliability.md) | Later-era gate; not eligible until explicit owner approval and prior prerequisites. |
 
-Only move to the next prompt after the current increment has been reviewed and accepted.
+Only move to the next prompt after the current increment has been reviewed and accepted. The [endurance and delivery economics extension](../../outlines/05_transport_endurance_and_delivery_economics.md) is authoritative for the new qualitative direction. Its experimental values and candidate policies must be explicitly identified in each report. The tracker is the execution source of truth; do not skip the single NEXT row, and do not automatically advance to a gated/TBD stage.

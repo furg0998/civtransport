@@ -5,13 +5,21 @@
 
 The Canvas 2D game uses these sprites by default. All six terrain types have
 native art, with mountain pass topology enforced by both simulation and renderer.
-All five transport types also have native animated pixel sprites.
+All five transport types also have native animated pixel sprites, now drawn at 1.5×
+world scale. All seven occupied building kinds have native pixel sprites.
 Compare with `?art=legacy` for the original vector artwork, or
 `?terrainCache=off` for the direct pixel renderer without its overview cache.
-Use `?transport=legacy` to compare the old transport artwork while keeping pixel terrain.
+Use `?transport=legacy` to compare the old transport artwork while keeping pixel terrain,
+or `?buildings=legacy` to compare the original building artwork independently.
 All modes use the same gameplay restrictions.
 
 ## Preview
+- [Approved donkey and proportional fleet reference](previews/fleet_scale_reference.png)
+- [Fleet proportion playtest evidence](../../docs/evidence/fleet-proportions.md)
+- [Donkey before/after readability comparison](previews/donkey_readability.png)
+- [Donkey playtest evidence](../../docs/evidence/donkey-readability.md)
+- [Building sprite catalogue (14 sprites)](previews/building_catalogue.png)
+- [Building/transport size integration evidence](../../docs/evidence/art-buildings-integration.md)
 - [Animated fleet comparison (GIF)](previews/transport_fleet.gif)
 - [All 240 native transport frames](previews/transport_catalogue.png)
 - [Transport integration evidence](../../docs/evidence/art-00b-transport-integration.md)
@@ -83,13 +91,21 @@ The default world uses all atlas art, without any such fallback.
 
 ## Native transport sprites
 
-The five transport types use independently authored, deterministic sprites
+The five transport types use authored, deterministic sprites
 in `transport_art/`: runner, donkey, horse, horse cart and ox cart. Each has
 6 directions × 4 movement phases × 2 load states, for 240 frames total.
 Cells share a 16×16 transparent canvas and road-contact anchor (8,11);
-only the native opaque artwork is drawn, without enlarging the sprite.
-The donkey retains exactly six opaque pixels per frame. Larger horses
-and carts are sized proportionally. Generic pack/cargo colors distinguish
+the runtime draws the cell at 24×24 world pixels (1.5× in width and height)
+with nearest-neighbour sampling. The road-contact point is unchanged, and
+selection bounds scale with the silhouette. The donkey readability revision
+replaces the six-opaque-pixel icon with a 6×6 native silhouette (19–22 opaque
+pixels), rendered at 9×9 world pixels with the same anchor and multiplier.
+Glen approved this reference on 25 December 2026. The other four transporters
+are now drawn proportionally, with a narrow upright runner, a longer and taller
+pack horse, shared horse anatomy for the horse cart, and a broad, heavy ox
+wagon. The donkey frames are pixel-for-pixel unchanged. The cart sprites share
+chassis and wheel drawing helpers. See the [fleet scale reference](previews/fleet_scale_reference.png).
+Generic pack/cargo colors distinguish
 loaded from empty; individual food/wood/stone/mail art is not yet separate.
 
 The animation frame follows actual simulated travel progress through the
@@ -101,10 +117,27 @@ original vector transport without disabling the terrain atlas.
 The in-game Sprites button (or `?sprites=1`) previews the production atlas
 with all six directions, play/phase controls and equal zoom across types.
 
+## Building atlas
+
+Two authored variants for each occupied building kind: houses, city hall, farm,
+lumber camp, quarry, station and workshop (14 total). Stored in a single
+transparent 104×364 RGBA atlas with 52×52 cells and a common ground anchor
+(26,38). Drawn directly at world-pixel size. Variants are selected deterministically
+from tile coordinates and decor seed. The forest terrain art is unchanged;
+the lumber camp depicts an active wood gathering/stacking site.
+
+The renderer reads the existing projected road centerlines to choose an
+offset site for occupied tiles with roads. It does not modify roads, building
+ownership or simulation positions. In dense junctions a tall silhouette
+can still cover part of the road visually. City names and live resource
+stockpiles remain separate label overlays. Building sprite placement is cached
+per tile/road plan, but buildings are drawn outside the static terrain cache
+so construction completion appears immediately.
+
 ## Geometry / integration contract
 
 - Pointy-top radius 30 world-px; y scale 0.78; footprint 51.9615 × 46.8 px.
-- 64 × 96 RGBA terrain/road cells, anchor (32, 65); 16 × 16 live transporter cells, anchor (8, 11).
+- 64 × 96 RGBA terrain/road cells, anchor (32, 65); 16 × 16 live transporter source cells, anchor (8, 11), rendered at 1.5×; 52 × 52 native building cells, anchor (26,38).
 - Logical elevation remains 5.1923 px per tier. Art relief is separate from logical elevation.
 - Directions match `geometry.ts`: 0 E, 1 NE, 2 NW, 3 W, 4 SW, 5 SE; opposite = (i+3)%6.
 - Paths ending in `sprites/*.png` are **logical frame keys**: use the corresponding
@@ -132,6 +165,8 @@ python generate_tiles.py
 python validate_tiles.py
 python generate_transport.py
 python validate_transport.py
+python generate_buildings.py
+python validate_buildings.py
 ```
 
 From repository root:
@@ -144,9 +179,11 @@ npm run build
 # Optional: install Python Playwright and Chromium first.
 python artwork/00b/browser_smoke_v3.py
 python artwork/00b/browser_smoke_transport.py
+python artwork/00b/browser_smoke_buildings.py
+python artwork/00b/browser_smoke_donkey.py
 ```
 
 See the [v3 evidence](../../docs/evidence/art-00b-v3-integration.md) for
 test results and limitations. The generator and runtime share the same
 mountain access contract, which the asset validator checks against every
-mountain template. Building artwork remains the existing vector style. The earlier terrain/donkey previews and evidence remain historical.
+mountain template. The earlier terrain/donkey previews and evidence remain historical (before the 1.5× size adjustment and building artwork).

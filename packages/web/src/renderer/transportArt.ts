@@ -13,6 +13,8 @@ interface TransportCatalog {
 const data=catalog as unknown as TransportCatalog;
 const url=new URL('../../../../artwork/00b/atlases/transport.png',import.meta.url).href;
 const mod=(x:number,n:number)=>((x%n)+n)%n;
+/** Map-world size multiplier; applies to both axes about the road-contact anchor. */
+export const TRANSPORT_WORLD_SCALE=1.5;
 export type TransportAssetState='loading'|'ready'|'legacy'|'error';
 
 export function transportFrameRect(kind:VehicleKind,direction:number,loaded:boolean,phase:number):Rect {
@@ -34,10 +36,17 @@ export function transportPreviewPhase(kind:VehicleKind,timeSec:number,moving:boo
   return mod(Math.floor(timeSec*rates[kind]),data.phaseCount);
 }
 
-/** Conservative union over frame/direction/load silhouettes, in native world pixels. */
+/** Conservative union over frame/direction/load silhouettes, in scaled world pixels. */
 export function transportHitBounds(kind:VehicleKind):VehicleHitBounds {
   const [left,top,right,bottom]=data.kinds[kind].bounds;
-  return {halfW:Math.max(-left,right),top:Math.max(0,-top),bottom:Math.max(0,bottom)};
+  return {halfW:Math.max(-left,right)*TRANSPORT_WORLD_SCALE,top:Math.max(0,-top)*TRANSPORT_WORLD_SCALE,bottom:Math.max(0,bottom)*TRANSPORT_WORLD_SCALE};
+}
+
+/** Destination cell, at the same anchor for every animation frame and zoom. */
+export function transportDestinationRect(position:Point2D,magnification=1):Rect {
+  const scale=TRANSPORT_WORLD_SCALE*magnification;
+  const [ax,ay]=data.anchor,[w,h]=data.cell;
+  return [position.x-ax*scale,position.y-ay*scale,w*scale,h*scale];
 }
 
 export interface PixelTransportOptions {
@@ -60,7 +69,7 @@ export class TransportAtlas {
     if(!this.ready)return false;
     const {kind,position:p,direction,loaded,phase,selected=false,scale=1}=opts;
     const [sx,sy,w,h]=transportFrameRect(kind,direction,loaded,phase);
-    const [ax,ay]=data.anchor;
+    const [dx,dy,dw,dh]=transportDestinationRect(p,scale);
     if(selected){
       const bounds=transportHitBounds(kind);
       ctx.save();ctx.strokeStyle='#ffdf6b';ctx.lineWidth=1;
@@ -68,7 +77,7 @@ export class TransportAtlas {
       ctx.stroke();ctx.restore();
     }
     ctx.imageSmoothingEnabled=false;
-    ctx.drawImage(this.image!,sx,sy,w,h,p.x-ax*scale,p.y-ay*scale,w*scale,h*scale);
+    ctx.drawImage(this.image!,sx,sy,w,h,dx,dy,dw,dh);
     return true;
   }
 }
