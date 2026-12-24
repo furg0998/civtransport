@@ -3,9 +3,9 @@
 **Date:** 2026-12-25 AEDT  
 **Branch:** `chatgpt/prompt-01-road-geometry` / [PR #10](https://github.com/furg0998/civtransport/pull/10)  
 **Implementation commit:** [`c562b979b4e6aa43223a14bcf72c800b536e7cc05612311b4e9cf9bccbb5f92d`](https://github.com/furg0998/civtransport/commit/c562b979b4e6aa43223a14bcf72c800b536e7cc05612311b4e9cf9bccbb5f92d)  
-**Base:** main `b0bb21789dc20e234d3b7b82ce34a723a12dba58ad6713d60b966187c20656a8` (including the larger transporter/building art and endurance/cargo design extensions). Original PR branch had only its tracker start commit and was six commits behind main. Both histories are preserved. No changes merged to main.
+**Base:** main `b0bb21789dc20e234d3b7b82ce34a723a12dba58ad6713d60b966187c20656a8` (including the larger transporter/building art and endurance/cargo design extensions). Original PR branch had only its tracker start commit and was six commits behind main. Both histories are preserved. Merged to main in [`d06d9a2`](https://github.com/furg0998/civtransport/commit/d06d9a21f00d2099779cb50825ccfecd8659feb72c7d0a1859fcb9f655d0b8b8).
 
-**Disposition:** implementation and automated checks complete; **IN_PROGRESS pending visual runtime capture / review**. Do not begin Prompt 02.
+**Disposition:** **DONE — owner accepted and merged 2026-12-25.** Glen inspected the running game, was happy with the implementation and explicitly authorised merging PR #10. Automated checks passed in the implementation session. The independent browser screenshot/trace limitations below remain a historical evidence caveat; owner visual acceptance is recorded separately.
 
 ## Understanding and baseline audit
 
@@ -97,4 +97,4 @@ Inspect `docs/evidence/stage-01/native-*.jpg`, `fallback-*.jpg`, `route-frame-*.
 
 ## Next step
 
-Run the committed browser smoke harness in a working Chromium session, review the live screenshots/route frame sequence against the matrix and attach results in PR #10. Only then update the tracker to READY_FOR_REVIEW and seek independent review/owner acceptance. **Do not merge or start Prompt 02 yet.**
+Owner visual acceptance and merge supersede the earlier pending disposition. The committed browser harness remains available for supplemental screenshot/trace capture; it was not rerun or represented as passed. Prompt 02 is the next queued development increment, pending owner approval to start.
