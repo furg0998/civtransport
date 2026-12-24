@@ -30,6 +30,7 @@ import { drawHexBase, drawHexFeatureAndBuilding, drawHexRoads } from './terrainA
 import { drawVehicleSprite, getVehicleHitBounds } from './sprites.js';
 import { TileSystem, type TileArtStats } from './tileSystem.js';
 import { TerrainLayerCache } from './terrainCache.js';
+import { getTransportAtlas, transportHitBounds, transportMovementPhase, type TransportAtlas } from './transportArt.js';
 
 export const DEFAULT_ZOOM = 1.3;
 export const MIN_ZOOM = 0.45;
@@ -82,6 +83,7 @@ export class WorldCanvasRenderer {
   private ctx: CanvasRenderingContext2D;
   private sim: GameSimulation;
   public readonly tileArt: TileSystem;
+  public readonly transportArt: TransportAtlas;
   private readonly terrainCache: TerrainLayerCache;
   public camera: CameraState = { x: 0, y: 0, zoom: DEFAULT_ZOOM };
   public stats: RenderStats = { totalTiles: 0, visibleTiles: 0 };
@@ -99,6 +101,7 @@ export class WorldCanvasRenderer {
     this.sim = sim;
     const params=new URLSearchParams(window.location.search);
     this.tileArt = new TileSystem(params.get('art') !== 'legacy');
+    this.transportArt = getTransportAtlas(params.get('art') !== 'legacy' && params.get('transport') !== 'legacy');
     this.terrainCache=new TerrainLayerCache(params.get('terrainCache') !== 'off');
     this.setSortedTiles();
   }
@@ -175,8 +178,8 @@ export class WorldCanvasRenderer {
     for (const v of this.sim.state.vehicles) {
       const pos = this.vehicleScreenPositions.get(v.id);
       if (!pos) continue;
-      const bounds = this.tileArt.ready && v.kind === 'donkey'
-        ? { halfW: 4, top: 4, bottom: 2 }
+      const bounds = this.transportArt.ready
+        ? transportHitBounds(v.kind)
         : getVehicleHitBounds(v.kind);
       if (
         w.x < pos.x - bounds.halfW - pad ||
@@ -356,13 +359,14 @@ export class WorldCanvasRenderer {
 
     // Pass 5: Animated transporters
     this.vehicleScreenPositions.clear();
+    this.tileArt.stats.transportState=this.transportArt.state;
     for (const v of this.sim.state.vehicles) {
       const ta=this.sim.getTile(v.pos), tb=v.nextPos?this.sim.getTile(v.nextPos)??null:null;
       const dir=tb?directionBetween(v.pos,tb):v.facingDir;
       const selected=v.id===overlay.selectedVehicleId;
-      const pos=this.tileArt.ready&&ta?this.tileArt.sample(ta,tb,dir,v.edgeProgress,this.sim.state.tiles):undefined;
+      const pos=(this.tileArt.ready||this.transportArt.ready)&&ta?this.tileArt.sample(ta,tb,dir,v.edgeProgress,this.sim.state.tiles):undefined;
       let facing=v.facingDir;
-      if(pos&&ta&&tb&&dir>=0&&v.kind==='donkey'){
+      if(pos&&ta&&tb&&dir>=0&&this.transportArt.ready){
         const a=this.tileArt.sample(ta,tb,dir,Math.max(0,v.edgeProgress-.02),this.sim.state.tiles);
         const b=this.tileArt.sample(ta,tb,dir,Math.min(1,v.edgeProgress+.02),this.sim.state.tiles);
         let best=-Infinity;
@@ -371,9 +375,16 @@ export class WorldCanvasRenderer {
           if(dot>best){best=dot;facing=d;}
         }
       }
-      const wpos=pos&&this.tileArt.drawDonkey(ctx,v,pos,facing,timeSec,selected)
-        ? pos
-        : drawVehicleSprite(ctx,v,this.sim.state.tiles,timeSec,selected,pos);
+      const loaded=!!v.cargoKind&&v.cargoAmount>0;
+      const pixelDrawn=!!pos&&this.transportArt.draw(ctx,{kind:v.kind,position:pos,direction:facing,
+        loaded,phase:transportMovementPhase(v),selected});
+      if(pixelDrawn){
+        this.tileArt.stats.pixelTransporters++;
+        this.tileArt.stats.pixelTransportersByKind[v.kind]++;
+        if(loaded)this.tileArt.stats.loadedTransporters++;
+        if(v.kind==='donkey')this.tileArt.stats.tinyDonkeys++;
+      }
+      const wpos=pixelDrawn?pos!:drawVehicleSprite(ctx,v,this.sim.state.tiles,timeSec,selected,pos);
       this.vehicleScreenPositions.set(v.id,wpos);
     }
 

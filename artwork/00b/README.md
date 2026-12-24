@@ -5,11 +5,16 @@
 
 The Canvas 2D game uses these sprites by default. All six terrain types have
 native art, with mountain pass topology enforced by both simulation and renderer.
+All five transport types also have native animated pixel sprites.
 Compare with `?art=legacy` for the original vector artwork, or
 `?terrainCache=off` for the direct pixel renderer without its overview cache.
-Both modes use the same gameplay restrictions.
+Use `?transport=legacy` to compare the old transport artwork while keeping pixel terrain.
+All modes use the same gameplay restrictions.
 
 ## Preview
+- [Animated fleet comparison (GIF)](previews/transport_fleet.gif)
+- [All 240 native transport frames](previews/transport_catalogue.png)
+- [Transport integration evidence](../../docs/evidence/art-00b-transport-integration.md)
 
 - [New forest, hill, marsh and mountain artwork](previews/new_landforms.png)
 - [Actual game and performance evidence](../../docs/evidence/art-00b-v3-integration.md)
@@ -33,8 +38,9 @@ height-field rasterizer, not cropped or rescaled from the concept art.
 | River | 16 | Bridge; all 15 two-port water orientations plus gorge |
 
 There are 34 bases, 247 paired road overlays, 338 composable arm overlays,
-12 directional donkey frames (six directions × two walking frames) and
-631 frames in two texture atlases. All 64 road masks are supported for
+12 historical directional donkey frames (six directions × two walking frames) and
+631 frames in the original terrain/donkey catalog. The live renderer loads
+the terrain atlas and the separate 240-frame transport atlas described below. All 64 road masks are supported for
 plains, forest, hills, marsh and river, at their applicable surface grades.
 Parcels with a common opposite-edge route use a dedicated overlay. Other
 combinations use gently curved arms with a shared hub.
@@ -75,10 +81,30 @@ simulation rejects such masks. There is no save migration in this increment.
 Unusual river topology and missing atlases also use explicit legacy fallback.
 The default world uses all atlas art, without any such fallback.
 
+## Native transport sprites
+
+The five transport types use independently authored, deterministic sprites
+in `transport_art/`: runner, donkey, horse, horse cart and ox cart. Each has
+6 directions × 4 movement phases × 2 load states, for 240 frames total.
+Cells share a 16×16 transparent canvas and road-contact anchor (8,11);
+only the native opaque artwork is drawn, without enlarging the sprite.
+The donkey retains exactly six opaque pixels per frame. Larger horses
+and carts are sized proportionally. Generic pack/cargo colors distinguish
+loaded from empty; individual food/wood/stone/mail art is not yet separate.
+
+The animation frame follows actual simulated travel progress through the
+shared terrain paths. Idle, loading, unloading, paused and blocked vehicles
+do not walk in place. The renderer resolves a nearest six-way tangent
+from the projected road path, and hit bounds are derived from the native
+sprite silhouettes. The separate transport atlas can fall back to the
+original vector transport without disabling the terrain atlas.
+The in-game Sprites button (or `?sprites=1`) previews the production atlas
+with all six directions, play/phase controls and equal zoom across types.
+
 ## Geometry / integration contract
 
 - Pointy-top radius 30 world-px; y scale 0.78; footprint 51.9615 × 46.8 px.
-- 64 × 96 RGBA terrain/road cells, anchor (32, 65); 7 × 7 donkey cells, anchor (3, 4).
+- 64 × 96 RGBA terrain/road cells, anchor (32, 65); 16 × 16 live transporter cells, anchor (8, 11).
 - Logical elevation remains 5.1923 px per tier. Art relief is separate from logical elevation.
 - Directions match `geometry.ts`: 0 E, 1 NE, 2 NW, 3 W, 4 SW, 5 SE; opposite = (i+3)%6.
 - Paths ending in `sprites/*.png` are **logical frame keys**: use the corresponding
@@ -104,6 +130,8 @@ From this directory with Python 3 + Pillow:
 ```sh
 python generate_tiles.py
 python validate_tiles.py
+python generate_transport.py
+python validate_transport.py
 ```
 
 From repository root:
@@ -115,9 +143,10 @@ npm run typecheck
 npm run build
 # Optional: install Python Playwright and Chromium first.
 python artwork/00b/browser_smoke_v3.py
+python artwork/00b/browser_smoke_transport.py
 ```
 
 See the [v3 evidence](../../docs/evidence/art-00b-v3-integration.md) for
 test results and limitations. The generator and runtime share the same
 mountain access contract, which the asset validator checks against every
-mountain template. Building artwork remains the existing vector style.
+mountain template. Building artwork remains the existing vector style. The earlier terrain/donkey previews and evidence remain historical.

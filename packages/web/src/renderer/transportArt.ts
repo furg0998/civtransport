@@ -1,0 +1,79 @@
+import { type Vehicle, type VehicleKind } from '@civtransport/sim';
+import catalog from '../../../../artwork/00b/transport_manifest.json';
+import type { Point2D } from './geometry.js';
+import type { VehicleHitBounds } from './sprites.js';
+
+type Rect = [number,number,number,number];
+interface DirectionFrames { empty: Rect[]; loaded: Rect[] }
+interface TransportDefinition { label:string; cyclesPerHex:number; bounds:Rect; directions:DirectionFrames[] }
+interface TransportCatalog {
+  version:number; atlas:string; cell:[number,number]; anchor:[number,number];
+  directions:string[]; phaseCount:number; kinds:Record<VehicleKind,TransportDefinition>;
+}
+const data=catalog as unknown as TransportCatalog;
+const url=new URL('../../../../artwork/00b/atlases/transport.png',import.meta.url).href;
+const mod=(x:number,n:number)=>((x%n)+n)%n;
+export type TransportAssetState='loading'|'ready'|'legacy'|'error';
+
+export function transportFrameRect(kind:VehicleKind,direction:number,loaded:boolean,phase:number):Rect {
+  const directionFrames=data.kinds[kind].directions[mod(Math.trunc(direction),6)];
+  return (loaded?directionFrames.loaded:directionFrames.empty)[mod(Math.trunc(phase),data.phaseCount)];
+}
+
+/** Driven by actual travelled progress, not wall-clock time: pause, queues,
+ * loading and unloading do not walk in place. Integer cycles per edge keep
+ * the gait phase continuous over adjacent route segments. */
+export function transportMovementPhase(v:Pick<Vehicle,'kind'|'state'|'nextPos'|'routeIndex'|'edgeProgress'>):number {
+  if(!v.nextPos||(v.state!=='to_origin'&&v.state!=='to_destination'))return 0;
+  const progress=Math.max(0,Math.min(1,v.edgeProgress));
+  return mod(Math.floor((v.routeIndex+progress)*data.kinds[v.kind].cyclesPerHex*data.phaseCount),data.phaseCount);
+}
+export function transportPreviewPhase(kind:VehicleKind,timeSec:number,moving:boolean):number {
+  if(!moving)return 0;
+  const rates:Record<VehicleKind,number>={runner:12,donkey:8,horse:10,horse_cart:8,ox_cart:6};
+  return mod(Math.floor(timeSec*rates[kind]),data.phaseCount);
+}
+
+/** Conservative union over frame/direction/load silhouettes, in native world pixels. */
+export function transportHitBounds(kind:VehicleKind):VehicleHitBounds {
+  const [left,top,right,bottom]=data.kinds[kind].bounds;
+  return {halfW:Math.max(-left,right),top:Math.max(0,-top),bottom:Math.max(0,bottom)};
+}
+
+export interface PixelTransportOptions {
+  kind:VehicleKind; position:Point2D; direction:number; loaded:boolean; phase:number;
+  selected?:boolean; scale?:number;
+}
+
+export class TransportAtlas {
+  private image: HTMLImageElement | null=null;
+  public state:TransportAssetState='loading';
+  constructor(enabled:boolean){
+    if(!enabled){this.state='legacy';return;}
+    const image=new Image();
+    image.onload=()=>{this.image=image;this.state='ready';};
+    image.onerror=()=>{this.state='error';console.warn('Transport atlas unavailable; using legacy transporter art');};
+    image.src=url;
+  }
+  public get ready():boolean{return this.state==='ready'&&this.image!==null;}
+  public draw(ctx:CanvasRenderingContext2D,opts:PixelTransportOptions):boolean {
+    if(!this.ready)return false;
+    const {kind,position:p,direction,loaded,phase,selected=false,scale=1}=opts;
+    const [sx,sy,w,h]=transportFrameRect(kind,direction,loaded,phase);
+    const [ax,ay]=data.anchor;
+    if(selected){
+      const bounds=transportHitBounds(kind);
+      ctx.save();ctx.strokeStyle='#ffdf6b';ctx.lineWidth=1;
+      ctx.beginPath();ctx.ellipse(p.x,p.y,(bounds.halfW+2)*scale,Math.max(3,bounds.bottom+2)*scale,0,0,Math.PI*2);
+      ctx.stroke();ctx.restore();
+    }
+    ctx.imageSmoothingEnabled=false;
+    ctx.drawImage(this.image!,sx,sy,w,h,p.x-ax*scale,p.y-ay*scale,w*scale,h*scale);
+    return true;
+  }
+}
+let shared:TransportAtlas|undefined;
+/** The world and Sprite Viewer share exactly the same decoded atlas. */
+export function getTransportAtlas(enabled:boolean):TransportAtlas {
+  return enabled?(shared??=new TransportAtlas(true)):new TransportAtlas(false);
+}

@@ -1,6 +1,6 @@
 import {
   hasEdge, hexKey, hexNeighbor, isRoadMaskAllowed, listEdges, mountainTopology, oppositeDir,
-  type HexTile, type RoadSurface, type TerrainType, type Vehicle,
+  type HexTile, type RoadSurface, type TerrainType, type VehicleKind,
 } from '@civtransport/sim';
 import catalog from '../../../../artwork/00b/manifest.json';
 import {
@@ -31,7 +31,6 @@ interface TileCatalog {
   geometry: { canvas: Pixel; anchor: Pixel; edgeMidpoints: Pixel[] };
   terrain: TileArt[];
   spriteFrames: Record<string, SpriteFrame>;
-  donkey: { anchor: Pixel; directions: { direction: number; frames: string[] }[] };
 }
 const data = catalog as unknown as TileCatalog;
 const terrainById = new Map(data.terrain.map((t) => [t.id, t]));
@@ -50,10 +49,8 @@ for (const t of data.terrain) {
   riverByMask.set(mask, group);
 }
 const [anchorX, anchorY] = data.geometry.anchor;
-const [donkeyX, donkeyY] = data.donkey.anchor;
 const urls: Record<string, string> = {
   'atlases/terrain_and_roads.png': new URL('../../../../artwork/00b/atlases/terrain_and_roads.png', import.meta.url).href,
-  'atlases/donkeys.png': new URL('../../../../artwork/00b/atlases/donkeys.png', import.meta.url).href,
 };
 
 export interface TileRenderPlan {
@@ -180,16 +177,23 @@ export interface TileArtStats {
   legacyTiles: number;
   mountainFallbacks: number;
   riverFallbacks: number;
+  /** Retained for the historical smoke harness; current transport counts are generic. */
   tinyDonkeys: number;
+  transportState: 'loading' | 'ready' | 'legacy' | 'error';
+  pixelTransporters: number;
+  loadedTransporters: number;
+  pixelTransportersByKind: Record<VehicleKind,number>;
   terrainCache: 'off' | 'hit' | 'rebuild' | 'oversize';
 }
-const DEFAULT_STATS: TileArtStats={assetState:'loading',atlasTiles:0,atlasRoadTiles:0,legacyTiles:0,mountainFallbacks:0,riverFallbacks:0,tinyDonkeys:0,terrainCache:'off'};
+const defaultStats=():TileArtStats=>({assetState:'loading',atlasTiles:0,atlasRoadTiles:0,legacyTiles:0,mountainFallbacks:0,riverFallbacks:0,
+  tinyDonkeys:0,transportState:'loading',pixelTransporters:0,loadedTransporters:0,
+  pixelTransportersByKind:{runner:0,donkey:0,horse:0,horse_cart:0,ox_cart:0},terrainCache:'off'});
 
 interface CachedPlan { terrain: HexTile['terrain']; mask: number; surface: RoadSurface; seed: number; elevation: number; ports: number; plan:TileRenderPlan }
 export class TileSystem {
   private images = new Map<string,HTMLImageElement>();
   private cache = new WeakMap<HexTile,CachedPlan>();
-  public stats: TileArtStats={...DEFAULT_STATS};
+  public stats: TileArtStats=defaultStats();
   constructor(enabled: boolean) {
     if (!enabled) { this.stats.assetState='legacy';return; }
     void Promise.all(Object.entries(urls).map(([key,url])=>new Promise<void>((resolve,reject)=>{
@@ -202,7 +206,7 @@ export class TileSystem {
     });
   }
   public get ready(): boolean {return this.stats.assetState==='ready';}
-  public resetFrame(): void {this.stats={...DEFAULT_STATS,assetState:this.stats.assetState};}
+  public resetFrame(): void {this.stats={...defaultStats(),assetState:this.stats.assetState};}
   public plan(tile:HexTile,tiles:Map<string,HexTile>):TileRenderPlan {
     if (!this.ready) return legacyPlan(tile,'legacy-terrain');
     const ports=tile.terrain==='river'?riverPortMask(tile,tiles):0;
@@ -304,14 +308,5 @@ export class TileSystem {
       stroke(border,outer);stroke(fill,inner);
     }
     ctx.restore();
-  }
-  public drawDonkey(ctx:CanvasRenderingContext2D,v:Vehicle,p:Point2D,d:number,timeSec:number,selected:boolean):boolean {
-    if(!this.ready||v.kind!=='donkey')return false;
-    const dir=mod(d,6);
-    const moving=v.state==='to_origin'||v.state==='to_destination';
-    const frame=moving?Math.floor(timeSec*8)%2:0;
-    const key=data.donkey.directions[dir].frames[frame];
-    if(selected){ctx.save();ctx.strokeStyle='#ffdf6b';ctx.lineWidth=1;ctx.beginPath();ctx.ellipse(p.x,p.y,5,3,0,0,Math.PI*2);ctx.stroke();ctx.restore();}
-    this.drawFrame(ctx,key,p.x,p.y,donkeyX,donkeyY);this.stats.tinyDonkeys++;return true;
   }
 }
