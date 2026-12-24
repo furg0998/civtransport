@@ -20,11 +20,8 @@ jobs:
   deploy:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-        with:
-          # local repo is SHA-256 object format; fetching the raw commit SHA
-          # fails ("couldn't find remote ref"), so fetch the branch ref instead
-          ref: ${{ github.ref_name }}
+      # v6+ required: detects the repo's SHA-256 object format and inits accordingly (v4 fails)
+      - uses: actions/checkout@v6
 
       - uses: actions/setup-node@v4
         with:
