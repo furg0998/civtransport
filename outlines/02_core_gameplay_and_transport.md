@@ -116,3 +116,7 @@ automatically obsolete.
 -   How do roads, bridges and other infrastructure connect across tile
     boundaries?
 -   What are the exact vehicle-terrain compatibility rules?
+
+## 8. Owner-directed endurance and delivery economy extension (2026-12-24)
+
+The directional decisions on stamina, recovery, useful delivery distance, elapsed-time-sensitive cargo payments and persistent relay history are now recorded in [Transport endurance, cargo timing and profitability](05_transport_endurance_and_delivery_economics.md). This resolves the earlier open payment-direction question (quantity, distance and elapsed time), not the exact balance or contract/waypoint questions. Donkeys and ox carts are steady, runners tire quickly, and pack horses have longer endurance. Mechanical condition/reliability is a future extension. Current delivery and road rules remain in force until the relevant reviewed implementation stage.

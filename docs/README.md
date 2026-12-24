@@ -11,6 +11,11 @@ Logical documentation for each exploration branch of the initial tech demo, desi
 - [Branch 4 — Minimal Contextual UI & Tile Interaction](04-contextual-ui.md)
 - [Branch 5 — Transport Orders & A* Pathfinding](05-transport-orders-and-pathfinding.md)
 
+## Planned design and development
+
+- [Transport endurance, cargo timing and profitability](../outlines/05_transport_endurance_and_delivery_economics.md)
+- [Incremental Devin prompts and tracker](prompts/README.md)
+
 ## Quickstart
 
 ```bash
