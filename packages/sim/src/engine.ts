@@ -45,6 +45,13 @@ export interface ActionResult {
   cost?: number;
 }
 
+/** A read-only quote against the current network. Valid routes can still be unaffordable. */
+export interface RoadRoutePreview extends ActionResult {
+  valid: boolean;
+  cost: number;
+  tiles: Map<string, HexTile>;
+}
+
 export class GameSimulation {
   public state: SimState;
   private stepAccumulator = 0;
@@ -144,6 +151,12 @@ export class GameSimulation {
     const ta = this.getTile(from);
     const tb = this.getTile(to);
     if (!ta || !tb) return { ok: false, reason: 'Tile out of bounds' };
+    return this.checkRoadSegment(ta, tb, dir, requestedSurface);
+  }
+
+  private checkRoadSegment(
+    ta: HexTile, tb: HexTile, dir: number, requestedSurface?: BuildableRoadSurface
+  ): ActionResult {
     const accessReason = mountainConnectionReason(ta, dir) ??
       mountainConnectionReason(tb, oppositeDir(dir));
     if (accessReason) return { ok: false, reason: accessReason };
@@ -168,7 +181,7 @@ export class GameSimulation {
       }
     }
 
-    const cost = this.getRoadSegmentCost(from, to, requestedSurface);
+    const cost = this.roadSegmentCost(ta, tb, dir, requestedSurface);
     return { ok: true, cost };
   }
 
@@ -182,6 +195,12 @@ export class GameSimulation {
     const ta = this.getTile(from);
     const tb = this.getTile(to);
     if (!ta || !tb) return Infinity;
+    return this.roadSegmentCost(ta, tb, dir, requestedSurface);
+  }
+
+  private roadSegmentCost(
+    ta: HexTile, tb: HexTile, dir: number, requestedSurface?: BuildableRoadSurface
+  ): number {
     if (mountainConnectionReason(ta, dir) || mountainConnectionReason(tb, oppositeDir(dir))) return Infinity;
     if (hasEdge(ta.roadMask, dir) && hasEdge(tb.roadMask, oppositeDir(dir))) {
       return 0;
@@ -247,6 +266,15 @@ export class GameSimulation {
       this.state.metrics.totalInfrastructureSpent += cost;
     }
 
+    this.applyRoadSegment(ta, tb, dir, freePublic, requestedSurface);
+    if (!freePublic) this.cancelSupersededRoadProjects(from, to);
+    this.repathBlockedVehicles();
+    return { ok: true, cost };
+  }
+
+  private applyRoadSegment(
+    ta: HexTile, tb: HexTile, dir: number, freePublic: boolean, requestedSurface?: BuildableRoadSurface
+  ): void {
     const taHadRoad = ta.roadMask !== 0;
     const tbHadRoad = tb.roadMask !== 0;
 
@@ -263,24 +291,84 @@ export class GameSimulation {
     };
     assignSurface(ta, taHadRoad);
     assignSurface(tb, tbHadRoad);
+  }
 
-    if (!freePublic) {
-      for (const c of this.state.cities) {
-        const p = c.activeProject;
-        if (
-          p &&
-          p.kind === 'public_road' &&
-          p.roadFromCoord &&
-          ((hexEquals(p.roadFromCoord, from) && hexEquals(p.targetCoord, to)) ||
-            (hexEquals(p.roadFromCoord, to) && hexEquals(p.targetCoord, from)))
-        ) {
-          c.activeProject = null;
-        }
+  private cancelSupersededRoadProjects(from: HexCoord, to: HexCoord): void {
+    for (const c of this.state.cities) {
+      const p = c.activeProject;
+      if (
+        p && p.kind === 'public_road' && p.roadFromCoord &&
+        ((hexEquals(p.roadFromCoord, from) && hexEquals(p.targetCoord, to)) ||
+          (hexEquals(p.roadFromCoord, to) && hexEquals(p.targetCoord, from)))
+      ) {
+        c.activeProject = null;
       }
     }
+  }
 
+  /** Simulate the entire chain on copies of touched tiles, in click order.
+   * Reuse the single-edge rules, including accumulated mountain masks and costs. */
+  public previewRoadRoute(path: readonly HexCoord[], surface?: BuildableRoadSurface): RoadRoutePreview {
+    const tiles = new Map<string, HexTile>();
+    const copyTile = (coord: HexCoord): HexTile | undefined => {
+      const key = hexKey(coord);
+      const found = tiles.get(key);
+      if (found) return found;
+      const original = this.getTile(coord);
+      if (!original) return undefined;
+      const copy = { ...original, stockpile: { ...original.stockpile }, productionRate: { ...original.productionRate } };
+      tiles.set(key, copy);
+      return copy;
+    };
+    const invalid = (reason: string): RoadRoutePreview => ({
+      ok: false, valid: false, reason, cost: 0, tiles: new Map(),
+    });
+    if (!path.length || !copyTile(path[0])) return invalid('Select a start tile');
+    let cost = 0;
+    for (let i = 1; i < path.length; i++) {
+      const dir = directionBetween(path[i - 1], path[i]);
+      if (dir === -1) return invalid('Select an adjacent hex');
+      const a = copyTile(path[i - 1]), b = copyTile(path[i]);
+      if (!a || !b) return invalid('Tile out of bounds');
+      const check = this.checkRoadSegment(a, b, dir, surface);
+      if (!check.ok) return invalid(check.reason ?? 'Blocked');
+      const segmentCost = check.cost ?? 0;
+      cost += segmentCost;
+      if (segmentCost > 0) this.applyRoadSegment(a, b, dir, false, surface);
+    }
+    const ok = this.state.playerMoney >= cost;
+    return { ok, valid: true, cost, tiles,
+      reason: ok ? undefined : `Need $${cost} total (have $${Math.floor(this.state.playerMoney)})` };
+  }
+
+  /** Revalidate every edge and the full price before modifying any live tile.
+   * expectedCost is the last quoted total accepted by the player. */
+  public buildRoadRoute(path: readonly HexCoord[], surface: BuildableRoadSurface, expectedCost: number): ActionResult {
+    if (path.length < 2) return { ok: false, reason: 'Select at least two adjacent hexes' };
+    const plan = this.previewRoadRoute(path, surface);
+    if (!plan.ok) return { ok: false, reason: plan.reason, cost: plan.cost };
+    if (plan.cost !== expectedCost) {
+      return { ok: false, reason: 'Road cost changed — review the new total', cost: plan.cost };
+    }
+    if (plan.cost === 0) return { ok: true, cost: 0 };
+    // Identify newly purchased links before applying the projected masks.
+    for (let i = 1; i < path.length; i++) {
+      const a = this.getTile(path[i - 1])!, b = this.getTile(path[i])!;
+      const d = directionBetween(a, b);
+      if (!hasEdge(a.roadMask, d) || !hasEdge(b.roadMask, oppositeDir(d))) {
+        this.cancelSupersededRoadProjects(a, b);
+      }
+    }
+    for (const projected of plan.tiles.values()) {
+      const tile = this.getTile(projected)!;
+      tile.roadMask = projected.roadMask;
+      tile.roadSurface = projected.roadSurface;
+      tile.roadOwner = projected.roadOwner;
+    }
+    this.state.playerMoney -= plan.cost;
+    this.state.metrics.totalInfrastructureSpent += plan.cost;
     this.repathBlockedVehicles();
-    return { ok: true, cost };
+    return { ok: true, cost: plan.cost };
   }
 
   public upgradeRoad(coord: HexCoord, targetSurface: 'dirt' | 'cobble'): ActionResult {

@@ -2,6 +2,7 @@
 import json, math
 from pathlib import Path
 from PIL import Image
+from road_centerline import missing_centreline_pixels
 root=Path(__file__).parent
 m=json.loads((root/'manifest.json').read_text())
 g=m['geometry']; assert g['radius']==30 and g['yScale']==.78
@@ -33,6 +34,7 @@ for t in m['terrain']:
         assert set(r['overlays'])=={'plains':{'trail','dirt','cobble'},'forest':{'trail','dirt','cobble'},'hills':{'trail','dirt','cobble'},'marsh':{'trail','cobble'},'mountain':{'trail','cobble'},'river':{'bridge'}}[t['terrain']]
         for tier,key in r['overlays'].items():
             im=frame(key);assert im.size==(64,96)
+            assert missing_centreline_pixels(im,path)==0,(key,'invisible centreline')
             alpha=im.getchannel('A')
             for point in (path[0],path[-1]):
                 # Actual overlay ink must come within 2 pixels of each port.
@@ -46,6 +48,7 @@ for t in m['terrain']:
         assert math.dist(point,g['edgeMidpoints'][arm['edge']])<.002
         for tier,key in arm['overlays'].items():
             im=frame(key);assert im.size==(64,96)
+            assert missing_centreline_pixels(im,arm['centerline'])==0,(key,'invisible centreline')
             alpha=im.getchannel('A')
             x,y=point
             assert any(alpha.getpixel((i,j)) for i in range(max(0,round(x)-2),min(64,round(x)+3)) for j in range(max(0,round(y)-2),min(96,round(y)+3))), (key,point)

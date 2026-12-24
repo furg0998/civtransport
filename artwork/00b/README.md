@@ -20,8 +20,9 @@ All modes use the same gameplay restrictions.
 - [Donkey playtest evidence](../../docs/evidence/donkey-readability.md)
 - [Building sprite catalogue (14 sprites)](previews/building_catalogue.png)
 - [Building/transport size integration evidence](../../docs/evidence/art-buildings-integration.md)
+- [Runner artwork in motion (GIF)](previews/runner.gif) — original Piskel animation by the project owner's son.
 - [Animated fleet comparison (GIF)](previews/transport_fleet.gif)
-- [All 240 native transport frames](previews/transport_catalogue.png)
+- [All 240 native transport frame slots](previews/transport_catalogue.png)
 - [Transport integration evidence](../../docs/evidence/art-00b-transport-integration.md)
 
 - [New forest, hill, marsh and mountain artwork](previews/new_landforms.png)
@@ -107,6 +108,15 @@ wagon. The donkey frames are pixel-for-pixel unchanged. The cart sprites share
 chassis and wheel drawing helpers. See the [fleet scale reference](previews/fleet_scale_reference.png).
 Generic pack/cargo colors distinguish
 loaded from empty; individual food/wood/stone/mail art is not yet separate.
+
+The runner uses the original four-frame Piskel artwork supplied by the project
+owner's son, retained in `transport_art/runner.piskel`. Its unused 32×32 canvas
+is cropped with a common 5×7 bounding box and aligned to the existing ground
+anchor, with no scaling or recolouring. East/NE/SE share the right-facing
+profile; west/NW/SW share its mirror. A small satchel is added in transparent
+pixels only for loaded frames. The Sprite Viewer plays this gait at the source
+7 FPS; map animation retains the progress-based timing. The 48 runner slots
+contain 16 unique images; the other four transporters remain unchanged.
 
 The animation frame follows actual simulated travel progress through the
 shared terrain paths. Idle, loading, unloading, paused and blocked vehicles

@@ -2,6 +2,7 @@
 Requires Pillow; draws at native resolution, never resamples source artwork.
 """
 from PIL import Image, ImageDraw
+from road_centerline import ensure_centreline
 import math, random, json
 from pathlib import Path
 ROOT=Path(__file__).parent
@@ -275,7 +276,7 @@ def overlay(s,fields,path,tier):
             c=col[0 if dist>1.25 else 2 if v>.7 else 1]
         else:c=col[0 if dist>.75 else 2 if v>.67 else 1]
         d.point((sx,sy),fill=c)
-    return im
+    return ensure_centreline(im,render_path(s,path),tier)
 def save(im,name):
     im.save(OUT/(name+'.png'),optimize=True)
     return 'sprites/'+name+'.png'

@@ -115,6 +115,20 @@ def main():
                 animated.append(gif)
     animated[0].save(ROOT/'previews/transport_fleet.gif',save_all=True,append_images=animated[1:],
                      duration=150,loop=0,optimize=True)
+    # Small direct preview at the supplied runner's original 7 FPS.
+    runner_frames=[]
+    for phase in range(PHASES):
+        preview=Image.new('RGB',(288,144),'#80974e')
+        draw=ImageDraw.Draw(preview)
+        draw.rectangle((0,91,288,109),fill='#b99b66')
+        for column,x in enumerate((phase*16,(phase+4)*16)):
+            sprite=atlas.crop((x,0,x+16,16)).resize((144,144),Image.Resampling.NEAREST)
+            preview.paste(sprite,(column*144,0),sprite)
+        draw.text((8,8),'Empty',fill='white')
+        draw.text((152,8),'Loaded',fill='white')
+        runner_frames.append(preview)
+    runner_frames[0].save(ROOT/'previews/runner.gif',save_all=True,
+                          append_images=runner_frames[1:],duration=[140,140,150,140],loop=0,optimize=True)
     print(f'Generated {len(KINDS)*6*2*PHASES} frames: {atlas.width}x{atlas.height}')
 
 if __name__=='__main__':main()

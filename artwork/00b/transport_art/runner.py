@@ -1,57 +1,62 @@
-"""Original native pixel courier proportioned against the six-pixel donkey."""
-from PIL import Image, ImageColor
+"""Import the original four-frame Piskel runner supplied by the project owner's son.
 
-CANVAS=(16,16)
-ANCHOR=(8,11)
-COLORS={
-    "C":"#c76344","c":"#8f3d32", "s":"#d6aa7f","S":"#efc78f",
-    "B":"#5195b3","b":"#326d8b","d":"#294e66",
-    "t":"#927152","r":"#6c5039","f":"#5b4334","o":"#3e3129",
-    "p":"#a16b41","P":"#e1b975",
-}
-# A red cap, lit/shaded face, blue tunic, brown trousers and two legs.
-# Three projected views, mirrored to the remaining directions. The
-# runner is upright and narrow, a little taller than the donkey ears.
-TORSO={
-    "E":[(-1,-6,"cCC"),(-1,-5,"sSS"),(-1,-4,"dBb"),(-1,-3,"bBb"),(-1,-2,"rt")],
-    "NE":[(-1,-6,"cCc"),(-1,-5,"ssS"),(-1,-4,"dbB"),(-1,-3,"dbb"),(-1,-2,"rt")],
-    "SE":[(-1,-6,"cCC"),(-1,-5,"sSS"),(-1,-4,"bBB"),(-1,-3,"bBd"),(-1,-2,"tr")],
-}
-# All gait phases keep the same body/anchor; swing arms and planted feet
-# describe running in place in the gait preview and movement on the map.
-LIMBS={
-    "E":[
-        [(-1,-1,"r"),(-2,0,"o"),(1,-1,"t"),(2,0,"f"),(-2,-3,"d"),(2,-4,"S")],
-        [(0,-1,"t"),(0,0,"f"),(-1,-1,"r"),(-2,-1,"o"),(-2,-4,"s"),(2,-3,"b")],
-        [(1,-1,"r"),(2,0,"o"),(-1,-1,"t"),(-2,0,"f"),(-2,-4,"S"),(2,-3,"d")],
-        [(0,-1,"r"),(0,0,"o"),(1,-1,"t"),(2,-1,"f"),(-2,-3,"b"),(2,-4,"s")],
-    ],
-    "NE":[
-        [(-1,-1,"r"),(-2,0,"o"),(1,-2,"t"),(2,-1,"f"),(-2,-3,"d"),(2,-4,"s")],
-        [(0,-1,"t"),(0,0,"f"),(-1,-1,"r"),(-2,-1,"o"),(-2,-4,"s"),(1,-3,"B")],
-        [(1,-2,"r"),(2,-1,"o"),(-1,-1,"t"),(-2,0,"f"),(-2,-4,"b"),(2,-3,"s")],
-        [(0,-1,"r"),(0,0,"o"),(1,-2,"t"),(2,-2,"f"),(-2,-3,"s"),(2,-4,"b")],
-    ],
-    "SE":[
-        [(-1,-2,"r"),(-2,-1,"o"),(1,-1,"t"),(2,0,"f"),(-2,-4,"d"),(2,-3,"S")],
-        [(0,-1,"t"),(0,0,"f"),(-1,-2,"r"),(-2,-2,"o"),(-2,-3,"S"),(2,-4,"b")],
-        [(1,-1,"r"),(2,0,"o"),(-1,-2,"t"),(-2,-1,"f"),(-2,-3,"b"),(2,-4,"S")],
-        [(0,-1,"r"),(0,0,"o"),(1,-1,"t"),(2,-1,"f"),(-2,-4,"S"),(2,-3,"b")],
-    ],
-}
+Native source pixels are retained exactly. The source is a side view; the
+six hex directions reuse the appropriate right/left-facing profile. Loaded
+frames add a small satchel only in otherwise transparent pixels.
+"""
+from pathlib import Path
+from functools import lru_cache
+import base64
+import io
+import json
+from PIL import Image
 
-def render(direction,frame,loaded):
+CANVAS = (16, 16)
+ANCHOR = (8, 11)
+SOURCE = Path(__file__).with_suffix('.piskel')
+
+
+@lru_cache(maxsize=1)
+def source_frames():
+    piskel = json.loads(SOURCE.read_text())['piskel']
+    width, height = piskel['width'], piskel['height']
+    layer, = map(json.loads, piskel['layers'])
+    frames = {}
+    for chunk in layer['chunks']:
+        sheet = Image.open(io.BytesIO(base64.b64decode(chunk['base64PNG'].split(',', 1)[1]))).convert('RGBA')
+        for x, column in enumerate(chunk['layout']):
+            for y, index in enumerate(column):
+                if index >= 0:
+                    frames[index] = sheet.crop((x*width, y*height, (x+1)*width, (y+1)*height))
+    assert set(frames) == set(range(4))
+    boxes = [frame.getbbox() for frame in frames.values()]
+    # Use the union, not per-frame cropping: the body and ground anchor
+    # must not shift when a limb moves.
+    crop = (min(b[0] for b in boxes), min(b[1] for b in boxes),
+            max(b[2] for b in boxes), max(b[3] for b in boxes))
+    return tuple(frames[i].crop(crop) for i in range(4))
+
+
+def render(direction, frame, loaded):
     if direction not in range(6) or frame not in range(4):
-        raise ValueError("direction must be 0..5 and frame must be 0..3")
-    pose=("E","NE","NE","E","SE","SE")[direction]
-    mirror=-1 if direction in (2,3,4) else 1
-    im=Image.new("RGBA",CANVAS)
-    def p(x,y,c):
-        im.putpixel((ANCHOR[0]+mirror*x,ANCHOR[1]+y),ImageColor.getcolor(COLORS[c],"RGBA"))
-    # Far limbs behind the torso.
-    for x,y,c in LIMBS[pose][frame]:p(x,y,c)
-    for x,y,row in TORSO[pose]:
-        for i,c in enumerate(row):p(x+i,y,c)
+        raise ValueError('direction must be 0..5 and frame must be 0..3')
+    sprite = source_frames()[frame]
+    image = Image.new('RGBA', CANVAS)
+    left = ANCHOR[0] - sprite.width // 2
+    top = ANCHOR[1] - sprite.height + 1
+    image.paste(sprite, (left, top))
     if loaded:
-        p(-2,-4,"P");p(-2,-3,"p");p(-1,-3,"p");p(0,-4,"p")
-    return im
+        for dx, dy, color in [(-3,-3,(168,116,64,255)), (-3,-2,(105,68,39,255)),
+                              (-2,-3,(216,175,108,255)), (-2,-2,(132,85,45,255))]:
+            pos = (ANCHOR[0]+dx, ANCHOR[1]+dy)
+            if image.getpixel(pos)[3] == 0:
+                image.putpixel(pos,color)
+    if direction in (2,3,4):
+        # Reflect about the fixed ground anchor (x=8), rather than the
+        # even-sized cell centre (x=7.5).
+        mirrored = Image.new('RGBA', CANVAS)
+        for y in range(CANVAS[1]):
+            for x in range(1,CANVAS[0]):
+                mirrored.putpixel((2*ANCHOR[0]-x,y),image.getpixel((x,y)))
+        image = mirrored
+    return image

@@ -1,12 +1,8 @@
 import {
-  directionBetween,
-  hexKey,
-  type HexTile,
   type ResourceKind,
   type Vehicle,
   type VehicleKind,
 } from '@civtransport/sim';
-import { sampleVehicleWorldPos } from './geometry.js';
 
 export interface TransporterSpriteOptions {
   kind: VehicleKind;
@@ -47,21 +43,10 @@ const OUTLINE = '#231811';
 export function drawVehicleSprite(
   ctx: CanvasRenderingContext2D,
   vehicle: Vehicle,
-  tiles: Map<string, HexTile>,
   timeSec: number,
   isSelected: boolean,
-  positionOverride?: { x: number; y: number },
+  pos: { x: number; y: number },
 ): { x: number; y: number } {
-  const tileA = tiles.get(hexKey(vehicle.pos));
-  if (!tileA) return { x: 0, y: 0 };
-
-  const tileB = vehicle.nextPos ? tiles.get(hexKey(vehicle.nextPos)) ?? null : null;
-  const dir =
-    tileB && vehicle.nextPos
-      ? directionBetween(vehicle.pos, vehicle.nextPos)
-      : vehicle.facingDir;
-
-  const pos = positionOverride ?? sampleVehicleWorldPos(tileA, tileB, dir, vehicle.edgeProgress);
   const isMoving = vehicle.state === 'to_origin' || vehicle.state === 'to_destination';
   const facingLeft = vehicle.facingDir === 2 || vehicle.facingDir === 3 || vehicle.facingDir === 4;
   const activeCargo = vehicle.cargoKind && vehicle.cargoAmount > 0 ? vehicle.cargoKind : null;
