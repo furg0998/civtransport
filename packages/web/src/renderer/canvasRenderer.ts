@@ -280,7 +280,7 @@ export class WorldCanvasRenderer {
     for (let i=0; i<visibleTiles.length; i++) {
       const tile=visibleTiles[i], plan=plans[i];
       if (plan.template) this.tileArt.drawSeams(ctx,tile,plan,this.sim.state.tiles);
-      else drawHexRoads(ctx,tile,this.sim.state.tiles);
+      else if(tile.terrain!=='mountain') drawHexRoads(ctx,tile,this.tileArt.roadPaths(tile,this.sim.state.tiles));
     }
 
     }
@@ -303,6 +303,7 @@ export class WorldCanvasRenderer {
       const tile=visibleTiles[i];
       const placement=this.buildingArt.ready?this.buildingArt.placement(tile,plans[i]):null;
       drawHexFeatureAndBuilding(ctx, tile, timeSec, this.sim.state.cities, this.sim.state.tiles, !!plans[i].template, !!placement);
+      if(!plans[i].template&&tile.terrain==='mountain')drawHexRoads(ctx,tile,this.tileArt.roadPaths(tile,this.sim.state.tiles));
       if (placement) {
         this.buildingArt.draw(ctx,placement);
         this.tileArt.stats.pixelBuildings++;
@@ -380,7 +381,8 @@ export class WorldCanvasRenderer {
       const ta=this.sim.getTile(v.pos), tb=v.nextPos?this.sim.getTile(v.nextPos)??null:null;
       const dir=tb?directionBetween(v.pos,tb):v.facingDir;
       const selected=v.id===overlay.selectedVehicleId;
-      const pos=(this.tileArt.ready||this.transportArt.ready)&&ta?this.tileArt.sample(ta,tb,dir,v.edgeProgress,this.sim.state.tiles):undefined;
+      if(!ta)continue;
+      const pos=this.tileArt.sample(ta,tb,dir,v.edgeProgress,this.sim.state.tiles);
       let facing=v.facingDir;
       if(pos&&ta&&tb&&dir>=0&&this.transportArt.ready){
         const a=this.tileArt.sample(ta,tb,dir,Math.max(0,v.edgeProgress-.02),this.sim.state.tiles);
@@ -400,7 +402,7 @@ export class WorldCanvasRenderer {
         if(loaded)this.tileArt.stats.loadedTransporters++;
         if(v.kind==='donkey')this.tileArt.stats.tinyDonkeys++;
       }
-      const wpos=pixelDrawn?pos!:drawVehicleSprite(ctx,v,this.sim.state.tiles,timeSec,selected,pos);
+      const wpos=pixelDrawn?pos!:drawVehicleSprite(ctx,v,timeSec,selected,pos);
       this.vehicleScreenPositions.set(v.id,wpos);
     }
 
@@ -622,12 +624,14 @@ export class WorldCanvasRenderer {
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
     ctx.beginPath();
+    let connected=false;
     for (let i=1; i<route.length; i++) {
       const a=this.sim.getTile(route[i-1]), b=this.sim.getTile(route[i]);
       const dir=directionBetween(route[i-1],route[i]);
-      if(!a||!b||dir<0)continue;
+      if(!a||!b||dir<0){connected=false;continue;}
       const path=this.tileArt.edgePath(a,b,dir,this.sim.state.tiles);
-      path.forEach((p,j)=>j?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));
+      path.forEach((p,j)=>j||connected?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));
+      connected=true;
     }
     ctx.stroke();
     ctx.restore();

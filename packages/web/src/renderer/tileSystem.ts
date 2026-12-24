@@ -4,8 +4,8 @@ import {
 } from '@civtransport/sim';
 import catalog from '../../../../artwork/00b/manifest.json';
 import {
-  ELEVATION_PX, evalQuadBezier, getRoadCurveControl, getRoadHub,
-  hexCorners, hexEdgeMidpoint, hexToWorld, HEX_RADIUS, type Point2D,
+  ELEVATION_PX, legacyRoadArm, getRoadHub,
+  hexCorners, hexToWorld, HEX_RADIUS, type Point2D,
 } from './geometry.js';
 
 type Pixel = [number, number];
@@ -69,7 +69,10 @@ function maskFor(dirs: number[]): number { return dirs.reduce((mask, d) => mask 
 function legacyPlan(tile: HexTile, reason: TileRenderPlan['fallbackReason']): TileRenderPlan {
   const center = hexToWorld(tile.q, tile.r, tile.elevation);
   const hub = getRoadHub(tile);
-  return { template: null, roadOverlays: [], arms: {}, hub: {x: hub.x-center.x, y:hub.y-center.y}, fallbackReason: reason };
+  const localHub={x:hub.x-center.x,y:hub.y-center.y};
+  const arms:TileRenderPlan['arms']={};
+  for(const d of listEdges(tile.roadMask))arms[d]=legacyRoadArm(tile,localHub,d);
+  return { template: null, roadOverlays: [], arms, hub:localHub, fallbackReason: reason };
 }
 
 /** Same neighbour convention as the simulation and original river renderer. */
@@ -191,7 +194,7 @@ const defaultStats=():TileArtStats=>({assetState:'loading',atlasTiles:0,atlasRoa
   tinyDonkeys:0,transportState:'loading',buildingState:'loading',pixelBuildings:0,pixelTransporters:0,loadedTransporters:0,
   pixelTransportersByKind:{runner:0,donkey:0,horse:0,horse_cart:0,ox_cart:0},terrainCache:'off'});
 
-interface CachedPlan { terrain: HexTile['terrain']; mask: number; surface: RoadSurface; seed: number; elevation: number; ports: number; plan:TileRenderPlan }
+interface CachedPlan { ready:boolean; terrain: HexTile['terrain']; mask: number; surface: RoadSurface; seed: number; elevation: number; ports: number; plan:TileRenderPlan }
 export class TileSystem {
   private images = new Map<string,HTMLImageElement>();
   private cache = new WeakMap<HexTile,CachedPlan>();
@@ -210,13 +213,12 @@ export class TileSystem {
   public get ready(): boolean {return this.stats.assetState==='ready';}
   public resetFrame(): void {this.stats={...defaultStats(),assetState:this.stats.assetState};}
   public plan(tile:HexTile,tiles:Map<string,HexTile>):TileRenderPlan {
-    if (!this.ready) return legacyPlan(tile,'legacy-terrain');
     const ports=tile.terrain==='river'?riverPortMask(tile,tiles):0;
     const prev=this.cache.get(tile);
-    if (prev && prev.terrain===tile.terrain && prev.mask===tile.roadMask && prev.surface===tile.roadSurface &&
+    if (prev && prev.ready===this.ready && prev.terrain===tile.terrain && prev.mask===tile.roadMask && prev.surface===tile.roadSurface &&
         prev.seed===tile.decorSeed && prev.elevation===tile.elevation && prev.ports===ports) return prev.plan;
-    const plan=resolveTilePlan(tile,tiles,ports);
-    this.cache.set(tile,{terrain:tile.terrain,mask:tile.roadMask,surface:tile.roadSurface,seed:tile.decorSeed,elevation:tile.elevation,ports,plan});
+    const plan=this.ready?resolveTilePlan(tile,tiles,ports):legacyPlan(tile,'legacy-terrain');
+    this.cache.set(tile,{ready:this.ready,terrain:tile.terrain,mask:tile.roadMask,surface:tile.roadSurface,seed:tile.decorSeed,elevation:tile.elevation,ports,plan});
     return plan;
   }
   public count(plan:TileRenderPlan): void {
@@ -265,24 +267,38 @@ export class TileSystem {
     const c=hexToWorld(tile.q,tile.r,tile.elevation),p=this.plan(tile,tiles).hub;
     return {x:c.x+p.x,y:c.y+p.y};
   }
-  public edgeJoin(tile:HexTile,other:HexTile|null,d:number):Point2D {
-    const p=hexToWorld(tile.q,tile.r,tile.elevation),self=hexEdgeMidpoint(p.x,p.y,d);
-    if(!other)return self;
-    const q=hexToWorld(other.q,other.r,other.elevation),opp=hexEdgeMidpoint(q.x,q.y,oppositeDir(d));
-    return lerp(self,opp,.5);
+  /** True projected side midpoint; at equal elevation this is the same from
+   * both tiles. Midpoint-of-centres avoids rounded atlas coordinates/trig drift. */
+  public edgePort(tile:HexTile,d:number):Point2D {
+    const n=hexNeighbor(tile,d);
+    const a=hexToWorld(tile.q,tile.r,tile.elevation),b=hexToWorld(n.q,n.r,tile.elevation);
+    return {x:(a.x+b.x)/2,y:(a.y+b.y)/2};
   }
-  /** The single source of truth for road highlighting, through motion and tile seams. */
+  public edgeJoin(tile:HexTile,other:HexTile|null,d:number):Point2D {
+    if(!other)return this.edgePort(tile,d);
+    // Commute exactly under reversal (including different elevations).
+    const a=hexToWorld(tile.q,tile.r,tile.elevation),b=hexToWorld(other.q,other.r,other.elevation);
+    return {x:(a.x+b.x)/2,y:(a.y+b.y)/2};
+  }
+  /** Same authored/legacy arm, exact port and grade transition for every consumer. */
   public halfPath(tile:HexTile,other:HexTile|null,d:number,tiles:Map<string,HexTile>):Point2D[] {
-    const c=hexToWorld(tile.q,tile.r,tile.elevation),p=this.plan(tile,tiles),join=this.edgeJoin(tile,other,d);
-    const arm=p.arms[d];
-    if (arm) {
-      const world=arm.map((a)=>({x:c.x+a.x,y:c.y+a.y}));
-      world.push(join);
-      return world;
-    }
-    const hub={x:c.x+p.hub.x,y:c.y+p.hub.y};
-    const ctrl=getRoadCurveControl(tile,hub.x,hub.y,join,d);
-    return Array.from({length:17},(_,i)=>evalQuadBezier(hub,ctrl,join,i/16));
+    const c=hexToWorld(tile.q,tile.r,tile.elevation),p=this.plan(tile,tiles);
+    const arm=p.arms[d]??legacyRoadArm(tile,p.hub,d);
+    const world=arm.map(a=>({x:c.x+a.x,y:c.y+a.y}));
+    // Atlas metadata is rounded to 0.001px; snap the final sample, not its artwork.
+    world[world.length-1]=this.edgePort(tile,d);
+    const join=this.edgeJoin(tile,other,d);
+    if(other&&other.elevation!==tile.elevation)world.push(join);
+    else world[world.length-1]=join;
+    return world;
+  }
+  /** Two-port tiles have one continuous path; junctions share a single hub. */
+  public roadPaths(tile:HexTile,tiles:Map<string,HexTile>):Point2D[][] {
+    const arms=listEdges(tile.roadMask).map(d=>{
+      const n=tiles.get(hexKey(hexNeighbor(tile,d)));
+      return this.halfPath(tile,n&&hasEdge(n.roadMask,oppositeDir(d))?n:null,d,tiles);
+    });
+    return arms.length===2?[[...arms[0].reverse(),...arms[1].slice(1)]]:arms;
   }
   public edgePath(a:HexTile,b:HexTile,d:number,tiles:Map<string,HexTile>):Point2D[] {
     return [...this.halfPath(a,b,d,tiles),...this.halfPath(b,a,oppositeDir(d),tiles).reverse().slice(1)];
@@ -299,12 +315,11 @@ export class TileSystem {
       cobble:['#454b49','#88877d',4.9,3.5],bridge:['#4d4335','#9c7950',4.4,3],
     };
     const [border,fill,outer,inner]=styles[tile.roadSurface];
-    const c=hexToWorld(tile.q,tile.r,tile.elevation);
     ctx.save();ctx.lineCap='round';
     for(const d of listEdges(tile.roadMask)){
       const other=tiles.get(hexKey(hexNeighbor(tile,d)));
       if(!other||!hasEdge(other.roadMask,oppositeDir(d)))continue;
-      const port=hexEdgeMidpoint(c.x,c.y,d),join=this.edgeJoin(tile,other,d);
+      const port=this.edgePort(tile,d),join=this.edgeJoin(tile,other,d);
       if(distance(port,join)<.01)continue;
       const stroke=(color:string,width:number)=>{ctx.strokeStyle=color;ctx.lineWidth=width;ctx.beginPath();ctx.moveTo(port.x,port.y);ctx.lineTo(join.x,join.y);ctx.stroke();};
       stroke(border,outer);stroke(fill,inner);

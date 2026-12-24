@@ -1,4 +1,4 @@
-import { HEX_DIRECTIONS, type HexCoord, type HexTile } from '@civtransport/sim';
+import { HEX_DIRECTIONS, listEdges, type HexCoord, type HexTile } from '@civtransport/sim';
 
 /**
  * Oblique 2.5D pointy-top hex metrics (early Settlers feel).
@@ -132,49 +132,39 @@ export function getRoadCurveControl(
   };
 }
 
-export function evalQuadBezier(p0: Point2D, p1: Point2D, p2: Point2D, t: number): Point2D {
-  const mt = 1 - t;
-  return {
-    x: mt * mt * p0.x + 2 * mt * t * p1.x + t * t * p2.x,
-    y: mt * mt * p0.y + 2 * mt * t * p1.y + t * t * p2.y,
+/** Canonical local fallback arms. A two-port route shares an interior tangent
+ * rather than two independently generated curves ending at a conspicuous dot.
+ * At each edge the tangent follows the projected neighbour axis. */
+export function legacyRoadArm(tile: HexTile, hub: Point2D, dir: number): Point2D[] {
+  const edge = hexEdgeMidpoint(0, 0, dir);
+  const ports = listEdges(tile.roadMask);
+  const other = ports.length === 2 ? ports.find(d => d !== dir) : undefined;
+  const length = Math.hypot(edge.x - hub.x, edge.y - hub.y);
+  const control = getRoadCurveControl(tile, hub.x, hub.y, edge, dir);
+  const unit = (x: number, y: number): Point2D => {
+    const n = Math.hypot(x, y) || 1;
+    return { x: x / n, y: y / n };
   };
-}
-
-/**
- * Sample world position of a vehicle travelling from tileA to tileB with progress t in [0, 1].
- * First half (0..0.5) follows tileA's curved road to the shared edge;
- * second half (0.5..1) follows tileB's curved road from the shared edge to tileB's center.
- */
-export function sampleVehicleWorldPos(
-  tileA: HexTile,
-  tileB: HexTile | null,
-  dir: number,
-  t: number
-): Point2D {
-  const pA = hexToWorld(tileA.q, tileA.r, tileA.elevation);
-  const hubA = getRoadHub(tileA);
-  if (!tileB || dir < 0) return hubA;
-
-  const pB = hexToWorld(tileB.q, tileB.r, tileB.elevation);
-  const hubB = getRoadHub(tileB);
-  const edgeA = hexEdgeMidpoint(pA.x, pA.y, dir);
-  const opp = (dir + 3) % 6;
-  const edgeB = hexEdgeMidpoint(pB.x, pB.y, opp);
-  // Shared visual join point averages slight elevation difference smoothly
-  const join: Point2D = {
-    x: (edgeA.x + edgeB.x) * 0.5,
-    y: (edgeA.y + edgeB.y) * 0.5,
-  };
-
-  if (t <= 0.5) {
-    const localT = t * 2;
-    const ctrl = getRoadCurveControl(tileA, hubA.x, hubA.y, join, dir);
-    return evalQuadBezier(hubA, ctrl, join, localT);
-  } else {
-    const localT = (t - 0.5) * 2;
-    const ctrl = getRoadCurveControl(tileB, hubB.x, hubB.y, join, opp);
-    return evalQuadBezier(join, ctrl, hubB, localT);
+  let tangent = unit(control.x - hub.x, control.y - hub.y);
+  if (other !== undefined && ports.includes(dir)) {
+    const opposite = hexEdgeMidpoint(0, 0, other);
+    // One tangent line through the hub, pointing in opposite directions.
+    const chord = unit(edge.x - opposite.x, edge.y - opposite.y);
+    const bend = tile.terrain === 'forest' ? .30 : tile.terrain === 'hills' ? .42 :
+      tile.terrain === 'mountain' ? .55 : tile.terrain === 'marsh' ? .25 : 0;
+    const sign = tile.decorSeed % 2 === 0 ? 1 : -1;
+    tangent = unit(chord.x - chord.y * bend * sign, chord.y + chord.x * bend * sign);
   }
+  const radial = unit(edge.x, edge.y);
+  const c1 = { x: hub.x + tangent.x * length / 3, y: hub.y + tangent.y * length / 3 };
+  const c2 = { x: edge.x - radial.x * length / 3, y: edge.y - radial.y * length / 3 };
+  return Array.from({ length: 25 }, (_, i) => {
+    const t = i / 24, m = 1 - t;
+    return {
+      x: m*m*m*hub.x + 3*m*m*t*c1.x + 3*m*t*t*c2.x + t*t*t*edge.x,
+      y: m*m*m*hub.y + 3*m*m*t*c1.y + 3*m*t*t*c2.y + t*t*t*edge.y,
+    };
+  });
 }
 
 export function pointInPolygon(px: number, py: number, poly: Point2D[]): boolean {
