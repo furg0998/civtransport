@@ -162,3 +162,7 @@ camps rather than rival civilisations.
     essential for the first prototype?
 -   How many visible vehicles can be simulated before performance
     becomes a concern?
+
+## 7. Endurance and delivery economics (2026-12-24)
+
+[Owner-directed design extension](05_transport_endurance_and_delivery_economics.md): speed, endurance, useful distance, cargo-specific urgency/time sensitivity and operating costs distinguish transport technologies. The delivery payment direction is settled qualitatively; formulas/rates and maintenance design are experimental. Stamina evolves into mechanical condition/reliability in later eras; servicing rather than passive rest restores mechanical condition. No breakdown mechanics or era unlocks are approved by this note. The original questions about contracts, waypoints and broader city economy remain open.

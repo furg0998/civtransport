@@ -131,3 +131,7 @@ player-owned industries remains unresolved.
 -   How are construction projects selected and prioritised by the AI?
 -   How are city expansion, building placement and road layout
     determined?
+
+## 10. Delivery revenue versus civilisation benefit (2026-12-24)
+
+See [Transport endurance, cargo timing and profitability](05_transport_endurance_and_delivery_economics.md) for the new cargo-specific distance/time payout direction, persistent lot history and operating-profit model. Revenue is earned only on final city acceptance; station staging preserves age and origin but generates neither player payment nor city contribution. For the first experiment, accepted cargo quantities still have their existing city wealth, food and construction effects independently of the time-based player payout. Spoilage and exact civilisation wealth rates/splits remain undecided. City autonomy, food-resilience rules and construction timing are unchanged.

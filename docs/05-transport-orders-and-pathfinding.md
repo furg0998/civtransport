@@ -40,3 +40,7 @@ Mail orders have additional simulation validation: the destination must be a cit
 - Unloading at a city credits player revenue, adds civilisation wealth, supplies monthly city food (if Food), and fills active city construction quotas when the cargo is required.
 - Unloading at a non-city Station deposits cargo into its stockpile as a relay point. The player receives delivery payment only when cargo reaches a city.
 - Mail is delivered only to a different city and contributes to delivery revenue and city wealth; it is not food or a construction material.
+
+## Planned extension (not implemented)
+
+[Design extension](../outlines/05_transport_endurance_and_delivery_economics.md) specifies deterministic stamina recovery based on accepted movement and waiting, not route resets; the current following loop needs a no-overtaking/no-backwards-progress regression fixture. Cargo lots will preserve original pickup identity and age through station stock, partial unloads and reassignments. Existing order shape, legal road graph, cached route behaviour and Mail restrictions remain authoritative for current gameplay. No new waypoints or direct vehicle-to-vehicle transfer are introduced.

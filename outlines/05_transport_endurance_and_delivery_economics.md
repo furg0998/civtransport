@@ -1,0 +1,76 @@
+# Transport endurance, cargo timing and profitability
+
+Status: owner-directed design extension (2026-12-24); implementation not yet started. Reviewed against main 954af81f45a65ce7196ba68a6d92d0d81cd8f1759560ba91f994c6e2f9a5e340. The qualitative rules below incorporate the owner's discussion; formulas, parameters, additional UI and deferred mechanics are proposals for experiments, not final balance or approval to implement out of sequence.
+
+## Goals and invariants
+
+- A human runner starts fast, tires comparatively quickly, but can always continue at a reasonable sustainable speed. Pack horses sustain faster travel much longer; pack donkeys and ox carts maintain their own steady speeds. Different modes remain useful by speed, endurance, terrain access, capacity and cost, not by a linear upgrade ladder.
+- Living transporters recover while stopped or slowed sufficiently by traffic. No manual rest micromanagement or mandatory rest-stop system initially. Arrival alone is not a stamina reset; loading, unloading and genuine waiting allow time-based recovery. Mechanical transport later uses a related condition/reliability model, not biological recovery.
+- Cargo payment depends on delivered quantity, useful source-to-destination distance and elapsed delivery time; cargo types have distinct time sensitivity. Player operating profit and city prosperity are separate.
+- Preserve individually visible vehicles with independent origin/destination/cargo/repeat orders, physically traversed legal road edges, instant paid player infrastructure, autonomous city development, hybrid food supply/resilience, existing map/art, two tech trees and existing road/access restrictions. No seasons, new vehicle/cargo classes or city management are introduced here.
+- Maintain fixed-timestep deterministic simulation and renderer independence. Use logical hex-equivalent lengths, not pixels, wall-clock time or camera zoom. Keep state per vehicle/batch; do not scan delivery history each tick or reroute just because stamina changes.
+
+## 1. Movement experiment
+
+Extend vehicle definitions with maximum and sustainable free-travel speeds, endurance distance, rest recovery time and a recovery policy (constant, biological, future mechanical). Use existing speed and scale as baseline, not the earlier illustrative absolute donkey-relative numbers. Example initial profiles, **all experimental**:
+
+| Current vehicle | Peak / current base | Sustainable / current base | Free-travel distance to floor (hexes) | Full stationary recovery (sim seconds) |
+|---|---:|---:|---:|---:|
+| Runner | 1.8 | 0.70 | 4 | 6 |
+| Pack donkey | 1 | 1 | none | n/a |
+| Pack horse | 1.3 | 0.90 | 15 | 12 |
+| Horse & cart | 1.15 | 0.85 | 20 | 15 |
+| Ox & cart | 1 | 1 | none | n/a |
+
+Horse-cart profile is a proposed extension, not independently confirmed. Existing base speeds (1.35, .95, 1.80, 1.15, .72 hex/s in config) and global .3 movement scale remain configurable. Multipliers intentionally make the runner initially faster than the pack horse (2.43 vs 2.34 pre-scale), while the horse is faster at the floor. Capacity, access, terrain and tech modifiers are unchanged.
+
+Candidate: stamina S in [0,1], start full on purchase. Free speed = min + (max-min)*S. Apply global movement scale and edge cost exactly once. At unrestricted travel, subtract accepted logical distance/endurance; floor S at zero. At traffic-constrained travel, compare actual nonnegative progress per dt to the terrain-adjusted sustainable speed; below it recover proportional to the shortfall (zero speed recovers at stationary rate), at it hold, above it deplete proportional to excess effort relative to free speed. At S=0, never divide by zero; natural unrestricted floor travel holds zero. Constant profiles bypass this logic and match legacy movement. Terrain by itself does not grant free rest just because a mountain reduces map speed. Clamp actual progress to remaining edge, do not count discarded overshoot, never reverse from following clamp. Stationary idle, blocked, load/unload/retry recover once per simulation tick, including empty return legs; no reset on order reassignment, waypoint, road upgrade or destination. Choose continuous linear model first; other curve shapes can be tuned after profiling. Explicit player rest orders, relay stables and dynamic path optimisation are later options, not required.
+
+Current traffic loop in engine.ts advances before checking the leader and compares against the follower's proposed progress; a fast follower can leap past a leader or be clamped backwards, and update order matters. Audit with controlled fixtures. Use pre-step positions / accepted movement or another deterministic approach to prevent same-edge passing on trail/dirt/bridge, count accepted distance once, retain cobble passing. Do not broaden into a full collision system. A blocked vehicle can be stationary despite a positive sustainable free speed.
+
+## 2. Cargo identity and transfer
+
+Persist cargo lots as part of simulation state: unique deterministic lot/parent ID, cargo type, quantity, original producing tile (and source city when applicable), first pickup simulation timestamp, optional intended final city (if already known), current holder/location, and station-use flag / bounded transfer audit trail. One order still carries one cargo type; it may contain several lots of differing age/origin. Producer stock can remain scalar until first pickup; station pull from adjacent producer creates a lot with that producer's coordinate and time, not the station's. Direct loads from existing relay stock retain original provenance. Do not start clocks at production for this first version; warehouse wait before first pickup is excluded, relay wait afterwards included.
+
+Keep existing station capacity and adjacent-producer access; stage/unload partial amounts, split lots deterministically (FIFO proposed), preserve origin, first pickup and lineage on splits. Coalesce only truly equivalent lots; never average ages. Source-to-city distance is hexDistance(original source, final delivered tile), not road length or number of legs; track actual leg distance separately for cost/diagnostics. A staging stop is not final settlement, awards no money/city wealth/food/quota/delivery count, and cannot reset age or increase payable distance. Final destination may be selected by the last existing route; record it on settlement, do not introduce contracts or multi-stop orders. Prevent delivery back to the actual source city for Mail, even after loaded order reassignment; preserve existing City Hall source intent and no Mail station staging (source validation gap belongs to Prompt 04). Reject illegal reassignments atomically, preserve existing same-cargo rerouting without resetting lot history.
+
+Conserve units across producer, active vehicle, station, delivered accounts (apart from known production/consumption); stockpile/vehicle totals must have one authority, UI aggregates derived or synchronised with lots. No duplicate payments on partial unload, retries, reroute, repeated ticks or transfers. Persist in any existing serialisation path; if none, show state round-trip fixture, not a new save UI. Legacy scalar station/vehicle stock without known provenance must be explicitly migrated using a documented legacy fallback or rejected; never silently present fabricated original history as known. Bound history growth through aggregate metrics/recent traces; live lots must survive until final delivery.
+
+## 3. Cargo payout curves (proposed initial experiment)
+
+Keep existing base + distance-rate formula, distance floor of one hex for legitimate nonzero deliveries, payout scale, destination urgency/active project precedence and technology modifiers. Add a per-cargo time multiplier computed at final accepted city unload:
+ 
+R = sum over accepted lots [quantity * (basePay + hexDistance * distancePay) * payoutScale * urgency * stationBonus * F(elapsed)].
+
+Elapsed = final unload simulation seconds - first pickup simulation seconds; includes travel, relay waiting, unloading, traffic and blocked time. Never use current vehicle peak speed as a separate bonus: quicker transport already earns more through elapsed time and trips per unit time. No double counting distance travelled on detours.
+
+Candidate F(t) = floor + (1-floor) * 2^(-max(0,t-grace)/halfLife). At grace F=1; one half-life after grace F=(1+floor)/2; late F approaches floor. Flat legacy/neutral multiplier F=1 must remain available for audit. Experiment in sim seconds (12 sim seconds/month currently), rate values in config only:
+
+| Cargo (existing) | Grace seconds | Half-life seconds | Floor |
+|---|---:|---:|---:|
+| Mail | 6 | 12 | .05 |
+| Food | 12 | 24 | .10 |
+| Wood | 36 | 120 | .70 |
+| Stone | 60 | 240 | .85 |
+
+Future passengers, luxury goods, grain etc need their own profiles when introduced, not now. This function describes value retention, not physical spoilage. At equal distance/quantity, faster arrival is never less valuable; wood/stone may earn almost the same despite delay. At constant speed, distance and time interact; profit per trip and per time can have different optima. Test representative routes before claiming any transporter is optimal.
+
+Waystation Network currently increases payout once if origin/destination is a station. Original producer provenance would otherwise erase that incentive. Proposed compatibility: independent station-used marker (includes loading from station/adjacent pull or actual staging), apply existing 1.2 multiplier at most once at final city delivery if tech eligible at settlement. Never multiply per leg. Existing station loading speed boost remains. This may change relay economics vs legacy and must be reported separately from time decay. Use exact/fixed precision monetary totals with display rounding for new payout mode so arbitrary lot fragmentation does not mint money; neutral legacy mode may keep old per-delivery rounding for baseline comparison. Explicitly quantify any rounding delta. No global rebalance or silently editing acceptance targets to make scenarios pass.
+
+Preserve current city delivery contribution, food amount and construction quotas independently of payout; all accepted units still count even if late. Food spoilage, weighted city contribution, origin/destination wealth split and new demand rules remain separate owner decisions. Existing 8 wealth per 100 vs outline's illustrative 2 split is not resolved here.
+
+## 4. Operating costs and meaningful profitability
+
+Current monthly upkeep, totalEarned, totalUpkeepPaid, purchase and infrastructure costs already exist. Keep upkeep and axle discount; no new fuel/feed rate mandated yet. Add transparent operating ledger and configurable per-distance/per-time extra costs default zero (experimental only), charged once on all accepted movement, including empty returns; waiting accrues time cost if configured. Distinguish actual cash paid from accrued obligation if funds insufficient: current balance clamps to zero but records full upkeep as paid. Owner must decide debt/bankruptcy policy before changing cash semantics; interim report paid vs assessed/unpaid explicitly without inventing credit or debt collection. Do not silently count phantom payments. For each vehicle: revenue, assessed running costs, paid costs, operating profit (revenue minus assessed costs), purchase separately; company operating profit excludes capital, while net cash change includes actual spend and capex. Reconcile totals with ledger and distinguish revenue credited to final delivering vehicle vs costs of feeder vehicles; for network estimates aggregate all vehicles. No invented inter-vehicle transfer payment.
+
+## 5. Future contextual graphs
+
+Use shared pure sim functions (not a second UI-only economics formula). Cargo graph: normalized payment retention vs delivery time for selected cargo; revenue per unit vs useful distance at selectable travel speed/time. Transporter comparison: distance (hexes) vs gross revenue, operating profit/trip and operating profit/time including empty return, loading/unloading and rest assumptions. Show current full-load and selected cargo assumptions, costs, base/terrain profile, time units, and explicitly exclude capex/demand/traffic unless modelled. Include actual vehicle/station performance separately from estimated graphs. Support negative profit, mark unsupported cargo/roads, never claim estimate is a guaranteed outcome. On-demand contextual panel, no permanent sidebar or per-frame graph recompute; table/accessible values and chart labels. Graphs are future work once actual formulas and ledger are reviewed.
+
+## 6. Later eras: condition and reliability
+
+Common abstraction can represent available performance as normalized condition, with vehicle-specific policy. Cars and trains wear with operation (distance/time/effort), retain a reasonable minimum performance when degraded, and recover only from servicing at eligible facilities, not parking or traffic. Reliability is distinct from condition: future probability/frequency of failure may depend on design and condition; deterministic test simulation first, no random breakdown or hard stops mandated. Slower running may reduce wear but does not repair. Later garages/maintenance depots, rest inns, horse swaps and transfer depots can use shared logistics interfaces. No new engine/rail vehicle, reliability penalties, breakdowns, servicing construction or infrastructure until era-specific approval.
+
+## 7. Implementation dependencies and review
+
+Read the [prompt tracker](../docs/prompts/TRACKER.md). The existing 00–06 sequence and road/animation benchmark caveat stand. New 06a–06e are queued after the evidence stage; 07 river barges remains a separate existing placeholder (not removed). Mechanical work 08 is gated by explicit later-era approval. Each increment should use deterministic fixtures, focused tests, before/after data, typecheck/test/build, real UI evidence where relevant, and stage report with PASS/FAIL/NOT TESTED. Keep 30 FPS overview target with existing 00b protocol and qualify unrun benchmarks. Changes to scenario outcomes must be explained rather than fixed by arbitrary tuning. No gameplay change is made by this design document.

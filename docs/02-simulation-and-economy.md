@@ -121,3 +121,7 @@ Important coverage gap on this branch: the transporter-economics scenario still 
 ## Prototype vs. Design Authority
 
 Treat this document as an implementation record. Where exact rates, priorities, thresholds or multipliers are not explicitly settled in the design outlines or by the owner, retain them as configurable prototype assumptions. Do not silently convert a code value into a permanent design decision.
+
+## Planned extension (not implemented)
+
+See [Transport endurance, cargo timing and profitability](../outlines/05_transport_endurance_and_delivery_economics.md) and [incremental prompts](prompts/README.md). Existing base + distance payout, urgency/project bonuses, waystation tech and separate city contribution are the compatibility baseline. The new stages add stamina, provenance/time curves, cost accounting and later graphs without rebalancing the current sim in this documentation change. The current relay scalar stockpile loses producer origin/time, and cash clamping can overstate paid upkeep; these are explicit future acceptance checks, not claims of fixes.

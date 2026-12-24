@@ -27,6 +27,8 @@ npm run build     # Typecheck and build @civtransport/sim and @civtransport/web
 - [Core Gameplay & Transport Systems](outlines/02_core_gameplay_and_transport.md)
 - [Civilisation, Cities & Economy](outlines/03_civilisation_city_and_economy.md)
 - [Progression, Decisions & Open Questions](outlines/04_progression_and_design_decisions.md)
+- [Transport Endurance, Cargo Timing & Profitability (planned)](outlines/05_transport_endurance_and_delivery_economics.md)
+- [Devin Prompt Tracker](docs/prompts/TRACKER.md)
 
 ### Technical Proposal
 - [Technical Architecture & Visual Implementation](sources/05_technical_architecture_and_visual_implementation.md)

@@ -35,3 +35,7 @@ Keep the screen open for the miniature living world. Avoid heavy permanent sideb
 ## Context Menu Stability
 
 Tile and vehicle menus retain their DOM when their rendered content has not changed, updating their position instead. This avoids replaying the pop-in animation and stealing hover/focus during routine refreshes.
+
+## Planned contextual information (not implemented)
+
+After the respective prompts are reviewed, the selected vehicle will expose stamina/actual speed and financial counters; on-demand cargo retention, distance/revenue and profit/trip or profit/time graphs will use shared simulation formulas and disclose estimate assumptions. Preserve compact contextual menus and map space. See [design extension](../outlines/05_transport_endurance_and_delivery_economics.md).
