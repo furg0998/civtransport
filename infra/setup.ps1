@@ -68,6 +68,12 @@ if (-not $existing) {
 }
 
 # ------------------------------------------------- 3. deploy role
+# GitHub issues sub claims qualified with immutable IDs, e.g.
+#   repo:furg0998@5858379/civtransport@1503924377:ref:refs/heads/main
+# Match on the IDs so repo/owner renames can't break (or spoof) the trust.
+$repoInfo  = Invoke-RestMethod "https://api.github.com/repos/$GitHubRepo"
+$subPattern = "repo:*@$($repoInfo.owner.id)/*@$($repoInfo.id):*"
+
 $trust = @{
   Version   = '2012-10-17'
   Statement = @(
@@ -78,9 +84,9 @@ $trust = @{
       Condition = @{
         StringEquals = @{ 'token.actions.githubusercontent.com:aud' = 'sts.amazonaws.com' }
         # Any ref in this repo may assume the role (main pushes + manual runs
-        # on other branches). Tighten to 'repo:<repo>:ref:refs/heads/main'
+        # on other branches). Tighten to "$subPattern-prefix:ref:refs/heads/main"
         # if you only want main.
-        StringLike   = @{ 'token.actions.githubusercontent.com:sub' = "repo:${GitHubRepo}:*" }
+        StringLike   = @{ 'token.actions.githubusercontent.com:sub' = $subPattern }
       }
     }
   )
