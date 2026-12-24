@@ -88,7 +88,7 @@ async def run():
                 assert preview and 'mountain pass' in preview,preview
                 await page.wait_for_timeout(200)
                 await page.screenshot(path=str(OUT/'02-blocked-mountain-junction.jpg'),type='jpeg',quality=85)
-                await page.evaluate("""()=>{const c=__civ;c.mode='inspect';c.selectedHex=null;c.roadAnchorHex=null;c.hoveredHex=null;c.refreshUI();c.renderer.camera={x:0,y:0,zoom:1.3}}""")
+                await page.evaluate("""()=>{const c=__civ;c.cancelMode();c.hoveredHex=null;c.renderer.camera={x:0,y:0,zoom:1.3}}""")
                 await page.wait_for_timeout(300)
                 await page.screenshot(path=str(OUT/'03-normal-landforms.jpg'),type='jpeg',quality=85)
             await page.evaluate("__civ.renderer.camera={x:0,y:0,zoom:.45}")

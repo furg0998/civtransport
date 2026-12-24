@@ -710,3 +710,26 @@ body,
   .sv-native-grid .sv-col-stats { flex-wrap: wrap; gap: 4px; }
   .sv-native-grid .sv-canvas { height: 125px; min-height: 125px; }
 }
+
+/* Compact staged road controls: no costs are charged until Build. */
+.road-banner {
+  border-radius: 14px;
+  flex-direction: column;
+  gap: 5px;
+  max-width: calc(100vw - 32px);
+}
+.road-banner-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.road-total {
+  color: var(--accent-gold);
+  white-space: nowrap;
+}
+.road-banner-help { color: var(--text-muted); font-size: 11px; text-align: center; }
+.road-banner .road-error { color: #ff9d9d; }
+.road-banner button:disabled { opacity: .45; cursor: not-allowed; }
+.road-ownership { padding: 0 10px 6px; }

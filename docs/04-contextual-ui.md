@@ -15,17 +15,23 @@ Keep the screen open for the miniature living world. Avoid heavy permanent sideb
    - Hovering a city shows population/housing, food surplus, wealth, City Hall mail stock and active-project progress/material needs.
    - Hovering a resource producer shows production and stockpile; terrain/building hovers show terrain and road details.
    - Road hovers identify the surface and speed multiplier, whether overtaking is allowed, and relevant construction/access hints.
-   - During chained road construction, the tooltip shows the prospective segment cost or the blocking reason.
+   - During staged road planning, the tooltip shows the prospective entry/exit directions, incremental cost and total, or the blocking reason. The canvas shows feedback even when Tips are off.
 3. **Contextual Tile Popover (anchored beside selected hex):**
    - Shows live tile/city/resource stats (e.g., City Population/Housing, Food Surplus, Food Resilience meter, Wealth, Active Project progress; or Resource Production/Stockpile).
    - Dynamically shows only context-valid actions:
-     - **Build Road from here** → enters chained Road Mode (hover adjacent hexes to preview dashed line + exact `$cost`, click to build instantaneously and keep extending; right-click or `Esc` to finish).
+     - **Build Road from here** → enters staged Road Mode. Hover adjacent hexes to see the terrain-shaped path and exact proposed cost; click to append. The chosen route shows connected sides, total cost and existing/public links. **Build** confirms the entire draft instantly; Undo removes the last selection, and Cancel/right-click/`Esc` discard the whole draft without charging or building. The selected surface applies to newly roaded tiles only; existing grades and owners are preserved.
      - **Build Station** (`$65`) on valid empty tiles.
      - **Upgrade to Cobblestone Road** (`$30`) on eligible dirt roads once Cobblestone Roads tech is unlocked.
      - **Place Transporter** (shown whenever the tile has a road or building) → picker for **Human Runner**, **Pack Donkey**, **Pack Horse**, **Horse & Cart**, and **Ox & Cart**; placing the vehicle begins route assignment.
-4. **Bottom Mode Banner:** Appears only during active Road Building or Route Assignment, with step hints and quick Cancel/Done (`Esc`).
+4. **Bottom Mode Banner:** Appears only during active Road Building or Route Assignment, with step hints and Cancel (`Esc`). Road planning adds a visible total, Undo and an affordability-gated Build button.
 5. **Compact Fleet Strip (bottom-left):** Appears once you own transporters, showing each vehicle's cargo and lifetime earnings; clicking selects it and highlights its route on the map.
 6. **Tech Tree Drawer:** Toggled on demand from the top bar, displaying both Player Transport Techs (buyable) and Civilisation Techs (auto-researched with live progress bar + Sponsor button).
+
+## Road planning (Prompt 02)
+
+The simulation quotes and validates the entire selected sequence against projected masks using the same cost and access rules as single-edge construction, including mountain passes and bridges. The renderer previews those projected masks with Prompt 01's shared path geometry (native and fallback). Port circles identify the connected sides. Cyan marks new links; gold marks existing links whose endpoint tiles are both public; white marks other existing links. Ownership is also shown in the contextual tile information. The prototype retains tile-level ownership, not per-edge ownership.
+
+A draft never mutates the live network. Unaffordable drafts can be inspected but cannot be built. A nonadjacent or terrain-blocked click leaves the draft unchanged. On confirmation the simulation revalidates the entire path, recalculates its price, rejects stale quotes, charges once and applies all reciprocal links together. Changes due to independently developing cities are reflected in the live quote.
 
 ## Route Assignment
 
