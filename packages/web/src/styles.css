@@ -693,3 +693,20 @@ body,
   height: 100%;
   flex: 1;
 }
+
+/* Native fleet catalogue: comparable sprites at identical pixel magnification. */
+.sv-native-grid {
+  grid-template-columns: repeat(5, minmax(180px, 1fr));
+  align-content: start;
+}
+.sv-native-grid .sv-col-summary { min-height: 42px; }
+.sv-native-grid .sv-canvas { height: 160px; min-height: 160px; }
+@media (max-width: 1080px) {
+  .sv-native-grid { grid-template-columns: repeat(3, minmax(180px, 1fr)); }
+}
+@media (max-width: 640px) {
+  .sv-native-grid { grid-template-columns: repeat(2, minmax(130px, 1fr)); }
+  .sv-native-grid .sv-col { padding: 8px; }
+  .sv-native-grid .sv-col-stats { flex-wrap: wrap; gap: 4px; }
+  .sv-native-grid .sv-canvas { height: 125px; min-height: 125px; }
+}

@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
+  DEFAULT_MAP_RADIUS,
+  FIXED_PLACEMENTS,
+  generateWorld,
   edgeTraversalCost,
   GameSimulation,
+  hexDistance,
+  hexKey,
+  riverCorridor,
   hasEdge,
   hexNeighbor,
   oppositeDir,
@@ -21,7 +27,7 @@ function buildPath(sim: GameSimulation, coords: HexCoord[]): number {
 
 describe('Branch 2: Simulation Variables, Economy & Tech Tree Scenarios', () => {
   it('Scenario A: Civilisation develops independently without any player input', () => {
-    const sim = new GameSimulation(42, 8);
+    const sim = new GameSimulation(42);
     const startPop = sim.state.cities[0].population;
     const startHouses = sim.state.cities[0].houseCount;
 
@@ -38,11 +44,11 @@ describe('Branch 2: Simulation Variables, Economy & Tech Tree Scenarios', () => 
 
   it('Scenario B: Player delivering Food, Wood & Stone accelerates city growth, triggers new settlements, and turns a healthy profit', () => {
     // Baseline without player
-    const baseline = new GameSimulation(42, 8);
+    const baseline = new GameSimulation(42);
     baseline.simulateMonths(120); // 10 game years
 
     // Player-assisted run
-    const assisted = new GameSimulation(42, 8);
+    const assisted = new GameSimulation(42);
 
     // Connect Capital (0,0) -> Farm (-3,1)
     buildPath(assisted, [
@@ -127,7 +133,7 @@ describe('Branch 2: Simulation Variables, Economy & Tech Tree Scenarios', () => 
     const results: Record<string, { trips: number; revenue: number; net: number }> = {};
 
     for (const kind of kinds) {
-      const sim = new GameSimulation(42, 8);
+      const sim = new GameSimulation(42);
       // Connect Capital (0,0) -> Farm (-3,1) over plains
       buildPath(sim, [
         { q: 0, r: 0 },
@@ -162,7 +168,7 @@ describe('Branch 2: Simulation Variables, Economy & Tech Tree Scenarios', () => 
   });
 
   it('Scenario D: Tech tree effects (Pack Saddles, Cobblestone Roads on mountains, Granaries resilience cap)', () => {
-    const sim = new GameSimulation(42, 8);
+    const sim = new GameSimulation(42);
     sim.state.playerMoney = 1200;
 
     // Build a mountain road to (4,-2) which is guaranteed mountain in worldgen
@@ -201,7 +207,7 @@ describe('Branch 2: Simulation Variables, Economy & Tech Tree Scenarios', () => 
   });
 
   it('Scenario E: 6-bit hex road connectivity always agrees across neighboring tiles', () => {
-    const sim = new GameSimulation(42, 8);
+    const sim = new GameSimulation(42);
     buildPath(sim, [
       { q: 0, r: 0 },
       { q: 1, r: 0 },
@@ -222,7 +228,7 @@ describe('Branch 2: Simulation Variables, Economy & Tech Tree Scenarios', () => 
   });
 
   it('Scenario F: Terrain road restrictions and speed tiers (Donkey Trail vs Dirt Road vs Cobblestone Road)', () => {
-    const sim = new GameSimulation(42, 8);
+    const sim = new GameSimulation(42);
     sim.state.playerMoney = 1500;
 
     // Build Dirt Road up to quarry (3,-2)
@@ -304,5 +310,73 @@ describe('Branch 2: Simulation Variables, Economy & Tech Tree Scenarios', () => 
     expect(sim.buildStation({ q: 1, r: 1 }).ok).toBe(true);
     expect(sim.connectHexes({ q: 0, r: 1 }, { q: 1, r: 1 }, false, 'trail').ok).toBe(true);
     expect(sim.getTile({ q: 1, r: 1 })!.roadSurface).toBe('trail');
+  });
+
+  it('World scale: default radius-15 map is deterministic with a continuous one-hex river channel', () => {
+    const sim = new GameSimulation(42);
+    const R = DEFAULT_MAP_RADIUS;
+    expect(R).toBe(15);
+    expect(sim.state.radius).toBe(R);
+    expect(sim.state.tiles.size).toBe(3 * R * (R + 1) + 1);
+
+    const river = riverCorridor().filter((c) => hexDistance(c, { q: 0, r: 0 }) <= R);
+    expect(river.length).toBeGreaterThanOrEqual(2 * R);
+    for (let i = 0; i < river.length; i++) {
+      expect(sim.getTile(river[i])!.terrain).toBe('river');
+      if (i > 0) expect(hexDistance(river[i - 1], river[i])).toBe(1);
+    }
+    // River spans the map edge to edge
+    expect(hexDistance(river[0], { q: 0, r: 0 })).toBe(R);
+    expect(hexDistance(river[river.length - 1], { q: 0, r: 0 })).toBe(R);
+    // Capital surroundings stay dry
+    for (const c of river) expect(hexDistance(c, { q: 0, r: 0 })).toBeGreaterThan(3);
+
+    const again = new GameSimulation(42);
+    for (const [key, tile] of sim.state.tiles) {
+      const other = again.state.tiles.get(key)!;
+      expect(other.terrain).toBe(tile.terrain);
+      expect(other.building).toBe(tile.building);
+      expect(other.decorSeed).toBe(tile.decorSeed);
+    }
+    expect(again.state.tiles.get(hexKey({ q: 0, r: 0 }))!.building).toBe('city_hall');
+  });
+
+  it('World scale: every fixed resource site and terrain feature survives the river carve', () => {
+    const sim = new GameSimulation(42);
+    const riverKeys = new Set(riverCorridor().map(hexKey));
+    const expectedProduction = { farm: 'food', lumber_camp: 'wood', quarry: 'stone' } as const;
+
+    for (const p of FIXED_PLACEMENTS) {
+      expect(riverKeys.has(hexKey(p.coord)), `${hexKey(p.coord)} overlaps the river`).toBe(false);
+      const tile = sim.getTile(p.coord);
+      expect(tile, `${hexKey(p.coord)} missing`).toBeDefined();
+      expect(tile!.terrain, hexKey(p.coord)).toBe(p.terrain);
+      expect(tile!.building, hexKey(p.coord)).toBe(p.building);
+      if (p.building === 'farm' || p.building === 'lumber_camp' || p.building === 'quarry') {
+        const res = expectedProduction[p.building];
+        expect(tile!.productionRate[res] ?? 0, hexKey(p.coord)).toBeGreaterThan(0);
+        expect(tile!.stockpile[res], hexKey(p.coord)).toBeGreaterThan(0);
+      }
+    }
+
+    // Relocated sites from the 00b review: riverside lumber camp and southern reed marsh
+    const lumber = sim.getTile({ q: 10, r: -8 })!;
+    expect(lumber.terrain).toBe('forest');
+    expect(lumber.building).toBe('lumber_camp');
+    expect(lumber.productionRate.wood).toBeGreaterThan(0);
+    expect(lumber.stockpile.wood).toBeGreaterThan(0);
+    expect(sim.getTile({ q: 0, r: 9 })!.terrain).toBe('marsh');
+    expect(sim.getTile({ q: 9, r: -8 })!.terrain).toBe('river');
+    expect(sim.getTile({ q: 0, r: 8 })!.terrain).toBe('river');
+
+    const counts = { farm: 0, lumber_camp: 0, quarry: 0, marsh: 0 };
+    for (const p of FIXED_PLACEMENTS) {
+      if (p.building in counts) counts[p.building as keyof typeof counts]++;
+      if (p.terrain === 'marsh') counts.marsh++;
+    }
+    expect(counts).toEqual({ farm: 7, lumber_camp: 6, quarry: 5, marsh: 6 });
+
+    // Smaller maps drop out-of-range placements but never throw on river overlap
+    expect(() => generateWorld(42, 8)).not.toThrow();
   });
 });

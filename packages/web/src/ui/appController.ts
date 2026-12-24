@@ -1,5 +1,8 @@
 import {
   CARGO_DEFS,
+  DIRECTION_NAMES,
+  mountainTopology,
+  canAddRoadEdge,
   CITY_COLORS,
   CIV_TECHS,
   directionBetween,
@@ -18,7 +21,12 @@ import {
   type VehicleKind,
 } from '@civtransport/sim';
 import { hexToWorld } from '../renderer/geometry.js';
-import { WorldCanvasRenderer, type RenderOverlayState } from '../renderer/canvasRenderer.js';
+import {
+  MAX_ZOOM,
+  MIN_ZOOM,
+  WorldCanvasRenderer,
+  type RenderOverlayState,
+} from '../renderer/canvasRenderer.js';
 import { SpriteViewerController } from './spriteViewer.js';
 
 type InteractionMode = 'inspect' | 'build_road' | 'pick_origin' | 'pick_destination';
@@ -211,6 +219,7 @@ export class AppController {
       roadCostPreview,
       roadBlockedReason,
       roadSurfaceLabel,
+      roadBuildSurface: this.selectedRoadSurface,
       routePreview,
       orderOriginHex: this.orderOriginHex,
       orderMode:
@@ -321,8 +330,8 @@ export class AppController {
         const before = this.renderer.screenToWorld(sx, sy);
         const factor = e.deltaY < 0 ? 1.12 : 1 / 1.12;
         this.renderer.camera.zoom = Math.max(
-          0.55,
-          Math.min(2.4, this.renderer.camera.zoom * factor)
+          MIN_ZOOM,
+          Math.min(MAX_ZOOM, this.renderer.camera.zoom * factor)
         );
         const after = this.renderer.screenToWorld(sx, sy);
         this.renderer.camera.x += before.x - after.x;
@@ -866,11 +875,16 @@ export class AppController {
       const allowedLabels = terrainDef.allowedRoadSurfaces
         .map((s) => ROAD_DEFS[s].label)
         .join(', ');
+      const topology=mountainTopology(tile);
+      const passHtml=topology? `
+          <div class="stat-row"><span>Mountain passes</span><strong>${topology.pairs.map(([a,b])=>DIRECTION_NAMES[a]+'–'+DIRECTION_NAMES[b]).join(', ')}</strong></div>
+          <div class="stat-row"><span>Available edges</span><strong>${topology.access.filter(d=>canAddRoadEdge(tile,d)&&!(tile.roadMask&(1<<d))).map(d=>DIRECTION_NAMES[d]).join(', ')||'None'}</strong></div>`:'';
       statsHtml = `
         <div class="tile-stats">
           <div class="stat-row"><span>Terrain</span><strong>${terrainDef.label}</strong></div>
           <div class="stat-row"><span>Road</span><strong>${surfaceLabel}</strong></div>
           <div class="stat-row"><span>Allowed Roads</span><strong>${allowedLabels}</strong></div>
+          ${passHtml}
         </div>
       `;
     }

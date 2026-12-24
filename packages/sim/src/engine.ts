@@ -20,6 +20,7 @@ import {
   TERRAIN_DEFS,
   VEHICLE_DEFS,
 } from './config.js';
+import { isRoadMaskAllowed, mountainConnectionReason } from './terrainAccess.js';
 import { canVehicleEnterTile, edgeTraversalCost, findRoadRoute } from './pathfinding.js';
 import type {
   BuildableRoadSurface,
@@ -36,7 +37,7 @@ import type {
   VehicleKind,
   VehicleOrder,
 } from './types.js';
-import { generateWorld } from './worldgen.js';
+import { DEFAULT_MAP_RADIUS, generateWorld } from './worldgen.js';
 
 export interface ActionResult {
   ok: boolean;
@@ -52,7 +53,7 @@ export class GameSimulation {
   private nextProjectId = 1;
   private nextEventId = 1;
 
-  constructor(seed = 42, radius = 8) {
+  constructor(seed = 42, radius = DEFAULT_MAP_RADIUS) {
     const world = generateWorld(seed, radius);
     this.state = {
       seed,
@@ -143,6 +144,9 @@ export class GameSimulation {
     const ta = this.getTile(from);
     const tb = this.getTile(to);
     if (!ta || !tb) return { ok: false, reason: 'Tile out of bounds' };
+    const accessReason = mountainConnectionReason(ta, dir) ??
+      mountainConnectionReason(tb, oppositeDir(dir));
+    if (accessReason) return { ok: false, reason: accessReason };
     if (hasEdge(ta.roadMask, dir) && hasEdge(tb.roadMask, oppositeDir(dir))) {
       return { ok: true, cost: 0 };
     }
@@ -178,6 +182,7 @@ export class GameSimulation {
     const ta = this.getTile(from);
     const tb = this.getTile(to);
     if (!ta || !tb) return Infinity;
+    if (mountainConnectionReason(ta, dir) || mountainConnectionReason(tb, oppositeDir(dir))) return Infinity;
     if (hasEdge(ta.roadMask, dir) && hasEdge(tb.roadMask, oppositeDir(dir))) {
       return 0;
     }
@@ -220,15 +225,17 @@ export class GameSimulation {
     const ta = this.getTile(from);
     const tb = this.getTile(to);
     if (!ta || !tb) return { ok: false, reason: 'Tile out of bounds' };
+    const accessReason = mountainConnectionReason(ta, dir) ??
+      mountainConnectionReason(tb, oppositeDir(dir));
+    if (accessReason) return { ok: false, reason: accessReason };
 
     if (hasEdge(ta.roadMask, dir) && hasEdge(tb.roadMask, oppositeDir(dir))) {
       return { ok: true, cost: 0 };
     }
 
-    if (!freePublic) {
-      const check = this.canBuildRoadSegment(from, to, requestedSurface);
-      if (!check.ok) return check;
-    }
+    // Public construction waives payment, never terrain or access rules.
+    const check = this.canBuildRoadSegment(from, to, requestedSurface);
+    if (!check.ok) return check;
 
     const cost = freePublic ? 0 : this.getRoadSegmentCost(from, to, requestedSurface);
     if (!freePublic && this.state.playerMoney < cost) {
@@ -280,6 +287,9 @@ export class GameSimulation {
     const tile = this.getTile(coord);
     if (!tile || tile.roadMask === 0) {
       return { ok: false, reason: 'No road on this tile' };
+    }
+    if (!isRoadMaskAllowed(tile, tile.roadMask)) {
+      return { ok: false, reason: 'Invalid mountain pass; no road upgrade possible' };
     }
     if (tile.roadSurface === 'bridge') {
       return { ok: false, reason: 'Bridges cannot be upgraded' };
@@ -651,7 +661,12 @@ export class GameSimulation {
 
       const fromTile = this.getTile(v.pos);
       const toTile = this.getTile(v.nextPos);
-      if (!fromTile || !toTile) {
+      const dir = directionBetween(v.pos, v.nextPos);
+      if (!fromTile || !toTile || dir < 0 ||
+          !isRoadMaskAllowed(fromTile, fromTile.roadMask) ||
+          !isRoadMaskAllowed(toTile, toTile.roadMask) ||
+          !hasEdge(fromTile.roadMask, dir) || !hasEdge(toTile.roadMask, oppositeDir(dir)) ||
+          !canVehicleEnterTile(toTile, v.kind)) {
         v.state = 'blocked';
         continue;
       }
@@ -1353,14 +1368,18 @@ export class GameSimulation {
       }
       const coord = { q: tile.q, r: tile.r };
 
-      // Keep comfortable spacing from existing cities (4..7 hexes)
+      // Keep comfortable spacing from existing cities
       let minDist = Infinity;
       for (const c of this.state.cities) {
         const d = hexDistance(coord, c.center);
         if (d < minDist) minDist = d;
       }
-      // New settlements must found outside every existing city's territory
-      if (minDist <= SIM_CONFIG.TERRITORY_RADIUS || minDist > SIM_CONFIG.SETTLEMENT_MAX_DIST) {
+      // New settlements must found outside every existing city's territory and within spacing bounds
+      if (
+        minDist <= SIM_CONFIG.TERRITORY_RADIUS ||
+        minDist < SIM_CONFIG.SETTLEMENT_MIN_SPACING ||
+        minDist > SIM_CONFIG.SETTLEMENT_MAX_SPACING
+      ) {
         continue;
       }
 

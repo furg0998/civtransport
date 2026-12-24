@@ -17,8 +17,12 @@ if (isSpriteViewer) {
   }
   requestAnimationFrame(frame);
 } else {
-  const sim = new GameSimulation(42, 8);
+  const sim = new GameSimulation(42);
   const controller = new AppController(root, sim);
+  if (params.get('debug') === '1') {
+    // Opt-in hook for evidence capture / perf checks (camera control, culling stats)
+    (window as unknown as { __civ?: AppController }).__civ = controller;
+  }
 
   let lastTime = performance.now();
   function frame(now: number): void {

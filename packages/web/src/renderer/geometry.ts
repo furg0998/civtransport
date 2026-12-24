@@ -3,10 +3,15 @@ import { HEX_DIRECTIONS, type HexCoord, type HexTile } from '@civtransport/sim';
 /**
  * Oblique 2.5D pointy-top hex metrics (early Settlers feel).
  * Vertical foreshortening (Y_SCALE = 0.78) gives depth without full 3D complexity.
+ *
+ * Terrain/building art offsets are authored against ART_REFERENCE_RADIUS and drawn through
+ * ART_SCALE, so changing HEX_RADIUS rescales features, roads and elevation proportionally.
  */
-export const HEX_RADIUS = 52;
+export const ART_REFERENCE_RADIUS = 52;
+export const HEX_RADIUS = 30;
+export const ART_SCALE = HEX_RADIUS / ART_REFERENCE_RADIUS;
 export const HEX_Y_SCALE = 0.78;
-export const ELEVATION_PX = 9;
+export const ELEVATION_PX = 9 * ART_SCALE;
 export const SQRT3 = Math.sqrt(3);
 
 export interface Point2D {
@@ -60,7 +65,7 @@ export function hexEdgeMidpoint(cx: number, cy: number, dir: number): Point2D {
  * Deterministic curved control point inside a tile so roads wind naturally
  * according to terrain (straight on plains, weaving in forests, switchbacks in mountains).
  */
-export const MOUNTAIN_PASS_HUB_OFFSET_Y = 9;
+export const MOUNTAIN_PASS_HUB_OFFSET_Y = 9 * ART_SCALE;
 
 export function getRoadHub(tile: HexTile): Point2D {
   const p = hexToWorld(tile.q, tile.r, tile.elevation);
@@ -102,14 +107,14 @@ export function getRoadCurveControl(
       // Hug the mountain shoulder into the lower-front foothill pass hub
       const tileCenterY = cy - MOUNTAIN_PASS_HUB_OFFSET_Y;
       const bendX =
-        edgeMid.y < tileCenterY
+        (edgeMid.y < tileCenterY
           ? edgeMid.x >= cx
             ? 10
             : -10
           : edgeMid.x >= cx
             ? 4
-            : -4;
-      const bendY = edgeMid.y < tileCenterY ? 7 : 5;
+            : -4) * ART_SCALE;
+      const bendY = (edgeMid.y < tileCenterY ? 7 : 5) * ART_SCALE;
       return { x: mx + bendX, y: my + bendY };
     }
     case 'marsh':
@@ -120,6 +125,7 @@ export function getRoadCurveControl(
       break;
   }
 
+  bend *= ART_SCALE;
   return {
     x: mx + nx * bend,
     y: my + ny * bend,
