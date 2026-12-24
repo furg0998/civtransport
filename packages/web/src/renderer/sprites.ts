@@ -49,7 +49,8 @@ export function drawVehicleSprite(
   vehicle: Vehicle,
   tiles: Map<string, HexTile>,
   timeSec: number,
-  isSelected: boolean
+  isSelected: boolean,
+  positionOverride?: { x: number; y: number },
 ): { x: number; y: number } {
   const tileA = tiles.get(hexKey(vehicle.pos));
   if (!tileA) return { x: 0, y: 0 };
@@ -60,7 +61,7 @@ export function drawVehicleSprite(
       ? directionBetween(vehicle.pos, vehicle.nextPos)
       : vehicle.facingDir;
 
-  const pos = sampleVehicleWorldPos(tileA, tileB, dir, vehicle.edgeProgress);
+  const pos = positionOverride ?? sampleVehicleWorldPos(tileA, tileB, dir, vehicle.edgeProgress);
   const isMoving = vehicle.state === 'to_origin' || vehicle.state === 'to_destination';
   const facingLeft = vehicle.facingDir === 2 || vehicle.facingDir === 3 || vehicle.facingDir === 4;
   const activeCargo = vehicle.cargoKind && vehicle.cargoAmount > 0 ? vehicle.cargoKind : null;

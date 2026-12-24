@@ -30,3 +30,9 @@ mono_crash.*.json
 *.exe
 # Uncomment if your project does not version PCK files as runtime dependencies.
 # *.pck
+
+# Local output from the native tile atlas generator / browser smoke harness
+artwork/00b/sprites/
+artwork/00b/__pycache__/
+
+artwork/00b/transport_art/__pycache__/

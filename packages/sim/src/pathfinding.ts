@@ -8,12 +8,14 @@ import {
   type HexCoord,
 } from './hex.js';
 import { ROAD_DEFS, TERRAIN_DEFS, VEHICLE_DEFS } from './config.js';
+import { isRoadMaskAllowed } from './terrainAccess.js';
 import type { HexTile, PlayerTechId, VehicleKind } from './types.js';
 
 export function canVehicleEnterTile(
   tile: HexTile,
   vehicleKind: VehicleKind
 ): boolean {
+  if (!isRoadMaskAllowed(tile, tile.roadMask)) return false;
   const vDef = VEHICLE_DEFS[vehicleKind];
   const tDef = TERRAIN_DEFS[tile.terrain];
   if (tile.roadMask === 0 && tile.building === 'none') {
@@ -79,6 +81,8 @@ export function findRoadRoute(
   playerTechs: PlayerTechId[]
 ): RouteResult | null {
   if (hexEquals(origin, destination)) {
+    const tile = tiles.get(hexKey(origin));
+    if (!tile || !isRoadMaskAllowed(tile, tile.roadMask)) return null;
     return { path: [origin], cost: 0 };
   }
 

@@ -1492,19 +1492,21 @@ export function drawHexFeatureAndBuilding(
   tile: HexTile,
   timeSec: number,
   cities: City[],
-  tiles: Map<string, HexTile>
+  tiles: Map<string, HexTile>,
+  skipTerrainArt = false,
 ): void {
   const center = hexToWorld(tile.q, tile.r, tile.elevation);
   const { x, y } = center;
 
   // Multi-variant Settlers-style mountain massifs
-  if (tile.terrain === 'mountain') {
+  if (tile.terrain === 'mountain' && !skipTerrainArt) {
     withArtScale(ctx, x, y, () => drawMountainMassif(ctx, tile, x, y));
     if (tile.roadMask !== 0) drawMountainPassOverlay(ctx, tile, x, y, tiles);
     return;
   }
 
-  withArtScale(ctx, x, y, () => drawFeatureAndBuildingArt(ctx, tile, x, y, timeSec, cities));
+  if (skipTerrainArt && tile.building === 'none') return;
+  withArtScale(ctx, x, y, () => drawFeatureAndBuildingArt(ctx, tile, x, y, timeSec, cities, skipTerrainArt));
 }
 
 function drawFeatureAndBuildingArt(
@@ -1513,16 +1515,17 @@ function drawFeatureAndBuildingArt(
   x: number,
   y: number,
   timeSec: number,
-  cities: City[]
+  cities: City[],
+  skipTerrainArt = false
 ): void {
 
   // Swaying marsh reeds & cattails
-  if (tile.terrain === 'marsh' && tile.building === 'none') {
+  if (!skipTerrainArt && tile.terrain === 'marsh' && tile.building === 'none') {
     drawMarshReeds(ctx, x, y, timeSec, tile.decorSeed);
   }
 
   // Forest trees with organic deterministic placement & mixed conifers / broadleaf
-  if (tile.terrain === 'forest') {
+  if (!skipTerrainArt && tile.terrain === 'forest') {
     const baseSlots = [
       { ox: -22, oy: -7, s: 0.9 },
       { ox: 20, oy: -9, s: 0.86 },

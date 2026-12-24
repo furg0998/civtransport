@@ -9,7 +9,7 @@
   "scripts": {
     "dev": "npm run dev --workspace=@civtransport/web",
     "build": "npm run build --workspace=@civtransport/sim && npm run build --workspace=@civtransport/web",
-    "test": "npm run test --workspace=@civtransport/sim",
+    "test": "npm run test --workspace=@civtransport/sim && npm run test --workspace=@civtransport/web",
     "typecheck": "npm run typecheck --workspace=@civtransport/sim && npm run typecheck --workspace=@civtransport/web"
   },
   "devDependencies": {
