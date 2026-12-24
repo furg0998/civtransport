@@ -32,7 +32,7 @@ export function transportMovementPhase(v:Pick<Vehicle,'kind'|'state'|'nextPos'|'
 }
 export function transportPreviewPhase(kind:VehicleKind,timeSec:number,moving:boolean):number {
   if(!moving)return 0;
-  const rates:Record<VehicleKind,number>={runner:12,donkey:8,horse:10,horse_cart:8,ox_cart:6};
+  const rates:Record<VehicleKind,number>={runner:7,donkey:8,horse:10,horse_cart:8,ox_cart:6};
   return mod(Math.floor(timeSec*rates[kind]),data.phaseCount);
 }
 

@@ -17,7 +17,7 @@ assert hashlib.sha256(atlas.crop((0,96,128,192)).tobytes()).hexdigest()=='f02b92
 # Ink and silhouette ranges verify the designed relative scale at source,
 # independent of padding or the common 1.5x world-draw multiplier.
 proportions={
-    'runner':(4,5,7,7,19,21),
+    'runner':(5,6,7,7,20,24),
     'donkey':(6,6,6,6,19,22),
     'horse':(8,8,7,8,30,35),
     'horse_cart':(13,13,7,10,53,61),
@@ -54,11 +54,29 @@ for kind,rec in m['kinds'].items():
             assert len(set(images))==4,(kind,d,key,'phase duplicates')
             phases[key]=images
         assert all(a!=b for a,b in zip(phases['empty'],phases['loaded'])),(kind,d,'load state identical')
-    assert len(set(kind_frames))==48,(kind,'direction/load/phase duplicate')
+    expected_unique=16 if kind=='runner' else 48
+    assert len(set(kind_frames))==expected_unique,(kind,'direction/load/phase duplicate')
+    if kind=='runner':
+        # The artist supplied four side-view phases, not six different poses.
+        # All original coloured pixels must remain intact in both load states.
+        for phase,source in enumerate(src.source_frames()):
+            assert source.size==(5,7)
+            for direction in range(6):
+                empty=src.render(direction,phase,False)
+                loaded=src.render(direction,phase,True)
+                for x in range(5):
+                    for y in range(7):
+                        expected=source.getpixel((x,y))
+                        sx=6+x if direction in (0,1,5) else 10-x
+                        if expected[3]:
+                            assert empty.getpixel((sx,5+y))==expected
+                            assert loaded.getpixel((sx,5+y))==expected
+                assert sum(a!=0 for a in empty.getchannel('A').tobytes())==20
+                assert empty.tobytes()==src.render(0 if direction in (0,1,5) else 3,phase,False).tobytes()
     ax,ay=m['anchor']
     bounds=[min(b[0] for b in boxes)-ax,min(b[1] for b in boxes)-ay,
             max(b[2] for b in boxes)-ax,max(b[3] for b in boxes)-ay]
     assert rec['bounds']==bounds
-    print(kind,'48 distinct frames; opaque pixels',min(counts),'-',max(counts),'bounds',bounds)
-assert len(rects)==240 and len(all_frames)==240
-print('PASS: 240 native RGBA frames; exact source match, alpha, bounds, all six directions, four phases and load states.')
+    print(kind,f'{expected_unique} distinct images in 48 slots; opaque pixels',min(counts),'-',max(counts),'bounds',bounds)
+assert len(rects)==240 and len(all_frames)==208
+print('PASS: 240 native RGBA slots (208 unique images); exact source match, alpha, bounds, all six directions, four phases and load states.')
