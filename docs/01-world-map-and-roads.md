@@ -41,3 +41,7 @@ No seasonal changes — terrain properties stay persistent as established in Out
 `city_hall`, `house`, `workshop`, `farm` (Food), `lumber_camp` (Wood), `quarry` (Stone), and player `station`.
 
 Cities can independently establish houses, workshops, farms and public-road extensions. Player stations remain separate transport infrastructure.
+
+## Planned stamina-specific terrain modifiers (not implemented)
+
+See [owner-directed terrain-weighted stamina](../outlines/05_transport_endurance_and_delivery_economics.md#terrain-weighted-stamina-owner-addition-2026-12-25). A hill counts as two plains hexes for fatigue, not for physical or payable distance. Separate configurable fatigue weights preserve existing move costs, road speeds, access rules and terrain geometry. See Prompt 06a; no gameplay or tile-art changes in this design revision.
