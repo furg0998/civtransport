@@ -21,6 +21,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          # local repo is SHA-256 object format; fetching the raw commit SHA
+          # fails ("couldn't find remote ref"), so fetch the branch ref instead
+          ref: ${{ github.ref_name }}
 
       - uses: actions/setup-node@v4
         with:
