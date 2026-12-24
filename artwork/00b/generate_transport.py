@@ -67,6 +67,27 @@ def main():
                 src=atlas.crop((col*16,row*16,col*16+16,row*16+16)).resize((cell,cell),Image.Resampling.NEAREST)
                 sheet.paste(src,(x,y),src)
     sheet.save(ROOT/'previews/transport_catalogue.png',optimize=True)
+    # Shared-scale reference at one readable pose, without auto-fitting
+    # individual sprites. The same anchor runs along every road strip.
+    scale=9;cell=SIZE[0]*scale;left=78;colw=164
+    reference=Image.new('RGB',(left+len(KINDS)*colw+16,430),'#e8e3d3')
+    d=ImageDraw.Draw(reference)
+    d.text((14,12),'CIV TRANSPORT / Fleet proportion reference',font=title,fill='#35453b')
+    d.text((15,42),'East facing · 9× native art · same pixel and ground-contact scale',font=font,fill='#526653')
+    for i,(kind,label,_) in enumerate(KINDS):
+        x=left+i*colw
+        d.text((x+5,71),label,font=font,fill='#35453b')
+        for loaded in (False,True):
+            y=96+158*int(loaded)
+            if i==0:d.text((12,y+78),'Loaded' if loaded else 'Empty',font=font,fill='#35453b')
+            d.rectangle((x,y,x+cell-1,y+cell-1),fill='#80974e')
+            ay=y+ANCHOR[1]*scale
+            d.rectangle((x,ay-9,x+cell-1,ay+9),fill='#b99b66')
+            sx,sy,w,h=manifest['kinds'][kind]['directions'][0]['loaded' if loaded else 'empty'][0]
+            src=atlas.crop((sx,sy,sx+w,sy+h)).resize((cell,cell),Image.Resampling.NEAREST)
+            reference.paste(src,(x,y),src)
+    d.text((15,409),'Donkey unchanged · horse uses shared anatomy in both horse sprites · ox wagon has more visual mass',font=font,fill='#526653')
+    reference.save(ROOT/'previews/fleet_scale_reference.png',optimize=True)
     # Animated comparison, six orientations in sequence. Each four-frame
     # gait is shown twice before changing direction; same 9× magnification.
     size=9*16;pad=14;heading=60

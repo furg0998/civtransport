@@ -46,12 +46,11 @@ describe('native transporter atlas',()=>{
       expect(transportHitBounds(kind)).toEqual({halfW:Math.max(-l,r)*1.5,top:Math.max(0,-t)*1.5,bottom:Math.max(0,b)*1.5});
     }
   });
-  it('uses the redrawn donkey bounds and keeps the carts wider',()=>{
-    const runner=transportHitBounds('runner'),donkey=transportHitBounds('donkey'),horse=transportHitBounds('horse');
-    expect(runner.halfW).toBeLessThanOrEqual(3);
-    expect(donkey).toEqual({halfW:6,top:7.5,bottom:1.5});
-    expect(horse.halfW).toBe(6); // old horse art is retained pending donkey scale review
-    expect(transportHitBounds('horse_cart').halfW).toBeGreaterThan(horse.halfW);
-    expect(transportHitBounds('ox_cart').halfW).toBeGreaterThan(transportHitBounds('horse_cart').halfW-1);
+  it('keeps the approved donkey and proportions the runner, horse and rigs at the shared world scale',()=>{
+    expect(transportHitBounds('runner')).toEqual({halfW:4.5,top:9,bottom:1.5});
+    expect(transportHitBounds('donkey')).toEqual({halfW:6,top:7.5,bottom:1.5});
+    expect(transportHitBounds('horse')).toEqual({halfW:7.5,top:10.5,bottom:1.5});
+    expect(transportHitBounds('horse_cart')).toEqual({halfW:10.5,top:12,bottom:3});
+    expect(transportHitBounds('ox_cart')).toEqual({halfW:10.5,top:12,bottom:3});
   });
 });

@@ -4,7 +4,7 @@
 
 Warm, sunlit miniature living world rendered in layered 2D with an oblique 2.5D perspective — avoiding flat abstract strategy hexes while keeping full clarity from close-up zoom (`2.4x`) out to network overview (`0.55x`).
 
-## Current native-art revision (24 December 2026)
+## Current native-art revision (25 December 2026)
 
 The original branch-3 vector metrics below are historical. The live 00b
 renderer now uses radius-30 hexes (approximately 52 × 47 world pixels) and a
@@ -16,9 +16,13 @@ The map and Sprite Viewer use the same scale and selection bounds.
 Follow-up playtest: the original six-ink-pixel donkey was too abstract. The
 redrawn reference donkey uses a 6×6 native silhouette (9×9 world pixels at
 the existing multiplier), with visible upright ears, legs, muzzle, tail
-and optional cargo. Keep the runner, horse and carts unchanged until Glen
-has approved this reference scale; their relative proportions may need
-a separate art pass.
+and optional cargo. Glen approved the donkey reference on 25 December 2026.
+The other four transporters are now authored to that scale: a narrow upright
+runner, taller and longer pack horse, horse cart using matching horse anatomy,
+and broad ox with a heavier wagon. All six directions, four phases and two
+load states remain, and every approved donkey pixel remains unchanged.
+See the [fleet reference](../artwork/00b/previews/fleet_scale_reference.png)
+and [verification report](evidence/fleet-proportions.md).
 
 All seven building kinds now use two deterministic native pixel variants
 each, with transparent ground-anchored sprites: residential houses, civic

@@ -14,6 +14,8 @@ or `?buildings=legacy` to compare the original building artwork independently.
 All modes use the same gameplay restrictions.
 
 ## Preview
+- [Approved donkey and proportional fleet reference](previews/fleet_scale_reference.png)
+- [Fleet proportion playtest evidence](../../docs/evidence/fleet-proportions.md)
 - [Donkey before/after readability comparison](previews/donkey_readability.png)
 - [Donkey playtest evidence](../../docs/evidence/donkey-readability.md)
 - [Building sprite catalogue (14 sprites)](previews/building_catalogue.png)
@@ -89,7 +91,7 @@ The default world uses all atlas art, without any such fallback.
 
 ## Native transport sprites
 
-The five transport types use independently authored, deterministic sprites
+The five transport types use authored, deterministic sprites
 in `transport_art/`: runner, donkey, horse, horse cart and ox cart. Each has
 6 directions × 4 movement phases × 2 load states, for 240 frames total.
 Cells share a 16×16 transparent canvas and road-contact anchor (8,11);
@@ -98,9 +100,11 @@ with nearest-neighbour sampling. The road-contact point is unchanged, and
 selection bounds scale with the silhouette. The donkey readability revision
 replaces the six-opaque-pixel icon with a 6×6 native silhouette (19–22 opaque
 pixels), rendered at 9×9 world pixels with the same anchor and multiplier.
-The pack horse, runner and carts have not been rescaled in this revision:
-the proposed donkey is the reference for a subsequent fleet proportion
-review. See the [donkey scale comparison](previews/donkey_readability.png).
+Glen approved this reference on 25 December 2026. The other four transporters
+are now drawn proportionally, with a narrow upright runner, a longer and taller
+pack horse, shared horse anatomy for the horse cart, and a broad, heavy ox
+wagon. The donkey frames are pixel-for-pixel unchanged. The cart sprites share
+chassis and wheel drawing helpers. See the [fleet scale reference](previews/fleet_scale_reference.png).
 Generic pack/cargo colors distinguish
 loaded from empty; individual food/wood/stone/mail art is not yet separate.
 
