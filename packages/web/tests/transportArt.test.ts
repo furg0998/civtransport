@@ -1,6 +1,7 @@
 import { describe,expect,it } from 'vitest';
+import manifest from '../../../artwork/00b/transport_manifest.json';
 import { type VehicleKind, type Vehicle } from '@civtransport/sim';
-import { transportFrameRect,transportHitBounds,transportMovementPhase,transportPreviewPhase } from '../src/renderer/transportArt.js';
+import { transportFrameRect,transportHitBounds,transportMovementPhase,transportPreviewPhase,transportDestinationRect,TRANSPORT_WORLD_SCALE } from '../src/renderer/transportArt.js';
 
 const kinds:VehicleKind[]=['runner','donkey','horse','horse_cart','ox_cart'];
 describe('native transporter atlas',()=>{
@@ -36,10 +37,19 @@ describe('native transporter atlas',()=>{
       expect(transportPreviewPhase(kind,20,false)).toBe(0);
     }
   });
-  it('retains tiny-scale selection bounds and larger carts',()=>{
+  it('enlarges every frame by 50% on both axes about the same ground anchor',()=>{
+    expect(TRANSPORT_WORLD_SCALE).toBe(1.5);
+    expect(transportDestinationRect({x:40,y:45})).toEqual([28,28.5,24,24]);
+    expect(transportDestinationRect({x:40,y:45},2)).toEqual([16,12,48,48]);
+    for(const kind of kinds){
+      const [l,t,r,b]=manifest.kinds[kind].bounds;
+      expect(transportHitBounds(kind)).toEqual({halfW:Math.max(-l,r)*1.5,top:Math.max(0,-t)*1.5,bottom:Math.max(0,b)*1.5});
+    }
+  });
+  it('retains relative selection bounds and larger carts',()=>{
     const runner=transportHitBounds('runner'),donkey=transportHitBounds('donkey'),horse=transportHitBounds('horse');
-    expect(runner.halfW).toBeLessThanOrEqual(2);
-    expect(donkey.halfW).toBeLessThanOrEqual(3);
+    expect(runner.halfW).toBeLessThanOrEqual(3);
+    expect(donkey.halfW).toBeLessThanOrEqual(4.5);
     expect(horse.halfW).toBeGreaterThanOrEqual(donkey.halfW);
     expect(transportHitBounds('horse_cart').halfW).toBeGreaterThan(horse.halfW);
     expect(transportHitBounds('ox_cart').halfW).toBeGreaterThan(transportHitBounds('horse_cart').halfW-1);

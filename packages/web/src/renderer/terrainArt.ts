@@ -6,6 +6,7 @@ import {
   type HexTile,
   type TerrainType,
 } from '@civtransport/sim';
+import type { BuildingPlacement } from './buildingArt.js';
 import {
   ART_SCALE,
   ELEVATION_PX,
@@ -1494,6 +1495,7 @@ export function drawHexFeatureAndBuilding(
   cities: City[],
   tiles: Map<string, HexTile>,
   skipTerrainArt = false,
+  skipBuildingArt = false,
 ): void {
   const center = hexToWorld(tile.q, tile.r, tile.elevation);
   const { x, y } = center;
@@ -1505,8 +1507,8 @@ export function drawHexFeatureAndBuilding(
     return;
   }
 
-  if (skipTerrainArt && tile.building === 'none') return;
-  withArtScale(ctx, x, y, () => drawFeatureAndBuildingArt(ctx, tile, x, y, timeSec, cities, skipTerrainArt));
+  if (skipTerrainArt && (tile.building === 'none' || skipBuildingArt)) return;
+  withArtScale(ctx, x, y, () => drawFeatureAndBuildingArt(ctx, tile, x, y, timeSec, cities, skipTerrainArt, skipBuildingArt));
 }
 
 function drawFeatureAndBuildingArt(
@@ -1516,7 +1518,8 @@ function drawFeatureAndBuildingArt(
   y: number,
   timeSec: number,
   cities: City[],
-  skipTerrainArt = false
+  skipTerrainArt = false,
+  skipBuildingArt = false
 ): void {
 
   // Swaying marsh reeds & cattails
@@ -1558,7 +1561,8 @@ function drawFeatureAndBuildingArt(
     }
   }
 
-  // Buildings
+  // Buildings (legacy fallback only, when a native pixel sprite is available).
+  if (skipBuildingArt) return;
   switch (tile.building) {
     case 'city_hall': {
       drawHouse(ctx, x, y + 2, 1.35, '#a83c2c');
@@ -1674,6 +1678,26 @@ function drawFeatureAndBuildingArt(
       ctx.fillStyle = '#a67442';
       ctx.fillRect(x - 14, y - 1, 5, 5);
       ctx.fillRect(x + 10, y - 1, 5, 5);
+      break;
+    }
+  }
+}
+
+/** Keep the existing live stockpile/population overlays, positioned outside
+ * the actual pixel-art silhouette rather than the old vector dimensions. */
+export function drawPixelBuildingLabels(ctx: CanvasRenderingContext2D, tile: HexTile, placement: BuildingPlacement, cities: City[]): void {
+  const {x,y}=placement.position, [,top,,bottom]=placement.variant.bounds;
+  const labelY=y+top-9;
+  switch (placement.kind) {
+    case 'farm': withArtScale(ctx,x,labelY,()=>drawResourceBadge(ctx,x,labelY,'Food',Math.floor(tile.stockpile.food),'#d9a441')); break;
+    case 'lumber_camp': withArtScale(ctx,x,labelY,()=>drawResourceBadge(ctx,x,labelY,'Wood',Math.floor(tile.stockpile.wood),'#8f5d38')); break;
+    case 'quarry': withArtScale(ctx,x,labelY,()=>drawResourceBadge(ctx,x,labelY,'Stone',Math.floor(tile.stockpile.stone),'#7d8892')); break;
+    case 'city_hall': {
+      const city=cities.find(c=>c.id===tile.cityId);
+      if(city) {
+        const bannerY=y+bottom+29;
+        withArtScale(ctx,x,bannerY,()=>drawCityBanner(ctx,x,bannerY,city));
+      }
       break;
     }
   }

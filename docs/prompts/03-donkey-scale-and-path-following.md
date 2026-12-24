@@ -12,7 +12,7 @@ Read the design outlines, technical proposal, and accepted Prompt 01/02 reports.
 
 ## Design constraints
 
-- The technical proposal's initial target is approximately 6×6 or 8×8 pixels. Treat this as a target to evaluate, not an excuse to make the donkey unreadable.
+- **Playtest decision (24 Dec 2026):** all five native transporters render at 1.5× their previous width and height, about the same ground-contact anchor. Preserve this approved multiplier; the 6×6 or 8×8 initial target is a historical estimate, not a reason to shrink the current sprites. Measure rendered silhouettes at representative zooms rather than measuring transparent atlas cells.
 - The donkey should be small relative to a hex, road and terrain features.
 - The visual scale must be evaluated at close, normal and overview zoom.
 - Clicking/selection hit bounds must be independent of the visible sprite dimensions.
@@ -24,7 +24,7 @@ Read the design outlines, technical proposal, and accepted Prompt 01/02 reports.
 ## Bounded implementation
 
 1. Measure the current donkey's rendered pixel bounds at the three requested zoom levels.
-2. Adjust the visible sprite footprint towards the documented target while retaining a recognisable donkey silhouette.
+2. Verify the approved 1.5× footprint and retain a recognisable donkey silhouette; only recommend a further change with evidence and explicit design review.
 3. Keep a separate, usable hit area for selection.
 4. Align sprite orientation with travel direction.
 5. Sample movement along the shared road path geometry from Prompt 01.
@@ -44,7 +44,7 @@ Do not add new animation effects, new animals, wagons, vehicle classes or visual
 - [ ] Existing transporter classes, cargo presentations and vehicle-specific road restrictions remain intact.
 - [ ] Existing transport and rendering behaviour has no unrelated regressions.
 
-If the 6×6/8×8 target makes the donkey unrecognisable, show the evidence and recommend the smallest acceptable footprint. Do not silently choose a much larger size.
+If the approved 1.5× multiplier still makes the donkey unrecognisable, show the evidence and recommend a follow-up. Do not silently change the approved size.
 
 ## Evidence required
 

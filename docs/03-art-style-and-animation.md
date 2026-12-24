@@ -4,6 +4,22 @@
 
 Warm, sunlit miniature living world rendered in layered 2D with an oblique 2.5D perspective — avoiding flat abstract strategy hexes while keeping full clarity from close-up zoom (`2.4x`) out to network overview (`0.55x`).
 
+## Current native-art revision (24 December 2026)
+
+The original branch-3 vector metrics below are historical. The live 00b
+renderer now uses radius-30 hexes (approximately 52 × 47 world pixels) and a
+native pixel terrain/road atlas. Per Glen's playtest, all five native
+transporter types render **1.5× their previous width and height**; the road
+anchor, paths, movement and six-direction animation frames stay unchanged.
+The map and Sprite Viewer use the same scale and selection bounds.
+
+All seven building kinds now use two deterministic native pixel variants
+each, with transparent ground-anchored sprites: residential houses, civic
+hall, wheat farm, lumber camp, stone quarry, transport station and workshop.
+Live city/stockpile labels, construction and the static terrain cache remain
+functional. See [the 00b artwork readme](../artwork/00b/README.md).
+The legacy artwork remains available for comparison.
+
 ## Tile Dimensions & Projection (`packages/web/src/renderer/geometry.ts`)
 
 - **Pointy-top hex radius:** `HEX_RADIUS = 52` px (hex width ≈ `90` px, unforeshortened height = `104` px)

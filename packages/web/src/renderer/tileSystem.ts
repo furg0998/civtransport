@@ -180,13 +180,15 @@ export interface TileArtStats {
   /** Retained for the historical smoke harness; current transport counts are generic. */
   tinyDonkeys: number;
   transportState: 'loading' | 'ready' | 'legacy' | 'error';
+  buildingState: 'loading' | 'ready' | 'legacy' | 'error';
+  pixelBuildings: number;
   pixelTransporters: number;
   loadedTransporters: number;
   pixelTransportersByKind: Record<VehicleKind,number>;
   terrainCache: 'off' | 'hit' | 'rebuild' | 'oversize';
 }
 const defaultStats=():TileArtStats=>({assetState:'loading',atlasTiles:0,atlasRoadTiles:0,legacyTiles:0,mountainFallbacks:0,riverFallbacks:0,
-  tinyDonkeys:0,transportState:'loading',pixelTransporters:0,loadedTransporters:0,
+  tinyDonkeys:0,transportState:'loading',buildingState:'loading',pixelBuildings:0,pixelTransporters:0,loadedTransporters:0,
   pixelTransportersByKind:{runner:0,donkey:0,horse:0,horse_cart:0,ox_cart:0},terrainCache:'off'});
 
 interface CachedPlan { terrain: HexTile['terrain']; mask: number; surface: RoadSurface; seed: number; elevation: number; ports: number; plan:TileRenderPlan }
