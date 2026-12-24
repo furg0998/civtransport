@@ -28,6 +28,7 @@ import {
   type RenderOverlayState,
 } from '../renderer/canvasRenderer.js';
 import { SpriteViewerController } from './spriteViewer.js';
+import { RoadPlanner } from './roadPlanner.js';
 
 type InteractionMode = 'inspect' | 'build_road' | 'pick_origin' | 'pick_destination';
 
@@ -85,8 +86,8 @@ export class AppController {
   private menuSubtab: 'main' | 'buy_vehicle' = 'main';
   private showTechDrawer = false;
 
-  private roadAnchorHex: HexCoord | null = null;
-  private selectedRoadSurface: BuildableRoadSurface = 'dirt';
+  private readonly roadPlanner: RoadPlanner;
+  private roadBannerSignature = '';
   private orderOriginHex: HexCoord | null = null;
   private orderCargo: ResourceKind = 'food';
   private orderRepeat = true;
@@ -104,6 +105,7 @@ export class AppController {
   constructor(root: HTMLElement, sim: GameSimulation) {
     this.root = root;
     this.sim = sim;
+    this.roadPlanner = new RoadPlanner(sim);
 
     this.root.innerHTML = `
       <canvas id="game-canvas"></canvas>
@@ -163,6 +165,7 @@ export class AppController {
       this.uiRefreshAccum = 0;
       const activeEl = document.activeElement;
       this.renderHud();
+      if (this.mode === 'build_road') this.renderModeBanner();
       if (!this.fleetEl.contains(activeEl)) {
         this.renderFleet();
       }
@@ -176,27 +179,12 @@ export class AppController {
   }
 
   private buildOverlayState(): RenderOverlayState {
-    let roadCostPreview: number | null = null;
-    let roadBlockedReason: string | null = null;
-    let roadSurfaceLabel: string | null = null;
-    if (
-      this.mode === 'build_road' &&
-      this.roadAnchorHex &&
-      this.hoveredHex &&
-      directionBetween(this.roadAnchorHex, this.hoveredHex) !== -1
-    ) {
-      const check = this.sim.canBuildRoadSegment(
-        this.roadAnchorHex,
-        this.hoveredHex,
-        this.selectedRoadSurface
-      );
-      if (check.ok) {
-        roadCostPreview = check.cost ?? null;
-        roadSurfaceLabel = ROAD_DEFS[this.selectedRoadSurface].label;
-      } else {
-        roadBlockedReason = check.reason ?? 'Blocked';
-      }
-    }
+    const roadDraft = this.mode === 'build_road' ? {
+      path: this.roadPlanner.path,
+      quote: this.roadPlanner.quote(),
+      candidate: this.roadPlanner.candidate(this.hoveredHex),
+      surface: this.roadPlanner.surface,
+    } : null;
 
     let routePreview: HexCoord[] | null = null;
     if (
@@ -215,11 +203,8 @@ export class AppController {
       hoveredHex: this.hoveredHex,
       selectedHex: this.selectedHex,
       selectedVehicleId: this.selectedVehicleId,
-      roadAnchorHex: this.mode === 'build_road' ? this.roadAnchorHex : null,
-      roadCostPreview,
-      roadBlockedReason,
-      roadSurfaceLabel,
-      roadBuildSurface: this.selectedRoadSurface,
+      roadDraft,
+      roadBlockedReason: roadDraft?.candidate?.reason ?? roadDraft?.quote.reason ?? null,
       routePreview,
       orderOriginHex: this.orderOriginHex,
       orderMode:
@@ -346,31 +331,8 @@ export class AppController {
 
     if (this.mode === 'build_road') {
       if (!clickedHex) return;
-      if (!this.roadAnchorHex) {
-        this.roadAnchorHex = clickedHex;
-        this.refreshUI();
-        return;
-      }
-      if (directionBetween(this.roadAnchorHex, clickedHex) !== -1) {
-        const res = this.sim.connectHexes(
-          this.roadAnchorHex,
-          clickedHex,
-          false,
-          this.selectedRoadSurface
-        );
-        if (res.ok) {
-          this.roadAnchorHex = clickedHex;
-          this.selectedHex = clickedHex;
-          if ((res.cost ?? 0) > 0) {
-            this.showToast(`Built ${ROAD_DEFS[this.selectedRoadSurface].label} (-$${res.cost})`);
-          }
-        } else {
-          this.showToast(res.reason ?? 'Cannot build road');
-        }
-      } else {
-        // Re-anchor road builder on the clicked tile
-        this.roadAnchorHex = clickedHex;
-      }
+      const res = this.roadPlanner.append(clickedHex);
+      if (!res.ok) this.showToast(res.reason ?? 'Cannot plan road');
       this.refreshUI();
       return;
     }
@@ -429,7 +391,7 @@ export class AppController {
 
   private cancelMode(): void {
     this.mode = 'inspect';
-    this.roadAnchorHex = null;
+    this.roadPlanner.cancel();
     this.orderOriginHex = null;
     this.selectedHex = null;
     this.selectedVehicleId = null;
@@ -547,6 +509,7 @@ export class AppController {
       if (tile.roadMask > 0 && tile.roadSurface !== 'none') {
         const rDef = ROAD_DEFS[tile.roadSurface];
         chip('🛣️', `${rDef.label} ×${rDef.speedMultiplier}`);
+        hints.push(tile.roadOwner === 'public' ? 'Public road' : 'Player road');
         hints.push(
           tile.roadSurface === 'cobble'
             ? '↔️ overtaking allowed'
@@ -568,22 +531,21 @@ export class AppController {
         if (owner) hints.push(`🚩 ${owner.name} territory`);
       }
 
-      // Live segment cost/blocked feedback while chaining roads
-      if (
-        this.mode === 'build_road' &&
-        this.roadAnchorHex &&
-        directionBetween(this.roadAnchorHex, this.hoveredHex) !== -1
-      ) {
-        const check = this.sim.canBuildRoadSegment(
-          this.roadAnchorHex,
-          this.hoveredHex,
-          this.selectedRoadSurface
-        );
-        hints.unshift(
-          check.ok
-            ? `🛣️ ${ROAD_DEFS[this.selectedRoadSurface].label}: $${check.cost}`
-            : `⛔ ${check.reason}`
-        );
+      if (this.mode === 'build_road') {
+        const check = this.roadPlanner.candidate(this.hoveredHex);
+        const anchor = this.roadPlanner.anchor;
+        if (check && anchor) {
+          const quote = this.roadPlanner.quote();
+          hints.unshift(check.valid && check.ok
+            ? `🛣️ +$${check.cost - quote.cost} · Total $${check.cost}`
+            : `⛔ ${check.reason}`);
+          const previous = this.roadPlanner.path.at(-2);
+          const exit = directionBetween(anchor, this.hoveredHex);
+          if (exit >= 0) {
+            const entry = previous ? directionBetween(anchor, previous) : -1;
+            hints.unshift(`${entry >= 0 ? 'Entry ' + DIRECTION_NAMES[entry] + ' → ' : ''}Exit ${DIRECTION_NAMES[exit]}`);
+          }
+        }
       }
     }
 
@@ -674,6 +636,7 @@ export class AppController {
         this.renderHud();
       });
       this.hudEl.querySelector('[data-action="quickstart"]')?.addEventListener('click', () => {
+        if (this.mode === 'build_road') this.cancelMode();
         this.runQuickStartDemo();
       });
     }
@@ -889,6 +852,10 @@ export class AppController {
       `;
     }
 
+    if (tile.roadMask > 0) {
+      statsHtml += `<div class="stat-row road-ownership"><span>Road owner</span><strong>${tile.roadOwner === 'public' ? 'Public' : 'Player'}</strong></div>`;
+    }
+
     const canUpgradeDirt =
       tile.roadMask > 0 &&
       tile.roadSurface === 'trail' &&
@@ -1004,7 +971,9 @@ export class AppController {
     });
     this.menuEl.querySelector('[data-ctx="build_road"]')?.addEventListener('click', () => {
       this.mode = 'build_road';
-      this.roadAnchorHex = { ...this.selectedHex! };
+      this.roadPlanner.start(this.selectedHex!);
+      this.selectedHex = null;
+      this.hoveredHex = null;
       this.refreshUI();
     });
     this.menuEl.querySelector('[data-ctx="build_station"]')?.addEventListener('click', () => {
@@ -1107,6 +1076,7 @@ export class AppController {
   }
 
   private renderModeBanner(): void {
+    if (this.mode !== 'build_road') this.roadBannerSignature = '';
     if (this.mode === 'inspect') {
       this.bannerEl.innerHTML = '';
       return;
@@ -1114,17 +1084,35 @@ export class AppController {
 
     if (this.mode === 'build_road') {
       const hasCobble = this.sim.hasPlayerTech('cobblestone_roads');
+      const quote = this.roadPlanner.quote();
+      const count = this.roadPlanner.path.length - 1;
+      const signature = JSON.stringify([hasCobble, this.roadPlanner.surface, count, quote.cost, quote.ok, quote.reason]);
+      if (signature === this.roadBannerSignature) return;
+      this.roadBannerSignature = signature;
       const roadBtns = (['trail', 'dirt', 'cobble'] as BuildableRoadSurface[])
         .map((surf) => {
           const def = ROAD_DEFS[surf];
           const locked = surf === 'cobble' && !hasCobble;
-          return `<button class="hud-btn ${this.selectedRoadSurface === surf ? 'active' : ''}" data-road-surface="${surf}" ${locked ? 'disabled title="Research Cobblestone Roads to unlock"' : `title="${def.summary}"`}>${def.label} (${def.speedMultiplier}x)</button>`;
+          return `<button class="hud-btn ${this.roadPlanner.surface === surf ? 'active' : ''}" data-road-surface="${surf}" ${locked ? 'disabled title="Research Cobblestone Roads to unlock"' : `title="${def.summary}"`}>${def.label} (${def.speedMultiplier}x)</button>`;
         })
         .join('');
       this.bannerEl.innerHTML = `
-        <div class="mode-banner">
-          <span>Road Mode: ${roadBtns} — click adjacent hexes</span>
-          <button class="hud-btn" data-banner="done">Done (Esc)</button>
+        <div class="mode-banner road-banner">
+          <div class="road-banner-row">
+            <span>Plan road</span>
+            ${roadBtns}
+          </div>
+          <div class="road-banner-row road-banner-summary">
+            <span class="road-total ${quote.ok ? '' : 'road-error'}" data-road-total>
+              ${count > 0 ? (quote.valid ? `${count} link${count === 1 ? '' : 's'} · Total $${quote.cost}` : 'Blocked route') : 'Click adjacent hexes to plan'}
+            </span>
+            <button class="hud-btn" data-banner="undo" ${count > 0 ? '' : 'disabled'}>Undo</button>
+            <button class="hud-btn primary" data-banner="confirm" ${count > 0 && quote.ok ? '' : 'disabled'}>Build ${count > 0 && quote.valid ? '($' + quote.cost + ')' : ''}</button>
+            <button class="hud-btn" data-banner="done">Cancel (Esc)</button>
+          </div>
+          <span class="road-banner-help ${quote.ok ? '' : 'road-error'}" role="status">
+            ${quote.reason ?? 'Circles mark connected sides · Cyan: new · Gold: public · White: existing'}
+          </span>
         </div>
       `;
     } else if (this.mode === 'pick_origin') {
@@ -1150,6 +1138,21 @@ export class AppController {
       `;
     }
 
+    const displayedQuote = this.mode === 'build_road' ? this.roadPlanner.quote().cost : 0;
+    this.bannerEl.querySelector('[data-banner="confirm"]')?.addEventListener('click', () => {
+      const res = this.roadPlanner.confirm(displayedQuote);
+      if (res.ok) {
+        this.cancelMode();
+        this.showToast((res.cost ?? 0) > 0 ? `Built road (-$${res.cost})` : 'Road already connected');
+      } else {
+        this.showToast(res.reason ?? 'Cannot build road');
+        this.renderModeBanner();
+      }
+    });
+    this.bannerEl.querySelector('[data-banner="undo"]')?.addEventListener('click', () => {
+      this.roadPlanner.undo();
+      this.refreshUI();
+    });
     this.bannerEl.querySelector('[data-banner="done"]')?.addEventListener('click', () => {
       this.cancelMode();
     });
@@ -1165,8 +1168,8 @@ export class AppController {
     });
     this.bannerEl.querySelectorAll('[data-road-surface]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        this.selectedRoadSurface = (btn as HTMLElement).dataset
-          .roadSurface as BuildableRoadSurface;
+        const res = this.roadPlanner.setSurface((btn as HTMLElement).dataset.roadSurface as BuildableRoadSurface);
+        if (!res.ok) this.showToast(res.reason ?? 'Cannot use this road surface');
         this.renderModeBanner();
       });
     });
@@ -1195,6 +1198,7 @@ export class AppController {
       el.addEventListener('click', () => {
         this.selectedVehicleId = (el as HTMLElement).dataset.vid!;
         this.selectedHex = null;
+        this.roadPlanner.cancel();
         this.mode = 'inspect';
         this.refreshUI();
       });

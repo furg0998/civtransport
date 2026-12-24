@@ -1,11 +1,9 @@
 import {
   CITY_COLORS,
-  addEdge,
   mountainTopology,
-  canAddRoadEdge,
   oppositeDir,
-  TERRAIN_DEFS,
   type BuildableRoadSurface,
+  type RoadRoutePreview,
   directionBetween,
   hexDistance,
   hexEquals,
@@ -29,6 +27,7 @@ import {
 import { drawHexBase, drawHexFeatureAndBuilding, drawHexRoads, drawPixelBuildingLabels } from './terrainArt.js';
 import { drawVehicleSprite, getVehicleHitBounds } from './sprites.js';
 import { TileSystem, type TileArtStats } from './tileSystem.js';
+import { roadDraftGeometry } from './roadDraftGeometry.js';
 import { BuildingAtlas, type BuildingPlacement } from './buildingArt.js';
 import { TerrainLayerCache } from './terrainCache.js';
 import { getTransportAtlas, transportHitBounds, transportMovementPhase, type TransportAtlas } from './transportArt.js';
@@ -60,11 +59,14 @@ export interface RenderOverlayState {
   hoveredHex: HexCoord | null;
   selectedHex: HexCoord | null;
   selectedVehicleId: string | null;
-  roadAnchorHex: HexCoord | null;
-  roadCostPreview: number | null;
+  roadDraft: {
+    path: readonly HexCoord[];
+    quote: RoadRoutePreview;
+    candidate: RoadRoutePreview | null;
+    surface: BuildableRoadSurface;
+  } | null;
+  /** Kept for the terrain-access diagnostic smoke harness. */
   roadBlockedReason: string | null;
-  roadSurfaceLabel: string | null;
-  roadBuildSurface?: BuildableRoadSurface;
   routePreview: HexCoord[] | null;
   orderOriginHex: HexCoord | null;
   orderMode: 'none' | 'pick_origin' | 'pick_destination';
@@ -355,23 +357,8 @@ export class WorldCanvasRenderer {
     if (overlay.orderOriginHex) {
       this.drawHexOutline(ctx, overlay.orderOriginHex, '#72f09c', 2.2);
     }
-    if (overlay.roadAnchorHex) {
-      this.drawHexOutline(ctx, overlay.roadAnchorHex, '#63d8ff', 2.2);
-      this.drawMountainAccess(ctx,overlay.roadAnchorHex,overlay.roadBuildSurface);
-      if (
-        overlay.hoveredHex &&
-        directionBetween(overlay.roadAnchorHex, overlay.hoveredHex) !== -1
-      ) {
-        this.drawRoadBuildPreview(
-          ctx,
-          overlay.roadAnchorHex,
-          overlay.hoveredHex,
-          overlay.roadCostPreview,
-          overlay.roadBlockedReason,
-          overlay.roadSurfaceLabel,
-          overlay.roadBuildSurface
-        );
-      }
+    if (overlay.roadDraft) {
+      this.drawRoadDraft(ctx, overlay.roadDraft, overlay.hoveredHex);
     }
 
     // Pass 5: Animated transporters
@@ -522,93 +509,92 @@ export class WorldCanvasRenderer {
     ctx.restore();
   }
 
-  /** Active mountain ports: green dot = connection possible, red cross = cliff
-   * or incompatible existing pass, hollow blue = already connected. */
-  private drawMountainAccess(ctx:CanvasRenderingContext2D,coord:HexCoord,surface?:BuildableRoadSurface):void {
-    const tile=this.sim.getTile(coord);
+  /** Validity is evaluated with accumulated planned masks, not the live tile alone. */
+  private drawMountainAccess(
+    ctx: CanvasRenderingContext2D, path: readonly HexCoord[], quote: RoadRoutePreview, surface: BuildableRoadSurface,
+  ): void {
+    const coord = path.at(-1);
+    if (!coord) return;
+    const tile = quote.tiles.get(hexKey(coord)) ?? this.sim.getTile(coord);
     if (!tile || !mountainTopology(tile)) return;
-    const center=hexToWorld(tile.q,tile.r,tile.elevation);
-    const radius=3.1/Math.max(.85,this.camera.zoom);
+    const radius = 3.1 / Math.max(.85, this.camera.zoom);
     ctx.save();
-    for(let d=0;d<6;d++){
-      const p=hexEdgeMidpoint(center.x,center.y,d);
-      const n=this.sim.getTile(hexNeighbor(tile,d));
-      if(!n)continue;
-      const connected=(tile.roadMask&(1<<d))!==0 && (n.roadMask&(1<<oppositeDir(d)))!==0;
-      const allowed=canAddRoadEdge(tile,d)&&this.sim.canBuildRoadSegment(tile,n,surface).ok;
-      ctx.lineWidth=Math.max(.9,radius*.4);
-      ctx.fillStyle='#27392f';ctx.strokeStyle=connected?'#63d8ff':allowed?'#95ef9a':'#ff8c8c';
-      ctx.beginPath();ctx.arc(p.x,p.y,radius+1,0,Math.PI*2);ctx.fill();
-      if(connected||allowed){
-        ctx.beginPath();ctx.arc(p.x,p.y,radius*.65,0,Math.PI*2);
-        if(connected)ctx.stroke();else{ctx.fillStyle='#95ef9a';ctx.fill();}
-      }else{
-        ctx.beginPath();ctx.moveTo(p.x-radius*.65,p.y-radius*.65);ctx.lineTo(p.x+radius*.65,p.y+radius*.65);
+    for (let d = 0; d < 6; d++) {
+      const p = this.tileArt.edgePort(tile, d);
+      const n = this.sim.getTile(hexNeighbor(tile, d));
+      if (!n) continue;
+      const projected = quote.tiles.get(hexKey(n)) ?? n;
+      const connected = (tile.roadMask & (1 << d)) !== 0 && (projected.roadMask & (1 << oppositeDir(d))) !== 0;
+      const allowed = this.sim.previewRoadRoute([...path, n], surface).valid;
+      ctx.lineWidth = Math.max(.9, radius * .4);
+      ctx.fillStyle = '#27392f';
+      ctx.strokeStyle = connected ? '#63d8ff' : allowed ? '#95ef9a' : '#ff8c8c';
+      ctx.beginPath(); ctx.arc(p.x, p.y, radius + 1, 0, Math.PI * 2); ctx.fill();
+      if (connected || allowed) {
+        ctx.beginPath(); ctx.arc(p.x, p.y, radius * .65, 0, Math.PI * 2);
+        if (connected) ctx.stroke(); else { ctx.fillStyle = '#95ef9a'; ctx.fill(); }
+      } else {
+        ctx.beginPath();
+        ctx.moveTo(p.x-radius*.65,p.y-radius*.65);ctx.lineTo(p.x+radius*.65,p.y+radius*.65);
         ctx.moveTo(p.x+radius*.65,p.y-radius*.65);ctx.lineTo(p.x-radius*.65,p.y+radius*.65);ctx.stroke();
       }
     }
     ctx.restore();
   }
 
-  private drawRoadBuildPreview(
-    ctx: CanvasRenderingContext2D,
-    from: HexCoord,
-    to: HexCoord,
-    cost: number | null,
-    blockedReason: string | null,
-    surfaceLabel: string | null,
-    surface?: BuildableRoadSurface
+  private drawRoadDraft(
+    ctx: CanvasRenderingContext2D, draft: NonNullable<RenderOverlayState['roadDraft']>, hovered: HexCoord | null,
   ): void {
-    const ta = this.sim.getTile(from);
-    const tb = this.sim.getTile(to);
-    if (!ta || !tb) return;
-    const pA = hexToWorld(ta.q, ta.r, ta.elevation);
-    const pB = hexToWorld(tb.q, tb.r, tb.elevation);
-    const blocked = !!blockedReason;
-
+    const anchor = draft.path.at(-1);
+    if (!anchor) return;
+    const candidate = draft.candidate;
+    const extending = !!hovered && !!candidate?.valid;
+    const path = extending ? [...draft.path, hovered!] : draft.path;
+    const quote = extending ? candidate! : draft.quote;
+    this.drawHexOutline(ctx, anchor, '#63d8ff', 2.2);
+    if (hovered && candidate && !candidate.ok) this.drawHexOutline(ctx, hovered, '#ff8c8c', 2.8);
+    const links = roadDraftGeometry(this.tileArt, this.sim.state.tiles, path, quote);
     ctx.save();
-    ctx.strokeStyle = blocked ? '#ff7a7a' : '#63d8ff';
-    ctx.lineWidth = 3.2;
-    ctx.setLineDash([5, 4]);
-    ctx.beginPath();
-    const dir=directionBetween(ta,tb);
-    if(!blocked && dir>=0 && this.tileArt.ready){
-      // Preview the post-build mask without mutating the simulation or changing
-      // pricing/legality. Surface changes affect only new tiles here.
-      const target=(t:HexTile,d:number):HexTile=>({...t,roadMask:addEdge(t.roadMask,d),
-        roadSurface:t.roadMask!==0&&t.roadSurface!=='none'?t.roadSurface:TERRAIN_DEFS[t.terrain].requiresBridge?'bridge':surface??TERRAIN_DEFS[t.terrain].defaultRoadSurface});
-      const path=this.tileArt.edgePath(target(ta,dir),target(tb,oppositeDir(dir)),dir,this.sim.state.tiles);
-      path.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));
-    }else{ctx.moveTo(pA.x,pA.y);ctx.lineTo(pB.x,pB.y);}
-    ctx.stroke();
-    ctx.setLineDash([]);
-
-    const mx = (pA.x + pB.x) / 2;
-    const my = (pA.y + pB.y) / 2 - 14 * ART_SCALE;
-    let label: string | null = null;
-    if (blockedReason) {
-      label = blockedReason;
-    } else if (cost !== null) {
-      const prefix = surfaceLabel ?? 'Road';
-      label = cost === 0 ? 'Connected' : `${prefix} $${cost}`;
-    }
-
-    if (label) {
-      ctx.font = '700 11px system-ui, -apple-system, sans-serif';
-      const w = ctx.measureText(label).width + 14;
-      ctx.fillStyle = blocked ? 'rgba(54, 18, 18, 0.92)' : 'rgba(18, 28, 38, 0.9)';
+    const lineWidth = Math.max(1.6, 3 / this.camera.zoom);
+    const portRadius = Math.max(1.4, 3.2 / this.camera.zoom);
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    // Dark outline maintains contrast against snow and woodland.
+    for (const link of links) {
       ctx.beginPath();
-      ctx.roundRect(mx - w / 2, my - 9, w, 18, 9);
-      ctx.fill();
-      ctx.fillStyle = blocked
-        ? '#ff9d9d'
-        : cost !== null && cost <= this.sim.state.playerMoney
-          ? '#7cf7b2'
-          : '#ff8c8c';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(label, mx, my);
+      link.points.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y));
+      ctx.setLineDash([]);
+      ctx.strokeStyle = 'rgba(18,28,38,.8)'; ctx.lineWidth = lineWidth + 2; ctx.stroke();
+      ctx.strokeStyle = !quote.ok ? '#ff8c8c' : link.ownership === 'public' ? '#f4cf78' :
+        link.ownership === 'existing' ? '#d4dde6' : '#63d8ff';
+      ctx.lineWidth = lineWidth; ctx.setLineDash([4, 3]); ctx.stroke();
+      ctx.setLineDash([]);
+      const color = ctx.strokeStyle;
+      for (const port of link.ports) {
+        ctx.beginPath(); ctx.arc(port.x, port.y, portRadius, 0, Math.PI * 2);
+        ctx.fillStyle = '#17232d'; ctx.fill();
+        ctx.strokeStyle = color; ctx.lineWidth = Math.max(.8, 1.5 / this.camera.zoom); ctx.stroke();
+      }
     }
+    ctx.restore();
+
+    this.drawMountainAccess(ctx, draft.path, draft.quote, draft.surface);
+    // Label hover feedback even when optional tooltips are switched off.
+    if (!hovered || !candidate) return;
+    const t = this.sim.getTile(hovered);
+    if (!t) return;
+    const p = hexToWorld(t.q, t.r, t.elevation);
+    const label = candidate.valid
+      ? (candidate.ok ? `+$${candidate.cost - draft.quote.cost} · Total $${candidate.cost}` : candidate.reason!)
+      : candidate.reason ?? 'Blocked';
+    ctx.save();
+    const scale = 1 / this.camera.zoom;
+    ctx.translate(p.x, p.y - 21 * ART_SCALE); ctx.scale(scale, scale);
+    ctx.font = '700 12px system-ui, sans-serif';
+    const w = ctx.measureText(label).width + 14;
+    ctx.fillStyle = 'rgba(18,28,38,.94)';
+    ctx.beginPath(); ctx.roundRect(-w/2, -11, w, 22, 7);ctx.fill();
+    ctx.fillStyle = candidate.ok ? '#9ef7c0' : '#ff9d9d';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(label, 0, 0);
     ctx.restore();
   }
 
