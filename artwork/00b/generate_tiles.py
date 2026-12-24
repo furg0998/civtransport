@@ -68,6 +68,18 @@ SPEC=[
  dict(id='river_bend',terrain='river',seed=72,peaks=[],water=(3,1,[(-13,1),(-2,4),(6,-5)]),cross=(2,5,[(-2,0)])),
  dict(id='river_gorge',terrain='river',seed=84,peaks=[(-5,-12,10,23,12),(6,12,12,22,11)],water=(3,0,[(-10,0),(0,2),(13,-1)]),cross=(2,5,[(0,1)])),
 ]
+# Additional native river orientations; ground-plane geometry is regenerated,
+# never rotate a raster (that would rotate the projection/lighting as well).
+REFERENCE_SPEC=SPEC[:]
+known={tuple(sorted(s['water'][:2])) for s in SPEC if 'water' in s}
+for a in range(6):
+    for b in range(a+1,6):
+        if (a,b) in known:continue
+        # Tangents enter the shared ports perpendicular to the hex border.
+        va,vb=P[a],P[b]
+        mid=[(va[0]*.53,va[1]*.53),((va[0]+vb[0])*.13,(va[1]+vb[1])*.13),(vb[0]*.53,vb[1]*.53)]
+        cross=next((u,(u+3)%6,[(0,0)]) for u in range(3) if not {u,(u+3)%6}&{a,b})
+        SPEC.append(dict(id=f'river_ports_{a}{b}',terrain='river',seed=91+a*6+b,peaks=[],water=(a,b,mid),cross=cross))
 for s in SPEC:
     if s['terrain']=='plains':
         s['routes']=[(a,b,[(2*math.sin((a+b)*2.0),2*math.cos((a+b)*1.5))]) for a in range(6) for b in range(a+1,6)]
@@ -179,7 +191,7 @@ def render_path(s,path):
     return [[round(x+AX,3),round(y-height(s,x,y)+AY,3)] for x,y in path]
 def compose(im,over):
     a=im.copy();a.alpha_composite(over);return a
-manifest={'version':1,'baseCommit':'0cd944c0261f7b7286c4f90a35c310e55bec3bbc52c3b82776dabe1617383306',
+manifest={'version':2,'baseCommit':'0cd944c0261f7b7286c4f90a35c310e55bec3bbc52c3b82776dabe1617383306',
  'geometry':{'radius':R,'yScale':YS,'elevationPx':9*30/52,'footprint':[2*A,2*R*YS],'canvas':[W,H],'anchor':[AX,AY],
  'edgeOrder':['E','NE','NW','W','SW','SE'],'edgeMidpoints':[[round(x+AX,5),round(y+AY,5)]for x,y in P]},
  'terrain':[]}
@@ -197,6 +209,24 @@ for s in SPEC:
             roads[tier]=save(im,f"{s['id']}_{a}{b}_{tier}")
             overs[s['id'],a,b,tier]=im
         rec['routes'].append({'edges':[a,b],'centerline':render_path(s,path),'overlays':roads})
+    rec['arms']=[]
+    tiers=['trail','cobble'] if s['terrain']=='mountain' else ['bridge'] if s['terrain']=='river' else TYPES
+    for direction in (rec['access'] if s['terrain']=='mountain' else range(6)):
+        if s['terrain']=='mountain':
+            pair,path=next((pair,path) for pair,path in s['paths'].items() if direction in pair)
+            m=len(path)//2
+            path=list(reversed(path[:m+1])) if direction==pair[0] else path[m:]
+        else:
+            x,y=P[direction]
+            # Hub-to-port arms are composable in any mask; curve gently with
+            # a shared midpoint and unchanged logical edge anchor.
+            bend=1.5 if s['terrain']=='plains' else 0
+            path=smooth([(0,0),(x*.48-y*.03*bend,y*.48+x*.03*bend),(x,y)])
+        roads={}
+        for tier in tiers:
+            im=overlay(s,fields,path,tier)
+            roads[tier]=save(im,f"{s['id']}_arm{direction}_{tier}")
+        rec['arms'].append({'edge':direction,'centerline':render_path(s,path),'overlays':roads})
     manifest['terrain'].append(rec)
 # Prototype 6-coloured-pixel donkey silhouette, two walking frames in 6 dirs.
 # Pixel count is intentionally tiny (six opaque pixels, independent of zoom).
@@ -223,7 +253,7 @@ cols=['Base','Donkey track','Dirt road','Cobblestone / bridge']
 sheet=Image.new('RGB',(816,9*148+66),'#eae5d6');d=ImageDraw.Draw(sheet)
 d.text((12,10),'CIV TRANSPORT  /  00b  /  2× native tiles',font=fb,fill='#35453b')
 for i,t in enumerate(cols):d.text((160+i*160,40),t,font=f,fill='#38483b')
-for row,s in enumerate(SPEC):
+for row,s in enumerate(REFERENCE_SPEC):
     y=66+row*148
     d.text((10,y+50),s['id'].replace('_',' '),font=f,fill='#38483b')
     a,b=s['routes'][0][:2]
@@ -314,7 +344,7 @@ m.resize((m.width*3,m.height*3),Image.Resampling.NEAREST).save(PRE/'landscape_3x
 ATLAS=ROOT/'atlases';ATLAS.mkdir(exist_ok=True)
 manifest['spriteFrames']={}
 for name,paths,cell,cols in [
-    ('terrain_and_roads',sorted(p for p in OUT.glob('*.png') if not p.name.startswith('donkey_')),(W,H),12),
+    ('terrain_and_roads',sorted(p for p in OUT.glob('*.png') if not p.name.startswith('donkey_')),(W,H),16),
     ('donkeys',sorted(OUT.glob('donkey_*.png')),(7,7),6)
 ]:
     cw,ch=cell; rows=math.ceil(len(paths)/cols)

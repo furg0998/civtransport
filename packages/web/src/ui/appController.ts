@@ -216,6 +216,7 @@ export class AppController {
       roadCostPreview,
       roadBlockedReason,
       roadSurfaceLabel,
+      roadBuildSurface: this.selectedRoadSurface,
       routePreview,
       orderOriginHex: this.orderOriginHex,
       orderMode:

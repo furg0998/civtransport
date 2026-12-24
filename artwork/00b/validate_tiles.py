@@ -5,8 +5,9 @@ from PIL import Image
 root=Path(__file__).parent
 m=json.loads((root/'manifest.json').read_text())
 g=m['geometry']; assert g['radius']==30 and g['yScale']==.78
-assert len(m['terrain'])==9
-assert len(m['spriteFrames'])==171
+assert len(m['terrain'])==22
+assert len({tuple(sorted(t['riverEdges'])) for t in m['terrain'] if t['terrain']=='river'})==15
+assert len(m['spriteFrames'])==367
 atlases={f['atlas']:Image.open(root/f['atlas']).convert('RGBA') for f in m['spriteFrames'].values()}
 def frame(key):
     f=m['spriteFrames'][key]; x,y,w,h=f['rect']; im=atlases[f['atlas']]
@@ -36,6 +37,16 @@ for t in m['terrain']:
                 # Actual overlay ink must come within 2 pixels of each port.
                 x,y=point
                 assert any(alpha.getpixel((i,j)) for i in range(max(0,round(x)-2),min(64,round(x)+3)) for j in range(max(0,round(y)-2),min(96,round(y)+3))), (key,point)
+for t in m['terrain']:
+    assert {x['edge'] for x in t['arms']}==set(t['access'] if t['terrain']=='mountain' else range(6))
+    for arm in t['arms']:
+        point=arm['centerline'][-1]
+        assert math.dist(point,g['edgeMidpoints'][arm['edge']])<.002
+        for tier,key in arm['overlays'].items():
+            im=frame(key);assert im.size==(64,96)
+            alpha=im.getchannel('A')
+            x,y=point
+            assert any(alpha.getpixel((i,j)) for i in range(max(0,round(x)-2),min(64,round(x)+3)) for j in range(max(0,round(y)-2),min(96,round(y)+3))), (key,point)
 for d in m['donkey']['directions']:
     for k in d['frames']:
         im=frame(k);assert im.size==(7,7)
@@ -52,4 +63,4 @@ for (q,r),k in layout.items():
         for i in (a,b):
             dq,dr=dirs[i];n=layout.get((q+dq,r+dr))
             if n:assert n['route'] and (i+3)%6 in n['route'][:2],(q,r,i)
-print('PASS: 171 RGBA atlas frames, 150 surface overlays, 54 route definitions, 12 tiny donkey frames, 19 connected-preview hexes; all declared endpoints and terrain restrictions checked.')
+print('PASS: 367 RGBA atlas frames, 163 paired road overlays, 170 arm overlays, 67 route definitions, 124 arms, 15 river orientations, 12 tiny donkey frames, 19 connected-preview hexes; declared endpoints and terrain restrictions checked.')

@@ -1492,13 +1492,14 @@ export function drawHexFeatureAndBuilding(
   tile: HexTile,
   timeSec: number,
   cities: City[],
-  tiles: Map<string, HexTile>
+  tiles: Map<string, HexTile>,
+  skipMountainArt = false,
 ): void {
   const center = hexToWorld(tile.q, tile.r, tile.elevation);
   const { x, y } = center;
 
   // Multi-variant Settlers-style mountain massifs
-  if (tile.terrain === 'mountain') {
+  if (tile.terrain === 'mountain' && !skipMountainArt) {
     withArtScale(ctx, x, y, () => drawMountainMassif(ctx, tile, x, y));
     if (tile.roadMask !== 0) drawMountainPassOverlay(ctx, tile, x, y, tiles);
     return;
