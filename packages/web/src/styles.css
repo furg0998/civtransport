@@ -733,3 +733,147 @@ body,
 .road-banner .road-error { color: #ff9d9d; }
 .road-banner button:disabled { opacity: .45; cursor: not-allowed; }
 .road-ownership { padding: 0 10px 6px; }
+
+/* The game owns gestures only on the map; panels retain native scrolling. */
+#game-canvas { touch-action: none; -webkit-touch-callout: none; }
+.hud-more, .map-controls { display: none; }
+.hud-extra { display: contents; }
+.fleet-chip { color: var(--text-main); font-family: inherit; text-align: left; }
+.order-banner-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+
+@media (max-width: 760px), (pointer: coarse) {
+  #app {
+    --mobile-top: max(8px, env(safe-area-inset-top));
+    --mobile-bottom: max(8px, env(safe-area-inset-bottom));
+    --mobile-left: max(8px, env(safe-area-inset-left));
+    --mobile-right: max(8px, env(safe-area-inset-right));
+    --mobile-hud-height: 104px;
+    height: 100dvh;
+  }
+
+  .hud-top {
+    top: var(--mobile-top);
+    left: var(--mobile-left);
+    right: var(--mobile-right);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+  .hud-group {
+    width: 100%;
+    border-radius: 10px;
+    padding: 3px 4px;
+    gap: 3px;
+    flex-wrap: nowrap;
+    box-shadow: 0 3px 10px rgba(0, 0, 0, .3);
+  }
+  .hud-group:first-child { justify-content: space-around; min-height: 40px; }
+  .hud-stat { flex: 1; min-width: 0; padding: 0 4px; }
+  .hud-label { font-size: 9px; letter-spacing: 0; }
+  .hud-value { font-size: 13px; }
+  .hud-group:nth-child(2) { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .hud-btn { min-height: 44px; min-width: 44px; padding: 5px 7px; touch-action: manipulation; }
+  .hud-group:nth-child(2) > .hud-btn { padding: 3px 0; font-size: 11px; line-height: 1.2; }
+  .hud-more { display: block; }
+  .hud-extra {
+    display: none;
+    position: absolute;
+    top: calc(100% + 4px);
+    right: 0;
+    flex-wrap: wrap;
+    gap: 5px;
+    max-width: 100%;
+    padding: 6px;
+    border: 1px solid var(--border-warm);
+    border-radius: 10px;
+    background: var(--bg-panel);
+    pointer-events: auto;
+  }
+  .more-open .hud-extra { display: flex; }
+  .map-controls {
+    position: fixed;
+    z-index: 19;
+    top: calc(var(--mobile-top) + var(--mobile-hud-height));
+    right: var(--mobile-right);
+    display: flex;
+    gap: 4px;
+    padding: 4px;
+    border: 1px solid var(--border-warm);
+    border-radius: 10px;
+    background: var(--bg-panel);
+  }
+  .map-controls .hud-btn { min-width: 44px; font-size: 21px; }
+  .map-controls .map-home { font-size: 12px; }
+
+  /* Anchor inspection at the bottom rather than covering the tapped tile. */
+  .tile-menu {
+    left: var(--mobile-left) !important;
+    right: var(--mobile-right);
+    top: auto !important;
+    bottom: var(--mobile-bottom);
+    min-width: 0;
+    max-width: none;
+    max-height: min(46dvh, calc(100dvh - var(--mobile-top) - var(--mobile-hud-height) - 70px));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 8px 10px;
+    animation: none;
+  }
+  .tile-menu-header { position: sticky; top: -8px; background: #191d22; z-index: 1; }
+  .tile-menu-title { font-size: 15px; }
+  .tile-stats, .action-btn, .submenu-card .name { font-size: 13px; }
+  .close-btn, .action-btn, .submenu-card { min-height: 44px; touch-action: manipulation; }
+  .close-btn { min-width: 44px; }
+
+  /* Construction and route picking have a separate bottom area, so the
+     fleet and inspection panels cannot obscure their controls. */
+  .mode-banner {
+    left: var(--mobile-left);
+    right: var(--mobile-right);
+    bottom: var(--mobile-bottom);
+    transform: none;
+    max-width: none;
+    max-height: min(48dvh, calc(100dvh - var(--mobile-top) - var(--mobile-hud-height) - 70px));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border-radius: 12px;
+    padding: 6px 8px;
+    gap: 4px;
+    flex-wrap: wrap;
+    justify-content: center;
+    text-align: center;
+  }
+  .road-banner { flex-wrap: nowrap; align-items: stretch; justify-content: flex-start; }
+  .road-banner-row, .order-banner-actions { justify-content: center; gap: 4px; }
+  .road-banner-row > span { white-space: normal; }
+  .road-banner-help { font-size: 11px; }
+  .desktop-shortcut { display: none; }
+  .fleet-strip {
+    bottom: var(--mobile-bottom);
+    left: var(--mobile-left);
+    right: var(--mobile-right);
+    flex-direction: row;
+    max-height: none;
+    overflow-x: auto;
+    overflow-y: hidden;
+    overscroll-behavior-x: contain;
+    scrollbar-width: thin;
+  }
+  .fleet-chip { flex: 0 0 auto; min-height: 44px; min-width: 144px; }
+  #app:not([data-map-mode="inspect"]) .fleet-strip,
+  #tile-menu-host:has(.tile-menu) ~ .fleet-strip { display: none; }
+  .tech-drawer {
+    top: calc(var(--mobile-top) + var(--mobile-hud-height));
+    right: var(--mobile-right);
+    max-height: calc(100dvh - var(--mobile-top) - var(--mobile-hud-height) - var(--mobile-bottom));
+    overscroll-behavior: contain;
+  }
+  .toast { top: calc(var(--mobile-top) + var(--mobile-hud-height) + 58px); max-width: calc(100vw - 16px); width: max-content; }
+}
+
+@media (max-height: 500px) and (min-width: 650px) and (max-width: 760px), (max-height: 500px) and (min-width: 650px) and (pointer: coarse) {
+  #app { --mobile-hud-height: 56px; }
+  .hud-top { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); align-items: stretch; }
+  .tile-menu { max-height: 58dvh; width: min(340px, 45vw); left: auto !important; }
+  .mode-banner { max-height: 42dvh; }
+}
