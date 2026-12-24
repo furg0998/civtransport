@@ -37,6 +37,10 @@ describe('native transporter atlas',()=>{
       expect(transportPreviewPhase(kind,20,false)).toBe(0);
     }
   });
+  it('previews the original Piskel runner at 7 frames per second',()=>{
+    for(let i=0;i<4;i++)expect(transportPreviewPhase('runner',(i+0.5)/7,true)).toBe(i);
+    expect(transportPreviewPhase('runner',4/7,true)).toBe(0);
+  });
   it('enlarges every frame by 50% on both axes about the same ground anchor',()=>{
     expect(TRANSPORT_WORLD_SCALE).toBe(1.5);
     expect(transportDestinationRect({x:40,y:45})).toEqual([28,28.5,24,24]);
@@ -47,7 +51,7 @@ describe('native transporter atlas',()=>{
     }
   });
   it('keeps the approved donkey and proportions the runner, horse and rigs at the shared world scale',()=>{
-    expect(transportHitBounds('runner')).toEqual({halfW:4.5,top:9,bottom:1.5});
+    expect(transportHitBounds('runner')).toEqual({halfW:6,top:9,bottom:1.5});
     expect(transportHitBounds('donkey')).toEqual({halfW:6,top:7.5,bottom:1.5});
     expect(transportHitBounds('horse')).toEqual({halfW:7.5,top:10.5,bottom:1.5});
     expect(transportHitBounds('horse_cart')).toEqual({halfW:10.5,top:12,bottom:3});
