@@ -2,6 +2,8 @@ import {CARGO_DEFS,CARGO_TIME_PROFILES,VEHICLE_DEFS,cargoPayment,paymentRetentio
   estimateRoundTrip,companyFinancials,operatingTotals,type GameSimulation,type ResourceKind,
   type VehicleKind,type BuildableRoadSurface} from '@civtransport/sim';
 
+import {cargoWeightLabel} from './cargoLabels.js';
+
 const kinds=Object.keys(VEHICLE_DEFS) as VehicleKind[];
 const cargoKinds=['mail','food','wood','stone'] as const;
 const colors=['#e9b562','#c2cbd8','#7bddb4','#77b8f5','#d998df'];
@@ -45,7 +47,7 @@ export class EconomicsDialog {
     this.el.innerHTML=`
       <div class="econ-header"><h2 id="econ-title">Transport economics</h2><button class="hud-btn" data-econ-close aria-label="Close transport economics">✕</button></div>
       <div class="econ-controls">
-        <label>Cargo<select data-econ-cargo>${cargoKinds.map(c=>`<option value="${c}">${CARGO_DEFS[c].label}</option>`).join('')}</select></label>
+        <label title="Scale icon shows weight per cargo unit">Cargo (⚖/unit)<select data-econ-cargo>${cargoKinds.map(c=>`<option value="${c}">${cargoWeightLabel(c)}</option>`).join('')}</select></label>
         <label>Terrain<select data-econ-terrain><option value="plains">Flat plains</option><option value="hills">Hills</option></select></label>
         <label>Road<select data-econ-road><option value="dirt">Dirt</option><option value="trail">Trail</option><option value="cobble">Cobblestone</option></select></label>
         <label>Payout speed<select data-econ-speed><option value=".2">0.20 hex/s</option><option value=".4" selected>0.40 hex/s</option><option value=".8">0.80 hex/s</option></select></label>
@@ -83,7 +85,7 @@ export class EconomicsDialog {
         <div class="econ-metrics">${metric("🐴","Purchases",money(actual.vehiclePurchases))}${metric("🛣","Infrastructure",money(actual.infrastructure))}${metric("⚗","Research",money(actual.research))}${metric("⇄","Net cash change",money(actual.netCashChange))}</div>
         ${vf?`<div><strong>Selected</strong> <span class="econ-metrics">${metric("💰","Earned",money(vf.revenue))}${metric("−","Costs",money(vf.assessed))}${metric("↗","Profit",money(vf.profit))}${metric("🐴","Purchase",money(vf.purchase))}</span></div>`:''}
         <button class="hud-btn" data-econ-refresh>↻ Refresh</button></div>
-      <details class="econ-note"><summary>Estimate assumptions</summary>Full load out, empty return, rested start; includes loading, recovery and upkeep. Excludes purchases, demand, traffic, city bonuses and stations. Uniform hills use 2× fatigue; payable distance unchanged. ${surface==='cobble'&&!this.sim.hasPlayerTech('cobblestone_roads')?'Cobblestone is hypothetical until researched.':''}</details>
+      <details class="econ-note"><summary>Estimate assumptions</summary>Full load out, empty return, rested start; includes loading, weight-based fatigue, full-speed empty recovery and upkeep. Excludes purchases, demand, traffic, city bonuses and stations. Uniform hills use 2× fatigue; payable distance unchanged. ${surface==='cobble'&&!this.sim.hasPlayerTech('cobblestone_roads')?'Cobblestone is hypothetical until researched.':''}</details>
       <div class="econ-charts">
         <section><h3>Value retained (%)</h3>${economicsChart(times,[{label:CARGO_DEFS[cargo].label,color:colors[0],values:times.map(t=>100*paymentRetention(cargo,t))}],'Retention %','simulation seconds')}<p>Grace ${p.grace}s · Half-life ${p.halfLife}s · Floor ${p.floor*100}%</p><details><summary>Retention values</summary><table><thead><tr><th>Seconds</th><th>Retained %</th></tr></thead><tbody>${keyTimes.map(t=>`<tr><td>${t}</td><td>${Math.round(paymentRetention(cargo,t)*100)}</td></tr>`).join('')}</tbody></table></details></section>
         <section><h3>Payout per 10 units ($)</h3>${economicsChart(distances,[{label:CARGO_DEFS[cargo].label,color:colors[0],values:distances.map(d=>Math.round(cargoPayment(cargo,10,d,d/speed).payout))}],'Gross $/10 units','useful hexes')}<p>${speed} hex/s · travel only</p><details><summary>Payout values</summary><table><thead><tr><th>Hexes</th><th>Gross $/10 units</th></tr></thead><tbody>${distances.map(d=>`<tr><td>${d}</td><td>${Math.round(cargoPayment(cargo,10,d,d/speed).payout)}</td></tr>`).join('')}</tbody></table></details></section>

@@ -1,4 +1,4 @@
-import { CARGO_WEIGHTS, SIM_CONFIG, VEHICLE_DEFS, VEHICLE_WEIGHT_LIMITS } from './config.js';
+import { CARGO_WEIGHTS, MIN_LOADED_FATIGUE_MULTIPLIER, SIM_CONFIG, VEHICLE_DEFS, VEHICLE_WEIGHT_LIMITS } from './config.js';
 import type { PlayerTechId, ResourceKind, VehicleKind } from './types.js';
 
 export function weightCapacity(space:number,limit:number,unitWeight:number) {
@@ -19,4 +19,16 @@ export function cargoCapacity(kind:VehicleKind,cargo:ResourceKind,techs:readonly
   const unitWeight=neutral?1:CARGO_WEIGHTS[cargo];
   const units=weightCapacity(space,weightLimit,unitWeight);
   return {space,weightLimit,unitWeight,units,weightLimited:units<space};
+}
+
+/** Actual carried weight relative to strength, not the number of units or type
+ * alone. Equal total weights cost equal stamina; partial loads are cheaper.
+ * Neutral comparison preserves old loaded fatigue for audit fixtures. */
+export function cargoFatigueMultiplier(kind:VehicleKind,cargo:ResourceKind,amount:number,techs:readonly PlayerTechId[],neutral=false):number {
+  if(!Number.isFinite(amount)||amount<0)throw new RangeError('Invalid carried amount');
+  if(amount===0)return 0;
+  if(neutral)return 1;
+  const {unitWeight,weightLimit}=cargoCapacity(kind,cargo,techs);
+  const ratio=weightLimit>0?Math.min(1,amount*unitWeight/weightLimit):1;
+  return MIN_LOADED_FATIGUE_MULTIPLIER+(1-MIN_LOADED_FATIGUE_MULTIPLIER)*ratio;
 }

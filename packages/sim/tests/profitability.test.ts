@@ -20,6 +20,12 @@ describe('06e shared illustrative estimator',()=>{
     const ox=estimateRoundTrip({...base,kind:'ox_cart',surface:'cobble',techs:[]})!;expect(ox.units).toBe(45);
     expect(estimateRoundTrip({...base,kind:'horse',techs:['pack_saddles']})!.units).toBe(cargoCapacity('horse','stone',['pack_saddles']).units);
   });
+  it('lighter full payload accelerates loaded travel while empty return uses the same full speed',()=>{
+    const mail=estimateRoundTrip({...base,kind:'horse',cargo:'mail',distance:25,techs:[]})!;
+    const stone=estimateRoundTrip({...base,kind:'horse',cargo:'stone',distance:25,techs:[]})!;
+    expect(mail.loadedSeconds).toBeLessThan(stone.loadedSeconds);
+    expect(mail.returnSeconds).toBeCloseTo(stone.returnSeconds,6);
+  });
   it('negative profits retained when expenses exceed revenue',()=>{
     const x=estimateRoundTrip({...base,techs:[],operatingCosts:{runner:{perHex:2,perSecond:1}}})!;
     expect(x.profit).toBeLessThan(0);expect(x.profitPerMinute).toBeLessThan(0);

@@ -32,6 +32,7 @@ import {
 } from '../renderer/canvasRenderer.js';
 import { SpriteViewerController } from './spriteViewer.js';
 import { RoadPlanner } from './roadPlanner.js';
+import { cargoWeightLabel, cargoWeightDescription } from './cargoLabels.js';
 import { EconomicsDialog } from './economicsDialog.js';
 import { initialOrderDraft, vehicleDetails } from './vehicleDetails.js';
 import { MapGestures, transformCamera, type CameraTransform, type Point } from './mapGestures.js';
@@ -517,7 +518,7 @@ export class AppController {
       chip('⏱️', labelize(vehicle.state));
       chip(
         vehicle.cargoKind && vehicle.cargoAmount > 0 ? CARGO_ICONS[vehicle.cargoKind] : '📦',
-        vehicle.cargoKind && vehicle.cargoAmount > 0 ? `${vehicle.cargoAmount}` : 'Empty'
+        vehicle.cargoKind && vehicle.cargoAmount > 0 ? `${vehicle.cargoAmount} · ⚖${this.sim.getCargoCapacity(vehicle.kind,vehicle.cargoKind).unitWeight}/unit` : 'Empty'
       );
       chip('🔁', `${vehicle.tripsCompleted}`);
       chip('💰', `$${Math.round(vehicle.totalEarned)}`);
@@ -905,7 +906,7 @@ export class AppController {
         tile.building === 'farm' ? 'food' : tile.building === 'lumber_camp' ? 'wood' : 'stone';
       statsHtml = `
         <div class="tile-stats">
-          <div class="stat-row"><span>Produces</span><strong>${CARGO_DEFS[kind].label} (${tile.productionRate[kind]}/mo)</strong></div>
+          <div class="stat-row"><span>Produces</span><strong>${cargoWeightLabel(kind)} (${tile.productionRate[kind]}/mo)</strong></div>
           <div class="stat-row"><span>Stockpile</span><strong>${Math.floor(tile.stockpile[kind])} / ${SIM_CONFIG.MAX_TILE_STOCKPILE}</strong></div>
         </div>
       `;
@@ -964,7 +965,7 @@ export class AppController {
         })
         .join('');
       bodyHtml = `
-        <label>Compare cargo <select data-purchase-cargo>${Object.keys(CARGO_DEFS).map(c=>`<option value="${c}" ${c===this.purchaseCargo?'selected':''}>${CARGO_DEFS[c as ResourceKind].label}</option>`).join('')}</select></label>
+        <label title="Scale icon shows weight per cargo unit">Compare cargo (⚖/unit) <select data-purchase-cargo>${Object.keys(CARGO_DEFS).map(c=>`<option value="${c}" ${c===this.purchaseCargo?'selected':''}>${cargoWeightLabel(c as ResourceKind)}</option>`).join('')}</select></label>
         <div class="submenu-grid">${cards}</div>
         <button class="action-btn" style="margin-top:6px" data-ctx="back">← Back</button>
       `;
@@ -1228,7 +1229,7 @@ export class AppController {
       const cargoBtns = (['food', 'wood', 'stone', 'mail'] as ResourceKind[])
         .map(
           (c) =>
-            `<button class="hud-btn ${this.orderCargo === c ? 'active' : ''}" data-cargo="${c}">${CARGO_DEFS[c].label}${selected?' · '+this.sim.getCargoCapacity(selected.kind,c).units:''}</button>`
+            `<button class="hud-btn ${this.orderCargo === c ? 'active' : ''}" data-cargo="${c}" title="${cargoWeightDescription(c)}">${cargoWeightLabel(c)}${selected?' · '+this.sim.getCargoCapacity(selected.kind,c).units:''}</button>`
         )
         .join('');
       const repeatLabel = this.orderRepeat ? 'Repeat: On' : 'Repeat: One-time';
@@ -1315,7 +1316,7 @@ export class AppController {
       el.setAttribute('aria-pressed', String(selected));
       const pill = el.querySelector('.cargo-pill')!;
       const cargo=v.cargoKind??v.order?.cargo;
-      const label = `${v.state === 'blocked' ? 'Blocked · ' : ''}${cargo ? v.cargoAmount+'/'+this.sim.getCargoCapacity(v.kind,cargo).units+' '+CARGO_DEFS[cargo].label : 'Idle'} • $${Math.round(v.totalEarned)}`;
+      const label = `${v.state === 'blocked' ? 'Blocked · ' : ''}${cargo ? v.cargoAmount+'/'+this.sim.getCargoCapacity(v.kind,cargo).units+' '+cargoWeightLabel(cargo) : 'Idle'} • $${Math.round(v.totalEarned)}`;
       if (pill.textContent !== label) pill.textContent = label;
     });
   }

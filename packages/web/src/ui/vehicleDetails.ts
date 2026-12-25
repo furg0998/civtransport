@@ -1,4 +1,6 @@
-import { CARGO_DEFS, cargoTransitStatus, operatingTotals, type GameSimulation, type HexCoord, type Vehicle, type VehicleState } from '@civtransport/sim';
+import { cargoTransitStatus, operatingTotals, type GameSimulation, type HexCoord, type Vehicle, type VehicleState } from '@civtransport/sim';
+
+import {cargoWeightLabel} from './cargoLabels.js';
 
 const stateLabels: Record<VehicleState, string> = {
   idle: 'Idle', to_origin: 'Travelling to pickup', loading: 'Loading / waiting for cargo',
@@ -27,10 +29,10 @@ export function vehicleDetails(sim: GameSimulation, v: Vehicle) {
     id: v.id, name: v.name, state: stateLabels[v.state], blockedReason: v.blockedReason,
     origin: v.order ? describeOrderLocation(sim, v.order.origin) : null,
     destination: v.order ? describeOrderLocation(sim, v.order.destination) : null,
-    assignedCargo: v.order ? CARGO_DEFS[v.order.cargo].label : null,
+    assignedCargo: v.order ? cargoWeightLabel(v.order.cargo) : null,
     repeat: v.order ? (v.order.repeat ? 'Continuous' : 'One delivery') : null,
     cargo: cargoKind && cap
-      ? `${v.cargoAmount} / ${cap.units} ${CARGO_DEFS[cargoKind].label} · ${cap.weightLimited?'Weight limited':'Full capacity'}`
+      ? `${v.cargoAmount} / ${cap.units} ${cargoWeightLabel(cargoKind)} · ${cap.weightLimited?'Weight limited':'Full capacity'}`
       : `Empty (nominal space ${sim.getVehicleCapacity(v.kind)})`,
     loadedFrom: v.cargoAmount > 0 && v.cargoOrigin && v.order &&
       (v.cargoOrigin.q !== v.order.origin.q || v.cargoOrigin.r !== v.order.origin.r)

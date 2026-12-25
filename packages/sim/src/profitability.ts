@@ -1,5 +1,5 @@
 import {SIM_CONFIG,VEHICLE_DEFS} from './config.js';
-import {cargoCapacity} from './capacity.js';
+import {cargoCapacity,cargoFatigueMultiplier} from './capacity.js';
 import {travelEnduranceSpeed,travelEndurance,restEndurance,arrivalEndurance} from './endurance.js';
 import {edgeTraversalCost,canVehicleEnterTile} from './pathfinding.js';
 import {cargoPayment,preciseMoney} from './payments.js';
@@ -25,6 +25,7 @@ export function estimateRoundTrip(params:EstimateInput):RoundTripEstimate|null {
     cityId:null,building:'none',stockpile:{food:0,wood:0,stone:0,mail:0},productionRate:{},decorSeed:42};
   if(!canVehicleEnterTile(tile,kind))return null;
   const units=cargoCapacity(kind,cargo,techs,params.neutralWeights).units;if(!units)return null;
+  const loadFatigue=cargoFatigueMultiplier(kind,cargo,units,techs,params.neutralWeights);
   const dt=SIM_CONFIG.FIXED_STEP_SECONDS,cost=edgeTraversalCost(tile,tile,kind,techs);
   let state={stamina:1,recovering:false},elapsed=0;
   const wait=(seconds:number)=>{
@@ -37,7 +38,7 @@ export function estimateRoundTrip(params:EstimateInput):RoundTripEstimate|null {
       let progress=0;
       while(progress<1){
         const speed=travelEnduranceSpeed(kind,state,loaded,cost),accepted=Math.min(1,progress+speed*dt);
-        state=travelEndurance(kind,state,loaded,dt,accepted-progress,terrain,cost);
+        state=travelEndurance(kind,state,loaded,dt,accepted-progress,terrain,cost,false,loaded?loadFatigue:0);
         elapsed+=dt;progress=accepted;
       }
     }

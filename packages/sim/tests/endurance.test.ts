@@ -1,5 +1,5 @@
 import { describe,it,expect } from 'vitest';
-import { advanceStamina,enduranceSpeeds,travelEndurance,travelEnduranceSpeed,arrivalEndurance,edgeTraversalCost,TERRAIN_FATIGUE,ENDURANCE_PROFILES, hexKey } from '../src/index.js';
+import { cargoFatigueMultiplier,advanceStamina,enduranceSpeeds,travelEndurance,travelEnduranceSpeed,arrivalEndurance,edgeTraversalCost,TERRAIN_FATIGUE,ENDURANCE_PROFILES, hexKey } from '../src/index.js';
 import { orderFixture, buy, order, until, A, B, makeTile } from './orderFixtures.js';
 
 describe('06a endurance',()=>{
@@ -48,6 +48,7 @@ describe('06a endurance',()=>{
     state=travelEndurance('runner',state,false,3,1,'hills',1);
     expect(state.stamina).toBeCloseTo(.6);expect(state.recovering).toBe(true);
     expect(travelEnduranceSpeed('runner',state,true,1)).toBe(enduranceSpeeds('runner',.6,1).sustainable);
+    expect(travelEnduranceSpeed('runner',state,false,1)).toBe(enduranceSpeeds('runner',1,1).free);
     state=travelEndurance('runner',state,true,3,1,'hills',1);
     expect(state).toEqual({stamina:1,recovering:false});
     expect(travelEnduranceSpeed('runner',state,true,1)).toBe(enduranceSpeeds('runner',1,1).free);
@@ -61,10 +62,44 @@ describe('06a endurance',()=>{
     order(sim,v,A,B,'mail',true);
     expect(v.stamina).toBe(atArrival);
     until(sim,()=>v.cargoAmount===0);
-    const beforeReturn=v.stamina;sim.step(.5);
-    expect(v.stamina).toBeGreaterThanOrEqual(beforeReturn);
+    // An empty transporter can run at full speed despite the recovery latch.
+    v.stamina=.2;v.recovering=true;
+    const beforeReturn=v.stamina,from=sim.getTile(v.pos)!,to=sim.getTile(v.nextPos!)!;
+    const fullSpeed=enduranceSpeeds(v.kind,1,edgeTraversalCost(from,to,v.kind,[])).free;
+    sim.step(.025);
+    expect(v.actualSpeed).toBeCloseTo(fullSpeed,8);
+    expect(v.stamina).toBeGreaterThan(beforeReturn);expect(v.recovering).toBe(true);
     until(sim,()=>v.state==='loading');
-    expect(v.stamina).toBe(1);expect(v.recovering).toBe(false);
+    expect(v.stamina).toBeGreaterThan(.2);
+    // A fast short return need not finish recovering, even with arrival bonus.
+    for(let i=0;i<400 && v.stamina<1;i++){const before=v.stamina;sim.step(.025);expect(v.stamina).toBeGreaterThanOrEqual(before);}
+    expect(v.stamina).toBe(1);
+    expect(v.recovering).toBe(false);
+  });
+  it('uses actual payload weight, including partial cargo, with hills and upgraded strength',()=>{
+    const mail=cargoFatigueMultiplier('runner','mail',1,[]);
+    const food=cargoFatigueMultiplier('runner','food',1,[]);
+    const wood=cargoFatigueMultiplier('runner','wood',1,[]);
+    const stone=cargoFatigueMultiplier('runner','stone',1,[]);
+    expect([mail,food,wood,stone]).toEqual([.4375,.625,.8125,1]);
+    expect(cargoFatigueMultiplier('runner','mail',4,[])).toBe(stone);
+    expect(cargoFatigueMultiplier('runner','food',0,[])).toBe(0);
+    expect(cargoFatigueMultiplier('horse','food',6,['pack_saddles'])).toBeLessThan(cargoFatigueMultiplier('horse','food',6,[]));
+    const loss=(mult:number,terrain:'plains'|'hills')=>1-advanceStamina('runner',1,.5,.5,terrain,1,false,mult);
+    expect(loss(stone,'plains')).toBeGreaterThan(loss(mail,'plains'));
+    expect(loss(mail,'hills')).toBeCloseTo(2*loss(mail,'plains'));
+    // Both actual orders use the same legal city-to-city road and exactly one unit.
+    const run=(cargo:'mail'|'stone')=>{
+      const s=orderFixture();const origin=s.getTile(A)!;
+      origin.stockpile[cargo]=1;origin.productionRate[cargo]=0;
+      const v=buy(s,'runner',A);order(s,v,A,B,cargo);
+      until(s,()=>v.cargoAmount>0);
+      expect(v.cargoAmount).toBe(1);
+      until(s,()=>v.edgeProgress>=.5);
+      return (1-v.stamina)/v.edgeProgress;
+    };
+    expect(run('stone')).toBeCloseTo(stone/4,7);
+    expect(run('mail')).toBeCloseTo(mail/4,7);
   });
   it('fixed-step order and waiting recovery are deterministic',()=>{
     const run=(partition:number,reverse:boolean)=>{

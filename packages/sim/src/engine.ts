@@ -41,7 +41,7 @@ import type {
 import { monthlyUpkeep, newOperatingCosts, operatingRates, type OperatingRateOverrides, type CostCategory } from './operatingCosts.js';
 import { cargoPayment, preciseMoney } from './payments.js';
 import { lotUnits, newCargoLot, withdrawLots, sortLots } from './cargoLots.js';
-import { cargoCapacity, nominalCapacity } from './capacity.js';
+import { cargoCapacity, nominalCapacity, cargoFatigueMultiplier } from './capacity.js';
 import { restEndurance, travelEnduranceSpeed, travelEndurance, arrivalEndurance } from './endurance.js';
 import { DEFAULT_MAP_RADIUS, generateWorld } from './worldgen.js';
 
@@ -888,7 +888,10 @@ export class GameSimulation {
       v.actualSpeed = delta/dt;
       v.operating.physicalHexes+=delta;
       this.chargeOperating(v,'distance',delta*rates.perHex);
-      Object.assign(v,travelEndurance(v.kind,v,v.cargoAmount>0,dt,delta,toTile.terrain,edgeCost,accepted < proposed-1e-12));
+      const loadFatigue=v.cargoKind && v.cargoAmount>0
+        ? cargoFatigueMultiplier(v.kind,v.cargoKind,v.cargoAmount,this.state.playerTechsUnlocked,this.options.neutralWeights)
+        : 0;
+      Object.assign(v,travelEndurance(v.kind,v,v.cargoAmount>0,dt,delta,toTile.terrain,edgeCost,accepted < proposed-1e-12,loadFatigue));
 
       if (v.edgeProgress >= 1) {
         v.pos = { ...v.nextPos };
