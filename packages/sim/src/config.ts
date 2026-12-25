@@ -319,7 +319,7 @@ export const VEHICLE_DEFS: Record<VehicleKind, VehicleDef> = {
     label: 'Human Runner',
     cost: 35,
     speedHexPerSec: 1.35,
-    capacity: 4,
+    capacity: 6,
     upkeepPerMonth: 0.4,
     loadTimeSeconds: 0.6,
     needsWideRoadOnRough: false,
@@ -337,7 +337,7 @@ export const VEHICLE_DEFS: Record<VehicleKind, VehicleDef> = {
     loadTimeSeconds: 1.0,
     needsWideRoadOnRough: false,
     requiresCobblestone: false,
-    terrainSpeedMod: { hills: 0.95, mountain: 0.85, marsh: 0.8 },
+    terrainSpeedMod: { hills: 1.15, mountain: 1.15, marsh: 1.05 },
     summary: 'Sure-footed workhorse. Excels on steep quarry & forest paths.',
   },
   horse: {
@@ -345,13 +345,13 @@ export const VEHICLE_DEFS: Record<VehicleKind, VehicleDef> = {
     label: 'Pack Horse',
     cost: 130,
     speedHexPerSec: 1.8,
-    capacity: 12,
+    capacity: 8,
     upkeepPerMonth: 1.4,
     loadTimeSeconds: 0.9,
     needsWideRoadOnRough: false,
     requiresCobblestone: false,
-    terrainSpeedMod: { plains: 1.1, mountain: 0.65, marsh: 0.65 },
-    summary: 'Fast long-distance carrier on open plains and hills.',
+    terrainSpeedMod: { plains: 1.1, hills: 0.7, forest: 0.8, mountain: 0.5, marsh: 0.5 },
+    summary: 'Fast long-distance courier on open plains; less suited to rough terrain.',
   },
   horse_cart: {
     kind: 'horse_cart',
@@ -547,7 +547,7 @@ export const TERRAIN_FATIGUE: Record<TerrainType,number> = {
 // Minimum loaded fatigue relative to a full weight budget (experimental).
 export const MIN_LOADED_FATIGUE_MULTIPLIER = .25;
 export const CARGO_WEIGHTS: Record<ResourceKind,number> = {mail:1,food:2,wood:3,stone:4};
-export const VEHICLE_WEIGHT_LIMITS: Record<VehicleKind,number> = {runner:4,donkey:20,horse:24,horse_cart:84,ox_cart:180};
+export const VEHICLE_WEIGHT_LIMITS: Record<VehicleKind,number> = {runner:8,donkey:20,horse:12,horse_cart:84,ox_cart:180};
 
 /** Experimental payment retention profiles in simulation seconds. */
 export const CARGO_TIME_PROFILES: Record<ResourceKind,{grace:number;halfLife:number;floor:number}> = {

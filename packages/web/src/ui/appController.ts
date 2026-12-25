@@ -1,6 +1,7 @@
 import {
   CARGO_DEFS,
   cargoTransitStatus,
+  monthlyUpkeep,
   canVehicleEnterTile,
   DIRECTION_NAMES,
   mountainTopology,
@@ -32,7 +33,7 @@ import {
 } from '../renderer/canvasRenderer.js';
 import { SpriteViewerController } from './spriteViewer.js';
 import { RoadPlanner } from './roadPlanner.js';
-import { cargoWeightLabel, cargoWeightDescription } from './cargoLabels.js';
+import { cargoWeightLabel, cargoWeightDescription, cargoWeightClass, WEIGHT_CLASSES, weightClassCapacities } from './cargoLabels.js';
 import { EconomicsDialog } from './economicsDialog.js';
 import { initialOrderDraft, vehicleDetails } from './vehicleDetails.js';
 import { MapGestures, transformCamera, type CameraTransform, type Point } from './mapGestures.js';
@@ -94,7 +95,6 @@ export class AppController {
   private showTransportBars=false;
   private selectedHex: HexCoord | null = null;
   private selectedVehicleId: string | null = null;
-  private purchaseCargo: ResourceKind = 'food';
   private menuSubtab: 'main' | 'buy_vehicle' = 'main';
   private showTechDrawer = false;
 
@@ -518,7 +518,7 @@ export class AppController {
       chip('⏱️', labelize(vehicle.state));
       chip(
         vehicle.cargoKind && vehicle.cargoAmount > 0 ? CARGO_ICONS[vehicle.cargoKind] : '📦',
-        vehicle.cargoKind && vehicle.cargoAmount > 0 ? `${vehicle.cargoAmount} · ⚖${this.sim.getCargoCapacity(vehicle.kind,vehicle.cargoKind).unitWeight}/unit` : 'Empty'
+        vehicle.cargoKind && vehicle.cargoAmount > 0 ? `${vehicle.cargoAmount} · ${cargoWeightClass(vehicle.cargoKind).icon} ${cargoWeightClass(vehicle.cargoKind).label}` : 'Empty'
       );
       chip('🔁', `${vehicle.tripsCompleted}`);
       chip('💰', `$${Math.round(vehicle.totalEarned)}`);
@@ -548,7 +548,7 @@ export class AppController {
         chip('🌾', `${city.foodLastSurplus >= 0 ? '+' : ''}${city.foodLastSurplus.toFixed(1)}/mo`);
         chip('💰', `${Math.round(city.wealth)}`);
         if (tile.building === 'city_hall') {
-          chip('✉️', `${Math.floor(tile.stockpile.mail)}`);
+          chip('✉️', `${Math.floor(tile.stockpile.mail)} · ${cargoWeightClass('mail').icon} Light`);
         }
         const proj = city.activeProject;
         if (proj) {
@@ -564,6 +564,7 @@ export class AppController {
           tile.building === 'farm' ? 'food' : tile.building === 'lumber_camp' ? 'wood' : 'stone';
         title = `${CARGO_ICONS[kind]} ${labelize(tile.building)}`;
         chip('⚙️', `+${tile.productionRate[kind]}/mo`);
+        chip(cargoWeightClass(kind).icon,cargoWeightClass(kind).label);
         chip('📦', `${Math.floor(tile.stockpile[kind])}/${SIM_CONFIG.MAX_TILE_STOCKPILE}`);
       } else {
         title = tile.building !== 'none' ? labelize(tile.building) : tDef.label;
@@ -880,7 +881,7 @@ export class AppController {
     const worldPos = hexToWorld(tile.q, tile.r, tile.elevation);
     const screenPos = this.renderer.worldToScreen(worldPos.x, worldPos.y);
     const left = Math.min(window.innerWidth - 280, Math.max(12, screenPos.x + 56));
-    const top = Math.min(window.innerHeight - 320, Math.max(66, screenPos.y - 60));
+    const top = Math.max(66,Math.min(window.innerHeight - (this.menuSubtab==='buy_vehicle'?500:320), Math.max(66, screenPos.y - 60)));
 
     const terrainDef = TERRAIN_DEFS[tile.terrain];
     const city = this.sim.getCityAt(this.selectedHex);
@@ -899,6 +900,7 @@ export class AppController {
           <div class="stat-row"><span>Food Resilience</span><strong>${city.foodResilienceMonths.toFixed(1)} / ${city.foodResilienceCap} mo</strong></div>
           <div class="stat-row"><span>City Wealth</span><strong>${Math.round(city.wealth)}</strong></div>
           <div class="stat-row"><span>Project</span><strong>${projText}</strong></div>
+          ${tile.building==='city_hall'?`<div class="stat-row"><span>Produces</span><strong title="${cargoWeightDescription('mail')}">${cargoWeightLabel('mail')} · ${cargoWeightClass('mail').label}</strong></div><div class="stat-row"><span>Mail stock</span><strong>${Math.floor(tile.stockpile.mail)}</strong></div>`: ''}
         </div>
       `;
     } else if (tile.building === 'farm' || tile.building === 'lumber_camp' || tile.building === 'quarry') {
@@ -906,7 +908,7 @@ export class AppController {
         tile.building === 'farm' ? 'food' : tile.building === 'lumber_camp' ? 'wood' : 'stone';
       statsHtml = `
         <div class="tile-stats">
-          <div class="stat-row"><span>Produces</span><strong>${cargoWeightLabel(kind)} (${tile.productionRate[kind]}/mo)</strong></div>
+          <div class="stat-row"><span>Produces</span><strong>${cargoWeightLabel(kind)} · ${cargoWeightClass(kind).label} (${tile.productionRate[kind]}/mo)</strong></div>
           <div class="stat-row"><span>Stockpile</span><strong>${Math.floor(tile.stockpile[kind])} / ${SIM_CONFIG.MAX_TILE_STOCKPILE}</strong></div>
         </div>
       `;
@@ -954,19 +956,22 @@ export class AppController {
       const cards = (Object.keys(VEHICLE_DEFS) as VehicleKind[])
         .map((k) => {
           const d = VEHICLE_DEFS[k];
-          const cap = this.sim.getCargoCapacity(k,this.purchaseCargo);
+          const classes = weightClassCapacities(k,this.sim.state.playerTechsUnlocked,this.sim.options.neutralWeights);
+          const role = {runner:"Local courier",donkey:"Rough paths",horse:"Fast plains freight",horse_cart:"Bulk · dirt roads+",ox_cart:"Heavy bulk · cobble"}[k];
+          const annual = Math.round(monthlyUpkeep(k,this.sim.state.playerTechsUnlocked)*SIM_CONFIG.MONTHS_PER_YEAR);
           const disabled = this.sim.state.playerMoney < d.cost || !canVehicleEnterTile(tile,k) ? 'disabled' : '';
           return `
             <button class="submenu-card" data-buy-vehicle="${k}" ${disabled}>
-              <span class="name">${VEHICLE_ICONS[k]} ${d.label}</span>
-              <span class="meta">$${d.cost} • <span title="Cargo capacity${cap.weightLimited?' (weight limited)':''}">${CARGO_ICONS[this.purchaseCargo]} ${cap.units}${cap.weightLimited?' ⚖':''}</span> • <span title="Base speed">⚡</span> ${(d.speedHexPerSec * SIM_CONFIG.VEHICLE_SPEED_SCALE).toFixed(2)}</span>
+              <span class="purchase-heading"><span class="name">${VEHICLE_ICONS[k]} ${d.label}</span><strong>$${d.cost}</strong></span>
+              <span class="meta">${role} · $${annual}/yr upkeep</span>
+              <span class="weight-capacities">${classes.map(c=>`<span title="${c.label}: ${c.units} units" aria-label="${c.label}: ${c.units} units"><span class="weight-icon" aria-hidden="true">${c.icon}</span><strong>${c.units}</strong></span>`).join('')}</span>
             </button>
           `;
         })
         .join('');
       bodyHtml = `
-        <label title="Scale icon shows weight per cargo unit">Compare cargo (⚖/unit) <select data-purchase-cargo>${Object.keys(CARGO_DEFS).map(c=>`<option value="${c}" ${c===this.purchaseCargo?'selected':''}>${cargoWeightLabel(c as ResourceKind)}</option>`).join('')}</select></label>
-        <div class="submenu-grid">${cards}</div>
+        <div class="weight-legend" aria-label="Capacity by cargo weight class">${WEIGHT_CLASSES.map(c=>`<span><span class="weight-icon" aria-hidden="true">${c.icon}</span> ${c.label}</span>`).join('')}</div>
+        <div class="submenu-grid purchase-grid">${cards}</div>
         <button class="action-btn" style="margin-top:6px" data-ctx="back">← Back</button>
       `;
     } else {
@@ -1027,6 +1032,7 @@ export class AppController {
       if (el) {
         el.style.left = `${left}px`;
         el.style.top = `${top}px`;
+        el.style.setProperty('--menu-top',`${top}px`);
         return;
       }
     }
@@ -1034,7 +1040,7 @@ export class AppController {
     const previousScroll = this.menuEl.querySelector('.tile-menu')?.scrollTop ?? 0;
 
     this.menuEl.innerHTML = `
-      <div class="tile-menu" style="left:${left}px; top:${top}px">
+      <div class="tile-menu ${this.menuSubtab==='buy_vehicle'?'purchase-menu':''}" style="left:${left}px; top:${top}px; --menu-top:${top}px">
         <div class="tile-menu-header">
           <div>
             <div class="tile-menu-title">${title}</div>
@@ -1042,7 +1048,7 @@ export class AppController {
           </div>
           <button class="close-btn" data-ctx="close" aria-label="Close tile details">✕</button>
         </div>
-        ${statsHtml}
+        ${this.menuSubtab==='buy_vehicle'?'':statsHtml}
         ${bodyHtml}
       </div>
     `;
@@ -1075,16 +1081,12 @@ export class AppController {
       this.refreshUI();
     });
     this.menuEl.querySelector('[data-ctx="open_buy_vehicle"]')?.addEventListener('click', () => {
-      this.purchaseCargo = tile.building==='quarry'?'stone':tile.building==='lumber_camp'?'wood':tile.building==='city_hall'?'mail':'food';
       this.menuSubtab = 'buy_vehicle';
       this.renderContextMenu();
     });
     this.menuEl.querySelector('[data-ctx="back"]')?.addEventListener('click', () => {
       this.menuSubtab = 'main';
       this.renderContextMenu();
-    });
-    this.menuEl.querySelector<HTMLSelectElement>('[data-purchase-cargo]')?.addEventListener('change',e=>{
-      this.purchaseCargo=(e.target as HTMLSelectElement).value as ResourceKind;this.renderContextMenu();
     });
     this.menuEl.querySelectorAll('[data-buy-vehicle]').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -1150,6 +1152,7 @@ export class AppController {
           <div class="stat-row"><span title="Stamina / speed">⚡ / ➜</span><strong>${details.stamina}% / ${details.speed} hex/s</strong></div>
           ${details.transit?'<div class="stat-row"><span title="Oldest cargo transit time / value retained">⏳ / 💎</span><strong>'+details.transit+'</strong></div>':''}
           <div class="stat-row"><span title="Trips / earned">🔁 / 💰</span><strong>${details.trips} / $${Math.round(details.earned)}</strong></div>
+          <div class="stat-row"><span>Upkeep / yr</span><strong>$${Math.round(monthlyUpkeep(v.kind,this.sim.state.playerTechsUnlocked)*SIM_CONFIG.MONTHS_PER_YEAR)}</strong></div>
           <div class="stat-row"><span title="Running costs">− Costs</span><strong>$${Math.round(details.financials.assessed)}</strong></div>
           <div class="stat-row"><span title="Operating profit">💰 Profit</span><strong>$${Math.round(details.financials.profit)}</strong></div>
           ${details.financials.unpaid>0?`<div class="stat-row"><span>Unpaid costs (not debt)</span><strong>$${Math.round(details.financials.unpaid)}</strong></div>`:''}

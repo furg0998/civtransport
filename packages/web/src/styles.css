@@ -898,7 +898,7 @@ body,
 .econ-header h2,.economics-dialog h3 {margin:0 0 8px;}
 .econ-controls {display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:10px;margin:10px 0 14px;}
 .econ-controls label {display:flex;flex-direction:column;gap:4px;}
-.economics-dialog select,[data-purchase-cargo] {color:#edf1f5;background:#272e35;border:1px solid #657480;border-radius:5px;padding:5px;max-width:100%;}
+.economics-dialog select {color:#edf1f5;background:#272e35;border:1px solid #657480;border-radius:5px;padding:5px;max-width:100%;}
 .econ-note,.econ-actual {background:#232a30;border-radius:8px;padding:10px;margin:10px 0;}
 .econ-actual p,.econ-charts p {margin:5px 0;color:#c3cdd6;}
 .econ-charts {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,345px),1fr));gap:12px;}
@@ -914,3 +914,18 @@ body,
 .econ-metrics { display:flex; flex-wrap:wrap; gap:5px 12px; margin:5px 0; }
 .econ-metric { display:inline-flex; gap:5px; align-items:center; white-space:nowrap; font-variant-numeric:tabular-nums; }
 .econ-note summary { cursor:pointer; }
+
+.purchase-grid { grid-template-columns:1fr; }
+.purchase-heading { display:flex; justify-content:space-between; align-items:center; width:100%; gap:8px; }
+.purchase-heading > strong { color:var(--accent-gold); font-size:12px; }
+.weight-capacities,.weight-legend { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:4px; width:100%; }
+.weight-capacities > span,.weight-legend > span { display:flex; align-items:center; flex-direction:column; text-align:center; gap:1px; }
+.weight-capacities { padding-top:4px; }
+.weight-icon { font-size:12px; letter-spacing:-1px; white-space:nowrap; }
+.weight-capacities strong { font-size:13px; font-variant-numeric:tabular-nums; }
+.weight-legend { font-size:10px; color:var(--text-muted); }
+
+@media (min-width:761px) and (pointer:fine) {
+  .purchase-menu { max-height:calc(100dvh - var(--menu-top,66px) - 16px); overflow-y:auto; overscroll-behavior:contain; }
+  .purchase-menu .tile-menu-header { position:sticky; top:-10px; background:var(--bg-panel); z-index:1; }
+}

@@ -30,9 +30,9 @@ describe('06a endurance',()=>{
       const tiles=Array.from({length:7},(_,q)=>({...makeTile({q,r:0},q===0||q===6?'city_hall':'none',q===0?'city-a':q===6?'city-b':null),terrain,elevation:terrain==='hills'?2:1}));
       s.state.tiles=new Map(tiles.map(t=>[hexKey(t),t]));
       s.state.cities[0].tiles=[A];s.state.cities[1].center=dest;s.state.cities[1].tiles=[dest];
-      tiles[0].stockpile.mail=4;
+      tiles[0].stockpile.stone=2;
       for(let i=1;i<tiles.length;i++)expect(s.connectHexes(tiles[i-1],tiles[i],false,'dirt').ok).toBe(true);
-      const v=buy(s,'runner',A);order(s,v,A,dest,'mail');until(s,()=>v.cargoAmount>0);
+      const v=buy(s,'runner',A);order(s,v,A,dest,'stone');until(s,()=>v.cargoAmount>0);
       until(s,()=>v.edgeProgress>=.5);
       expect(v.stamina).toBeCloseTo(1-v.edgeProgress*TERRAIN_FATIGUE[terrain]/4,7);
       const floorAt=terrain==='hills'?2:4;
@@ -57,7 +57,7 @@ describe('06a endurance',()=>{
     order(sim,v,A,B,'mail',true);until(sim,()=>v.cargoAmount>0);
     let previous=v.stamina;
     while(v.state==='to_destination'){previous=v.stamina;sim.step(.025);}
-    expect(v.state).toBe('unloading');expect(v.stamina).toBeCloseTo(Math.min(1,previous-v.actualSpeed*.025/4+.25),6);
+    expect(v.state).toBe('unloading');expect(v.stamina).toBeCloseTo(Math.min(1,previous-v.actualSpeed*.025*cargoFatigueMultiplier(v.kind,'mail',v.cargoAmount,[])/4+.25),6);
     const atArrival=v.stamina;
     order(sim,v,A,B,'mail',true);
     expect(v.stamina).toBe(atArrival);
@@ -81,7 +81,7 @@ describe('06a endurance',()=>{
     const food=cargoFatigueMultiplier('runner','food',1,[]);
     const wood=cargoFatigueMultiplier('runner','wood',1,[]);
     const stone=cargoFatigueMultiplier('runner','stone',1,[]);
-    expect([mail,food,wood,stone]).toEqual([.4375,.625,.8125,1]);
+    expect([mail,food,wood,stone]).toEqual([.34375,.4375,.53125,.625]);
     expect(cargoFatigueMultiplier('runner','mail',4,[])).toBe(stone);
     expect(cargoFatigueMultiplier('runner','food',0,[])).toBe(0);
     expect(cargoFatigueMultiplier('horse','food',6,['pack_saddles'])).toBeLessThan(cargoFatigueMultiplier('horse','food',6,[]));

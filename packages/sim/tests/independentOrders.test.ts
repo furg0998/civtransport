@@ -173,8 +173,8 @@ describe('mail sourcing, validation and payment',()=>{
     until(s,()=>v.tripsCompleted===1);
     expect(v.pos).toEqual(B);expect(v.totalEarned).toBe(proceeds('mail',snapshot.cargoAmount,2));
     expect(s.state.playerMoney-before).toBe(v.totalEarned);
-    expect(events(s)).toHaveLength(1);expect(events(s)[0].transport).toEqual({vehicleId:v.id,cargo:'mail',units:4});
-    expect(s.state.cities[1].totalDeliveriesReceived).toBe(4);expect(s.state.cities[0].totalDeliveriesReceived).toBe(0);
+    expect(events(s)).toHaveLength(1);expect(events(s)[0].transport).toEqual({vehicleId:v.id,cargo:'mail',units:snapshot.cargoAmount});
+    expect(s.state.cities[1].totalDeliveriesReceived).toBe(snapshot.cargoAmount);expect(s.state.cities[0].totalDeliveriesReceived).toBe(0);
   });
 });
 

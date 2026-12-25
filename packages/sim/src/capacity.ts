@@ -13,12 +13,15 @@ export function nominalCapacity(kind:VehicleKind,techs:readonly PlayerTechId[]) 
   if(!Number.isFinite(base)||base<0)throw new RangeError('Invalid nominal capacity');
   return Math.round(base*mult);
 }
-export function cargoCapacity(kind:VehicleKind,cargo:ResourceKind,techs:readonly PlayerTechId[],neutral=false) {
+export function capacityForWeight(kind:VehicleKind,unitWeight:number,techs:readonly PlayerTechId[]) {
   const space=nominalCapacity(kind,techs),base=VEHICLE_DEFS[kind].capacity;
   const weightLimit=base>0?VEHICLE_WEIGHT_LIMITS[kind]*space/base:VEHICLE_WEIGHT_LIMITS[kind];
-  const unitWeight=neutral?1:CARGO_WEIGHTS[cargo];
   const units=weightCapacity(space,weightLimit,unitWeight);
   return {space,weightLimit,unitWeight,units,weightLimited:units<space};
+}
+
+export function cargoCapacity(kind:VehicleKind,cargo:ResourceKind,techs:readonly PlayerTechId[],neutral=false) {
+  return capacityForWeight(kind,neutral?1:CARGO_WEIGHTS[cargo],techs);
 }
 
 /** Actual carried weight relative to strength, not the number of units or type
