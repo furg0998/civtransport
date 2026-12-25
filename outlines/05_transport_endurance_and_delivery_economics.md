@@ -1,6 +1,16 @@
 # Transport endurance, cargo timing and profitability
 
-Status: owner-directed design extension (2026-12-24); implementation not yet started. Reviewed against main 954af81f45a65ce7196ba68a6d92d0d81cd8f1759560ba91f994c6e2f9a5e340. The qualitative rules below incorporate the owner's discussion; formulas, parameters, additional UI and deferred mechanics are proposals for experiments, not final balance or approval to implement out of sequence.
+## Owner playtest follow-up (2026-12-25)
+
+Supersedes the original recovery and monetary settlement proposals below. The owner reported mobile play and performance felt fine, but normal use lacked recovery, status visibility and compact presentation. On the same review branch:
+
+- Empty transporters travel at sustainable speed and recover at their configured rate; full empty transporters remain at sustainable speed without spending stamina. Loaded exhausted, resting or traffic-recovering transporters latch into recovery until 100%, moving sustainably while recovering. They do not stop/block roads. Donkey and ox remain constant-speed. Loading/unloading and waiting recover normally. Actual arrival at an assigned pickup or delivery endpoint grants 25 percentage points, capped at 100%; no grant for spawn, retargeting at the same coordinate, retry or intermediate tiles. No manual rest order is required in this iteration.
+- Map stamina bars: all transporters via menu toggle, individual hover or selection (touch accessible). Green = stamina; blue = recovery. Cargo transit bar = remaining time-sensitive value (gold/red), based on original pickup time, including station dwell. Tooltip and selected vehicle show oldest known cargo transit age in seconds and value retained; unknown legacy age is explicit. Stations do not reset age; they enable faster relay choices.
+- Final cargo payout rounds once after summing raw per-lot calculations to whole dollars; individual lot/unit calculations retain precision. Each running-cost category accumulates raw cost and charges the rounded cumulative dollar difference (never round each tick). Legacy comparator retains old fractional cost accounting. Actual balances/earnings/costs and graph values display whole dollars; payout illustration uses ten units rather than misleading rounded single-unit values. Estimates share recovery and payment logic, with prorated upkeep and rounded illustrative cycle costs.
+- Compact icon/number groups, accessible table headers, and collapsible estimate assumptions. No new rest order, maintenance, station age reset, or changes to weight/access/city rules.
+
+
+Status: implemented on PR #17; owner playtest follow-up above, pending combined review. Historical original proposal (2026-12-24). Reviewed against main 954af81f45a65ce7196ba68a6d92d0d81cd8f1759560ba91f994c6e2f9a5e340. The qualitative rules below incorporate the owner's discussion; formulas, parameters, additional UI and deferred mechanics are proposals for experiments, not final balance or approval to implement out of sequence.
 
 ## Goals and invariants
 

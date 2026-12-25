@@ -34,3 +34,6 @@ Runner two-year food route actual operating profit $25.60 but net after purchase
 - Compare purchase/load details for Mail and Stone; stage and reload a cargo transfer, check no early income.
 - Open Economics, select all four cargos, distance and terrain/road, compare actual selected vehicle ledger with estimates; verify negative and unavailable combinations, keyboard/mobile layouts, close without losing current road/order mode.
 - Run exact 00b overview and interactive benchmark on representative device.
+
+
+> Subsequent owner playtest and changes: [combined review follow-up](stage-06-review-followup.md). The original report describes the earlier commit, not the revised recovery/rounding/UI behavior.
