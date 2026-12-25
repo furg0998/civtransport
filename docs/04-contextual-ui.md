@@ -47,6 +47,8 @@ Tile and vehicle menus retain their DOM when their rendered content has not chan
 
 After the respective prompts are reviewed, the selected vehicle will expose stamina/actual speed and financial counters; on-demand cargo retention, distance/revenue and profit/trip or profit/time graphs will use shared simulation formulas and disclose estimate assumptions. Preserve compact contextual menus and map space. See [design extension](../outlines/05_transport_endurance_and_delivery_economics.md).
 
+Planned Prompt 06a2 exposes cargo-specific effective units per trip in the existing purchase selector, route assignment and selected vehicle/fleet views; indicate weight-limited capacity in plain text and show actual load/effective limit (e.g. 1/1 Stone). Keep raw weight/strength optional, no mandatory calculations or extra permanent panel. See [design extension](../outlines/05_transport_endurance_and_delivery_economics.md#cargo-weight-and-carrying-strength-owner-approved-direction-2026-12-25).
+
 ## Touch and small-screen controls
 
 - Tap a hex or transporter to inspect it; drag the map with one finger to pan. Pinch with two fingers to zoom around the moving midpoint.

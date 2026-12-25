@@ -60,6 +60,7 @@ A green build is necessary but not sufficient. A visually convincing screenshot 
 | 05 | Civilisation/economy assumptions and regression | Check that transport supports an independent civilisation without prematurely locking provisional values. |
 | 06 | Repeatable evidence and regression process | Establish deterministic fixtures and evidence before economic changes. |
 | 06a | [Transporter stamina and traffic recovery](06a-transporter-stamina.md) | Owner-directed extension, one bounded increment after the previous accepted stage. |
+| 06a2 | [Cargo weight and carrying strength](06a2-cargo-weight-and-carrying-strength.md) | Establish effective cargo capacity and simple UI before cargo lot history and payment curves. |
 | 06b | [Cargo lots, persistent provenance and station transfers](06b-cargo-lots-and-transfer-history.md) | Owner-directed extension, one bounded increment after the previous accepted stage. |
 | 06c | [Cargo-specific time and distance payment curves](06c-time-sensitive-delivery-payments.md) | Owner-directed extension, one bounded increment after the previous accepted stage. |
 | 06d | [Operating costs and financial reconciliation](06d-operating-cost-ledger.md) | Owner-directed extension, one bounded increment after the previous accepted stage. |
