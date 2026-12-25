@@ -5,7 +5,7 @@ import {
 import catalog from '../../../../artwork/00b/manifest.json';
 import {
   ELEVATION_PX, legacyRoadArm, getRoadHub,
-  hexCorners, hexToWorld, HEX_RADIUS, type Point2D,
+  hexCorners, hexToWorld, hexEdgeMidpoint, HEX_RADIUS, type Point2D,
 } from './geometry.js';
 
 type Pixel = [number, number];
@@ -303,10 +303,49 @@ export class TileSystem {
   public edgePath(a:HexTile,b:HexTile,d:number,tiles:Map<string,HexTile>):Point2D[] {
     return [...this.halfPath(a,b,d,tiles),...this.halfPath(b,a,oppositeDir(d),tiles).reverse().slice(1)];
   }
+  private traversalHalf(a:HexTile,b:HexTile,d:number,t:number,tiles:Map<string,HexTile>) {
+    const outgoing=t<=.5;
+    const tile=outgoing?a:b, other=outgoing?b:a, side=outgoing?d:oppositeDir(d);
+    return {points:this.halfPath(tile,other,side,tiles),u:outgoing?2*t:2-2*t,
+      outgoing, gradeChange:tile.elevation!==other.elevation};
+  }
   public sample(a:HexTile,b:HexTile|null,d:number,t:number,tiles:Map<string,HexTile>):Point2D {
     if(!b||d<0)return this.hub(a,tiles);
-    if(t<=.5)return samplePolyline(this.halfPath(a,b,d,tiles),t*2);
-    return samplePolyline(this.halfPath(b,a,oppositeDir(d),tiles),2-2*t);
+    const {points,u}=this.traversalHalf(a,b,d,t,tiles);
+    return samplePolyline(points,u);
+  }
+  /** Render-only pose: position uses the very same half-path and interpolation
+   * as sample(). The vertical seam is a change of height, not a new compass
+   * bearing; use the logical crossing direction for that short connector.
+   * Both art modes consume this pose; simulation facing/progress stay untouched. */
+  public samplePose(a:HexTile,b:HexTile|null,d:number,t:number,tiles:Map<string,HexTile>,
+    idleFacing:number):{position:Point2D;facing:number} {
+    if(!b||d<0)return {position:this.hub(a,tiles),facing:idleFacing};
+    const {points,u,outgoing,gradeChange}=this.traversalHalf(a,b,d,t,tiles);
+    const position=samplePolyline(points,u);
+    // Convert the half-path's normalized progress to progress on its authored
+    // arm (without the elevation-only segment) before sampling its tangent.
+    const arm=gradeChange?points.slice(0,-1):points;
+    const length=arm.slice(1).reduce((n,p,i)=>n+distance(arm[i],p),0);
+    const seam=gradeChange?distance(points[points.length-2],points[points.length-1]):0;
+    const armU=length>0?u*(length+seam)/length:1;
+    if(length===0||armU>=1&&gradeChange)return {position,facing:d};
+    const before=samplePolyline(arm,Math.max(0,armU-.04));
+    const after=samplePolyline(arm,Math.min(1,armU+.04));
+    const sign=outgoing?1:-1;
+    const dx=(after.x-before.x)*sign,dy=(after.y-before.y)*sign;
+    if(Math.hypot(dx,dy)<1e-8)return {position,facing:d};
+    // Start with the logical direction so exact angular ties are stable.
+    const score=(dir:number)=>{
+      const e=hexEdgeMidpoint(0,0,dir);
+      return (dx*e.x+dy*e.y)/Math.hypot(e.x,e.y);
+    };
+    let facing=d,best=score(d);
+    for(let i=0;i<6;i++){
+      const dot=score(i);
+      if(dot>best+1e-8){best=dot;facing=i;}
+    }
+    return {position,facing};
   }
   public drawSeams(ctx:CanvasRenderingContext2D,tile:HexTile,plan:TileRenderPlan,tiles:Map<string,HexTile>):void {
     if(!plan.template||!plan.roadOverlays.length||tile.roadSurface==='none')return;

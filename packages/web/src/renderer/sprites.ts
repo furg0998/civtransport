@@ -46,9 +46,10 @@ export function drawVehicleSprite(
   timeSec: number,
   isSelected: boolean,
   pos: { x: number; y: number },
+  facingDir = vehicle.facingDir,
 ): { x: number; y: number } {
   const isMoving = vehicle.state === 'to_origin' || vehicle.state === 'to_destination';
-  const facingLeft = vehicle.facingDir === 2 || vehicle.facingDir === 3 || vehicle.facingDir === 4;
+  const facingLeft = facingDir === 2 || facingDir === 3 || facingDir === 4;
   const activeCargo = vehicle.cargoKind && vehicle.cargoAmount > 0 ? vehicle.cargoKind : null;
 
   ctx.save();
