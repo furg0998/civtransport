@@ -12,7 +12,7 @@ from urllib.parse import urlparse
 
 from playwright.async_api import async_playwright
 
-OUT = Path('docs/evidence/stage-02')
+OUT = Path(os.environ.get('CIV_STAGE02_BROWSER_OUT', 'docs/evidence/stage-02'))
 DIST = Path('packages/web/dist')
 ROUTE = [{'q': 3, 'r': -2}, {'q': 4, 'r': -2}, {'q': 5, 'r': -2}]
 SNAPSHOT = """() => {

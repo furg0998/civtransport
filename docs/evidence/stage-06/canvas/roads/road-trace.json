@@ -1,0 +1,107 @@
+{
+  "seed": 42,
+  "backend": "production WorldCanvasRenderer via Node Canvas2D; not browser DOM",
+  "viewport": [
+    900,
+    600
+  ],
+  "dpr": 1,
+  "cases": [
+    {
+      "name": "plains",
+      "q": -3,
+      "r": 2,
+      "terrain": "plains",
+      "dirs": [
+        0,
+        3
+      ],
+      "mask": 9,
+      "elevation": 1,
+      "pathCount": 1,
+      "zoom": 4,
+      "image": "plains.jpg"
+    },
+    {
+      "name": "forest",
+      "q": -1,
+      "r": -2,
+      "terrain": "forest",
+      "dirs": [
+        0,
+        3
+      ],
+      "mask": 9,
+      "elevation": 1,
+      "pathCount": 1,
+      "zoom": 4,
+      "image": "forest.jpg"
+    },
+    {
+      "name": "hills",
+      "q": -4,
+      "r": -3,
+      "terrain": "hills",
+      "dirs": [
+        0,
+        3
+      ],
+      "mask": 9,
+      "elevation": 2,
+      "pathCount": 1,
+      "zoom": 4,
+      "image": "hills.jpg"
+    },
+    {
+      "name": "mountain",
+      "q": 4,
+      "r": -2,
+      "terrain": "mountain",
+      "dirs": [
+        0,
+        3
+      ],
+      "mask": 9,
+      "elevation": 3,
+      "pathCount": 1,
+      "zoom": 4,
+      "image": "mountain.jpg"
+    },
+    {
+      "name": "three-way",
+      "q": 0,
+      "r": 3,
+      "terrain": "plains",
+      "dirs": [
+        0,
+        2,
+        4
+      ],
+      "mask": 21,
+      "elevation": 1,
+      "pathCount": 3,
+      "zoom": 4,
+      "image": "three-way.jpg"
+    },
+    {
+      "name": "six-way",
+      "q": -5,
+      "r": 6,
+      "terrain": "plains",
+      "dirs": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "mask": 63,
+      "elevation": 1,
+      "pathCount": 6,
+      "zoom": 4,
+      "image": "six-way.jpg"
+    }
+  ],
+  "overviewZoom": 0.62
+}
