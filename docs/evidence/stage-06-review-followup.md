@@ -19,3 +19,6 @@ Supersedes the original recovery and monetary settlement proposals below. The ow
 - Owner manual mobile/performance confirmation recorded for prior revision. NOT TESTED: new browser/mobile interaction, exact old 00b benchmark measured numbers, keyboard/focus behavior on changed UI. No new performance claims. 
 
 Next owner playtest: toggle More → Bars; hover/select loaded/empty transporters; verify stamina green/blue and cargo gold/red, inspect station relay, observe repeat orders, review compact Economics figures. All remain READY_FOR_REVIEW.
+
+
+> Superseding 2026-12-26 empty speed and weight-fatigue refinements: [follow-up evidence](stage-06-weight-followup.md).

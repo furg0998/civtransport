@@ -1,5 +1,14 @@
 # Transport endurance, cargo timing and profitability
 
+## Owner playtest refinement (2026-12-26)
+
+Overrides the previous empty-travel and deferred load-fatigue rules. The owner observed loaded runners tiring and walking the entire return. Empty transporters now use their **fully rested terrain/road-adjusted speed** irrespective of current stamina; empty travel still recovers stamina at the existing rate. Only loaded movement is slowed by stamina, including the existing recovery latch until full. Traffic, terrain/access, station arrival +25 percentage points, recovery rates, cargo transit age, and constant-speed donkey/ox remain unchanged.
+
+Actual payload affects depletion, not capacity or recovery: `loadFactor = 0.25 + 0.75 * min(1, carriedUnits * unitWeight / effectiveVehicleWeightLimit)` for loaded movement; empty has no depletion. Multiply only accepted terrain-weighted fatigue distance by loadFactor. The .25 minimum is experimental/configurable. Equal total weights on the same transporter incur equal fatigue, including full runner Mail (4×1) and Stone (1×4). Technology-adjusted strength is respected, partial loads are cheaper, and neutral comparison preserves legacy loaded fatigue. Loaded recovery remains sustainable speed until full; empty can run while recovering. The estimator uses this same helper and normal empty speed.
+
+Cargo selection and labels use concise per-unit scale icons: Mail ⚖1, Food ⚖2, Wood ⚖3, Stone ⚖4; route buttons expose full weight-per-unit descriptions, and purchase/economics native selectors, fleet, selected transporter and producer details use the shared label. No separate cargo fatigue multiplier based on cargo name.
+
+
 ## Owner playtest follow-up (2026-12-25)
 
 Supersedes the original recovery and monetary settlement proposals below. The owner reported mobile play and performance felt fine, but normal use lacked recovery, status visibility and compact presentation. On the same review branch:
