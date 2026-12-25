@@ -5,7 +5,7 @@ installation NOT TESTED. No gameplay changes. Stop before 06a.
 
 **Prompt:** 06. **Branch:** `chatgpt/prompt-06-regression-evidence`.
 **Baseline:** `a487358ee927885964e617c0e8655849683958a95e3edfad64ca026030240186`
-(main after merged PR #16). Implementation commit is recorded in the tracker/PR.
+(main after merged PR #16). Implementation commit: [`cac8e58`](https://github.com/furg0998/civtransport/commit/cac8e58cae019a3d289311b2b8c1556bbd55a3406ce6736d7abc1809982393e7).
 
 ## Understanding and changes
 
@@ -37,6 +37,9 @@ checkout was unavailable (credential prompt); no fresh checkout falsely claimed.
 
 | Command | Exit | Result |
 | --- | --- | --- |
+| `npm run test:sim` | 0 | 56 simulation tests |
+| `python -m py_compile artwork/00b/browser_smoke_stage0{1,2,3}.py` | 0 | All three Python harnesses parse |
+| `npm run evidence:canvas -- docs/evidence/stage-06/canvas` (existing directory) | 1 | Expected refusal; historical evidence protected |
 | `npm run test:regression` | 0 | 34 sim + 32 web = 66 tests |
 | `npm run verify` | 0 | typecheck PASS; 56 sim + 50 web = 106 tests; production build PASS (31 modules) |
 | `CANVAS_MODULE=<installed @napi-rs/canvas 0.1.100> npm run evidence:canvas -- docs/evidence/stage-06/canvas` | 0 | All three capture harnesses ran: 19 images + three JSON traces |
