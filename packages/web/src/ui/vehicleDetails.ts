@@ -31,6 +31,7 @@ export function vehicleDetails(sim: GameSimulation, v: Vehicle) {
     loadedFrom: v.cargoAmount > 0 && v.cargoOrigin && v.order &&
       (v.cargoOrigin.q !== v.order.origin.q || v.cargoOrigin.r !== v.order.origin.r)
       ? describeOrderLocation(sim, v.cargoOrigin) : null,
+    stamina: Math.round(v.stamina*100), speed: v.actualSpeed.toFixed(2),
     trips: v.tripsCompleted, earned: v.totalEarned,
   };
 }

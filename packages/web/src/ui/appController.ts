@@ -1120,6 +1120,7 @@ export class AppController {
           <div class="stat-row"><span>Order</span><strong>${details.assignedCargo} · ${details.repeat}</strong></div>` : '<div class="stat-row"><span>Order</span><strong>No route assigned</strong></div>'}
           <div class="stat-row"><span>Cargo</span><strong>${details.cargo}</strong></div>
           ${details.loadedFrom ? `<div class="stat-row"><span>Loaded from</span><strong>${details.loadedFrom}</strong></div>` : ''}
+          <div class="stat-row"><span>Stamina / Speed</span><strong>${details.stamina}% / ${details.speed} hex/s</strong></div>
           <div class="stat-row"><span>Trips / Earned</span><strong>${details.trips} / $${details.earned}</strong></div>
           ${details.blockedReason ? `<div class="vehicle-blocked" role="status">${details.blockedReason}</div>` : ''}
         </div>

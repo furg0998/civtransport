@@ -30,8 +30,8 @@ describe('individual transporter orders and accounting',()=>{
     until(s,()=>food.tripsCompleted===1&&wood.tripsCompleted===1);
     expect(s.state.monthIndex).toBe(0);
     expect(food.state).toBe('idle');expect(food.pos).toEqual(A);expect(food.order).toBeNull();
-    expect(wood.order?.repeat).toBe(true);expect(['to_origin','loading']).toContain(wood.state);
-    expect(food.cargoAmount).toBe(0);expect(wood.cargoAmount).toBe(0);
+    expect(wood.order?.repeat).toBe(true);expect(['to_origin','loading','to_destination']).toContain(wood.state);
+    expect(food.cargoAmount).toBe(0);expect(wood.cargoAmount).toBe(wood.state==='to_destination'?wUnits:0);
     expect(food.totalEarned).toBe(proceeds('food',fUnits));expect(wood.totalEarned).toBe(proceeds('wood',wUnits));
     expect(s.state.playerMoney-before).toBe(food.totalEarned+wood.totalEarned);
     expect(s.state.metrics.totalRevenue).toBe(food.totalEarned+wood.totalEarned);

@@ -529,3 +529,15 @@ export const CITY_COLORS = [
 export function getTechDef(id: CivTechId | PlayerTechId): TechDefinition | undefined {
   return [...CIV_TECHS, ...PLAYER_TECHS].find((t) => t.id === id);
 }
+
+/** Experimental biological endurance and independent destination-terrain effort. */
+export const ENDURANCE_PROFILES: Record<VehicleKind,{peak:number;sustainable:number;endurance:number;recoverySeconds:number}> = {
+  runner:{peak:2,sustainable:.7,endurance:4,recoverySeconds:6},
+  donkey:{peak:1,sustainable:1,endurance:0,recoverySeconds:0},
+  horse:{peak:1.3,sustainable:.9,endurance:15,recoverySeconds:12},
+  horse_cart:{peak:1.15,sustainable:.85,endurance:20,recoverySeconds:15},
+  ox_cart:{peak:1,sustainable:1,endurance:0,recoverySeconds:0},
+};
+export const TERRAIN_FATIGUE: Record<TerrainType,number> = {
+  plains:1, forest:1.25, hills:2, mountain:3, marsh:2.5, river:1,
+};

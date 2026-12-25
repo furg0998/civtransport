@@ -37,6 +37,7 @@ import type {
   VehicleKind,
   VehicleOrder,
 } from './types.js';
+import { advanceStamina, enduranceSpeeds } from './endurance.js';
 import { DEFAULT_MAP_RADIUS, generateWorld } from './worldgen.js';
 
 export interface ActionResult {
@@ -470,6 +471,8 @@ export class GameSimulation {
       name: `${def.label} #${this.nextVehicleId - 1}`,
       pos: { ...spawnCoord },
       nextPos: null,
+      stamina: 1,
+      actualSpeed: 0,
       edgeProgress: 0,
       facingDir: 0,
       route: [],
@@ -733,7 +736,7 @@ export class GameSimulation {
     const limits = new Map<string, number>();
     for (const group of groups.values()) {
       // Array.sort is stable: equal-progress vehicles use purchase/fleet order.
-      group.sort((a,b) => b.edgeProgress - a.edgeProgress);
+      group.sort((a,b) => b.edgeProgress - a.edgeProgress || Number(a.id.slice(2))-Number(b.id.slice(2)));
       for (let i = 1; i < group.length; i++) {
         const v = group[i], leader = group[i-1];
         limits.set(v.id, Math.max(v.edgeProgress, leader.edgeProgress - SIM_CONFIG.MIN_FOLLOW_GAP));
@@ -753,7 +756,11 @@ export class GameSimulation {
 
   private stepVehicles(dt: number): void {
     const limits = this.followingLimits();
-    for (const v of this.state.vehicles) {
+    for (const v of [...this.state.vehicles].sort((a,b)=>Number(a.id.slice(2))-Number(b.id.slice(2)))) {
+      v.actualSpeed = 0;
+      const moving = !!v.order && (v.state === 'to_origin' || v.state === 'to_destination') &&
+        !!v.nextPos && this.canTraverseVehicleEdge(v,this.getTile(v.pos),this.getTile(v.nextPos));
+      if (!moving) v.stamina = advanceStamina(v.kind,v.stamina,dt,0,'plains',1);
       if (!v.order || v.state === 'idle' || v.state === 'blocked') continue;
 
       if (v.state === 'loading') {
@@ -832,10 +839,13 @@ export class GameSimulation {
       const edgeCost = edgeTraversalCost(
         fromTile, toTile, v.kind, this.state.playerTechsUnlocked
       );
-      const speed =
-        (VEHICLE_DEFS[v.kind].speedHexPerSec * SIM_CONFIG.VEHICLE_SPEED_SCALE) /
-        Math.max(SIM_CONFIG.MIN_EDGE_COST, edgeCost);
-      v.edgeProgress = Math.min(v.edgeProgress + speed * dt, limits.get(v.id) ?? Infinity);
+      const speed = enduranceSpeeds(v.kind,v.stamina,edgeCost).free;
+      const proposed = Math.min(1,v.edgeProgress + speed*dt);
+      const accepted = Math.max(v.edgeProgress,Math.min(proposed,limits.get(v.id) ?? Infinity));
+      const delta = accepted-v.edgeProgress;
+      v.edgeProgress = accepted;
+      v.actualSpeed = delta/dt;
+      v.stamina = advanceStamina(v.kind,v.stamina,dt,delta,toTile.terrain,edgeCost,accepted < proposed-1e-12);
 
       if (v.edgeProgress >= 1) {
         v.pos = { ...v.nextPos };
