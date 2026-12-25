@@ -18,7 +18,6 @@ import {
   ART_SCALE,
   HEX_RADIUS,
   hexCorners,
-  hexEdgeMidpoint,
   hexToWorld,
   pickHexAtWorld,
   sortTilesForPainter,
@@ -26,6 +25,7 @@ import {
 } from './geometry.js';
 import { drawHexBase, drawHexFeatureAndBuilding, drawHexRoads, drawPixelBuildingLabels } from './terrainArt.js';
 import { drawVehicleSprite, getVehicleHitBounds } from './sprites.js';
+import { pickVehicleInWorld } from './vehiclePicking.js';
 import { TileSystem, type TileArtStats } from './tileSystem.js';
 import { roadDraftGeometry } from './roadDraftGeometry.js';
 import { BuildingAtlas, type BuildingPlacement } from './buildingArt.js';
@@ -175,32 +175,16 @@ export class WorldCanvasRenderer {
     return pickHexAtWorld(w.x, w.y, this.sortedTiles);
   }
 
-  public pickVehicleAtScreen(sx: number, sy: number): string | null {
-    const w = this.screenToWorld(sx, sy);
-    const pad = 4 / this.camera.zoom;
-    let bestId: string | null = null;
-    let bestDist = Infinity;
-    for (const v of this.sim.state.vehicles) {
-      const pos = this.vehicleScreenPositions.get(v.id);
-      if (!pos) continue;
+  public pickVehicleAtScreen(sx: number, sy: number, touch = false): string | null {
+    const candidates = this.sim.state.vehicles.flatMap(v => {
+      const position = this.vehicleScreenPositions.get(v.id);
+      if (!position) return [];
       const bounds = this.transportArt.ready
         ? transportHitBounds(v.kind)
         : getVehicleHitBounds(v.kind);
-      if (
-        w.x < pos.x - bounds.halfW - pad ||
-        w.x > pos.x + bounds.halfW + pad ||
-        w.y < pos.y - bounds.top - pad ||
-        w.y > pos.y + bounds.bottom + pad
-      ) {
-        continue;
-      }
-      const d = Math.hypot(w.x - pos.x, w.y - (pos.y - bounds.top * 0.45));
-      if (d < bestDist) {
-        bestDist = d;
-        bestId = v.id;
-      }
-    }
-    return bestId;
+      return [{ id: v.id, position, bounds }];
+    });
+    return pickVehicleInWorld(this.screenToWorld(sx, sy), candidates, this.camera.zoom, touch);
   }
 
   public render(timeSec: number, dtSec: number, overlay: RenderOverlayState): void {
@@ -369,17 +353,8 @@ export class WorldCanvasRenderer {
       const dir=tb?directionBetween(v.pos,tb):v.facingDir;
       const selected=v.id===overlay.selectedVehicleId;
       if(!ta)continue;
-      const pos=this.tileArt.sample(ta,tb,dir,v.edgeProgress,this.sim.state.tiles);
-      let facing=v.facingDir;
-      if(pos&&ta&&tb&&dir>=0&&this.transportArt.ready){
-        const a=this.tileArt.sample(ta,tb,dir,Math.max(0,v.edgeProgress-.02),this.sim.state.tiles);
-        const b=this.tileArt.sample(ta,tb,dir,Math.min(1,v.edgeProgress+.02),this.sim.state.tiles);
-        let best=-Infinity;
-        for(let d=0;d<6;d++){
-          const e=hexEdgeMidpoint(0,0,d),dot=((b.x-a.x)*e.x+(b.y-a.y)*e.y)/Math.hypot(e.x,e.y);
-          if(dot>best){best=dot;facing=d;}
-        }
-      }
+      const {position:pos,facing}=this.tileArt.samplePose(ta,tb,dir,v.edgeProgress,
+        this.sim.state.tiles,v.facingDir);
       const loaded=!!v.cargoKind&&v.cargoAmount>0;
       const pixelDrawn=!!pos&&this.transportArt.draw(ctx,{kind:v.kind,position:pos,direction:facing,
         loaded,phase:transportMovementPhase(v),selected});
@@ -389,7 +364,7 @@ export class WorldCanvasRenderer {
         if(loaded)this.tileArt.stats.loadedTransporters++;
         if(v.kind==='donkey')this.tileArt.stats.tinyDonkeys++;
       }
-      const wpos=pixelDrawn?pos!:drawVehicleSprite(ctx,v,timeSec,selected,pos);
+      const wpos=pixelDrawn?pos!:drawVehicleSprite(ctx,v,timeSec,selected,pos,facing);
       this.vehicleScreenPositions.set(v.id,wpos);
     }
 

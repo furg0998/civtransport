@@ -22,6 +22,7 @@ import {
 } from '@civtransport/sim';
 import { hexToWorld } from '../renderer/geometry.js';
 import {
+  DEFAULT_ZOOM,
   MAX_ZOOM,
   MIN_ZOOM,
   WorldCanvasRenderer,
@@ -29,6 +30,7 @@ import {
 } from '../renderer/canvasRenderer.js';
 import { SpriteViewerController } from './spriteViewer.js';
 import { RoadPlanner } from './roadPlanner.js';
+import { MapGestures, transformCamera, type CameraTransform, type Point } from './mapGestures.js';
 
 type InteractionMode = 'inspect' | 'build_road' | 'pick_origin' | 'pick_destination';
 
@@ -75,6 +77,7 @@ export class AppController {
   private toastEl: HTMLElement;
   private tooltipEl: HTMLElement;
   private spriteViewerHostEl: HTMLElement;
+  private mapControlsEl: HTMLElement;
   private spriteViewer: SpriteViewerController | null = null;
 
   private speed = 1;
@@ -92,10 +95,11 @@ export class AppController {
   private orderCargo: ResourceKind = 'food';
   private orderRepeat = true;
 
-  private isDragging = false;
-  private dragMoved = false;
-  private dragStart = { x: 0, y: 0 };
-  private camStart = { x: 0, y: 0 };
+  private readonly gestures = new MapGestures();
+  private readonly uiPointers = new Set<number>();
+  private mapPointerType = 'mouse';
+  private fleetRoster = '';
+  private moreOpen = false;
   private keysPressed = new Set<string>();
   private toastTimer = 0;
   private uiRefreshAccum = 0;
@@ -110,6 +114,11 @@ export class AppController {
     this.root.innerHTML = `
       <canvas id="game-canvas"></canvas>
       <div class="hud-top" id="hud-top"></div>
+      <div id="map-controls" class="map-controls" role="group" aria-label="Map controls">
+        <button class="hud-btn" data-map-action="out" aria-label="Zoom out" title="Zoom out">−</button>
+        <button class="hud-btn" data-map-action="in" aria-label="Zoom in" title="Zoom in">+</button>
+        <button class="hud-btn map-home" data-map-action="home" aria-label="Return to starting view" title="Return to starting view">Home</button>
+      </div>
       <div id="tile-menu-host"></div>
       <div id="mode-banner-host"></div>
       <div class="fleet-strip" id="fleet-strip"></div>
@@ -121,6 +130,7 @@ export class AppController {
 
     this.canvas = this.root.querySelector('#game-canvas') as HTMLCanvasElement;
     this.hudEl = this.root.querySelector('#hud-top') as HTMLElement;
+    this.mapControlsEl = this.root.querySelector('#map-controls') as HTMLElement;
     this.menuEl = this.root.querySelector('#tile-menu-host') as HTMLElement;
     this.bannerEl = this.root.querySelector('#mode-banner-host') as HTMLElement;
     this.fleetEl = this.root.querySelector('#fleet-strip') as HTMLElement;
@@ -165,14 +175,12 @@ export class AppController {
       this.uiRefreshAccum = 0;
       const activeEl = document.activeElement;
       this.renderHud();
-      if (this.mode === 'build_road') this.renderModeBanner();
-      if (!this.fleetEl.contains(activeEl)) {
-        this.renderFleet();
-      }
-      if ((this.selectedHex || this.selectedVehicleId) && !this.menuEl.contains(activeEl)) {
+      if (this.mode === 'build_road' && this.uiPointers.size === 0) this.renderModeBanner();
+      if (this.uiPointers.size === 0) this.renderFleet();
+      if ((this.selectedHex || this.selectedVehicleId) && this.uiPointers.size === 0 && !this.menuEl.contains(activeEl)) {
         this.renderContextMenu();
       }
-      if (this.showTechDrawer && !this.paused && !this.techEl.contains(activeEl)) {
+      if (this.showTechDrawer && !this.paused && this.uiPointers.size === 0 && !this.techEl.contains(activeEl)) {
         this.renderTechDrawer();
       }
     }
@@ -248,85 +256,114 @@ export class AppController {
       this.keysPressed.delete(e.key.toLowerCase());
     });
 
+    // Track UI contacts so periodic DOM refreshes cannot replace a button
+    // between touch-down and touch-up or disrupt a scrolling panel.
+    window.addEventListener('pointerdown', (e) => {
+      if (e.target !== this.canvas) this.uiPointers.add(e.pointerId);
+    }, true);
+    const clearUiPointer = (e: PointerEvent): void => { this.uiPointers.delete(e.pointerId); };
+    window.addEventListener('pointerup', clearUiPointer, true);
+    window.addEventListener('pointercancel', clearUiPointer, true);
+    window.addEventListener('blur', () => {
+      this.keysPressed.clear();
+      this.uiPointers.clear();
+      this.gestures.reset();
+      this.canvas.classList.remove('dragging');
+      this.clearHover();
+    });
+
     this.canvas.addEventListener('contextmenu', (e) => {
       e.preventDefault();
-      this.cancelMode();
+      // A touch long-press is not the desktop right-click cancel shortcut.
+      if (this.mapPointerType === 'mouse') this.cancelMode();
     });
 
-    this.canvas.addEventListener('mousedown', (e) => {
-      if (e.button === 0 || e.button === 1 || e.button === 2) {
-        this.isDragging = true;
-        this.dragMoved = false;
-        this.dragStart = { x: e.clientX, y: e.clientY };
-        this.camStart = { x: this.renderer.camera.x, y: this.renderer.camera.y };
-      }
+    this.canvas.addEventListener('pointerdown', (e) => {
+      if (this.spriteViewer || (e.pointerType === 'mouse' && ![0, 1, 2].includes(e.button))) return;
+      // Ignore a different pointer device while a gesture is in progress.
+      if (this.gestures.active && e.pointerType !== this.mapPointerType) return;
+      this.mapPointerType = e.pointerType;
+      this.setMoreOpen(false);
+      this.gestures.start(e.pointerId, this.canvasPoint(e), e.pointerType === 'mouse' ? 5 : 9, e.button === 0);
+      this.canvas.setPointerCapture(e.pointerId);
+      if (e.pointerType !== 'mouse' || this.gestures.navigating) this.clearHover();
     });
 
-    window.addEventListener('mousemove', (e) => {
-      const rect = this.canvas.getBoundingClientRect();
-      const sx = e.clientX - rect.left;
-      const sy = e.clientY - rect.top;
-
-      if (this.isDragging) {
-        const dx = e.clientX - this.dragStart.x;
-        const dy = e.clientY - this.dragStart.y;
-        if (Math.hypot(dx, dy) > 5) {
-          this.dragMoved = true;
+    this.canvas.addEventListener('pointermove', (e) => {
+      if (this.gestures.active) {
+        const gesture = this.gestures.move(e.pointerId, this.canvasPoint(e));
+        if (gesture) {
+          this.applyMapTransform(gesture);
           this.canvas.classList.add('dragging');
-          this.renderer.camera.x = this.camStart.x - dx / this.renderer.camera.zoom;
-          this.renderer.camera.y = this.camStart.y - dy / this.renderer.camera.zoom;
-          this.tooltipEl.style.display = 'none';
+          this.clearHover();
         }
         return;
       }
+      if (e.pointerType !== 'mouse' || this.spriteViewer) return;
+      const point = this.canvasPoint(e);
+      this.hoveredHex = this.renderer.pickHexAtScreen(point.x, point.y);
+      this.renderTooltip(e.clientX, e.clientY);
+    });
 
-      if (e.target === this.canvas) {
-        this.hoveredHex = this.renderer.pickHexAtScreen(sx, sy);
-        this.renderTooltip(e.clientX, e.clientY);
-      } else {
-        this.tooltipEl.style.display = 'none';
+    this.canvas.addEventListener('pointerleave', () => this.clearHover());
+
+    const finishPointer = (e: PointerEvent, cancelled: boolean): void => {
+      if (!this.gestures.has(e.pointerId)) return;
+      const tap = this.gestures.end(e.pointerId, this.canvasPoint(e), cancelled);
+      if (this.canvas.hasPointerCapture(e.pointerId)) this.canvas.releasePointerCapture(e.pointerId);
+      if (!this.gestures.active) this.canvas.classList.remove('dragging');
+      // Pointer capture retargets release events even over a panel; that must
+      // never count as a map tap.
+      if (tap && document.elementFromPoint(e.clientX, e.clientY) === this.canvas) {
+        this.handleCanvasClick(tap.x, tap.y, e.pointerType !== 'mouse');
       }
+    };
+    this.canvas.addEventListener('pointerup', (e) => finishPointer(e, false));
+    this.canvas.addEventListener('pointercancel', (e) => finishPointer(e, true));
+    this.canvas.addEventListener('lostpointercapture', (e) => finishPointer(e, true));
+
+    this.canvas.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      const point = this.canvasPoint(e);
+      this.applyMapTransform({ from: point, to: point, scale: e.deltaY < 0 ? 1.12 : 1 / 1.12 });
+    }, { passive: false });
+
+    this.mapControlsEl.querySelectorAll<HTMLButtonElement>('[data-map-action]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (btn.dataset.mapAction === 'home') {
+          this.renderer.camera = { x: 0, y: 0, zoom: DEFAULT_ZOOM };
+        } else {
+          const rect = this.canvas.getBoundingClientRect();
+          const centre = { x: rect.width / 2, y: rect.height / 2 };
+          this.applyMapTransform({ from: centre, to: centre, scale: btn.dataset.mapAction === 'in' ? 1.35 : 1 / 1.35 });
+        }
+        this.clearHover();
+      });
     });
-
-    this.canvas.addEventListener('mouseleave', () => {
-      this.hoveredHex = null;
-      this.tooltipEl.style.display = 'none';
-    });
-
-    window.addEventListener('mouseup', (e) => {
-      if (!this.isDragging) return;
-      this.isDragging = false;
-      this.canvas.classList.remove('dragging');
-      if (this.dragMoved || e.button !== 0 || e.target !== this.canvas) return;
-
-      const rect = this.canvas.getBoundingClientRect();
-      const sx = e.clientX - rect.left;
-      const sy = e.clientY - rect.top;
-      this.handleCanvasClick(sx, sy);
-    });
-
-    this.canvas.addEventListener(
-      'wheel',
-      (e) => {
-        e.preventDefault();
-        const rect = this.canvas.getBoundingClientRect();
-        const sx = e.clientX - rect.left;
-        const sy = e.clientY - rect.top;
-        const before = this.renderer.screenToWorld(sx, sy);
-        const factor = e.deltaY < 0 ? 1.12 : 1 / 1.12;
-        this.renderer.camera.zoom = Math.max(
-          MIN_ZOOM,
-          Math.min(MAX_ZOOM, this.renderer.camera.zoom * factor)
-        );
-        const after = this.renderer.screenToWorld(sx, sy);
-        this.renderer.camera.x += before.x - after.x;
-        this.renderer.camera.y += before.y - after.y;
-      },
-      { passive: false }
-    );
   }
 
-  private handleCanvasClick(sx: number, sy: number): void {
+  private canvasPoint(e: { clientX: number; clientY: number }): Point {
+    const rect = this.canvas.getBoundingClientRect();
+    return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+  }
+
+  private applyMapTransform(gesture: CameraTransform): void {
+    const rect = this.canvas.getBoundingClientRect();
+    this.renderer.camera = transformCamera(this.renderer.camera, { x: rect.width, y: rect.height }, gesture, MIN_ZOOM, MAX_ZOOM);
+  }
+
+  private clearHover(): void {
+    this.hoveredHex = null;
+    this.tooltipEl.style.display = 'none';
+  }
+
+  private setMoreOpen(open: boolean): void {
+    this.moreOpen = open;
+    this.hudEl.classList.toggle('more-open', open);
+    this.hudEl.querySelector('[data-action="more"]')?.setAttribute('aria-expanded', String(open));
+  }
+
+  private handleCanvasClick(sx: number, sy: number, touch = false): void {
     const clickedHex = this.renderer.pickHexAtScreen(sx, sy);
 
     if (this.mode === 'build_road') {
@@ -373,8 +410,9 @@ export class AppController {
       return;
     }
 
+    this.menuEl.querySelector('.tile-menu')?.scrollTo(0, 0);
     // Default inspect mode: check if clicking a transporter sprite first
-    const clickedVehicle = this.renderer.pickVehicleAtScreen(sx, sy);
+    const clickedVehicle = this.renderer.pickVehicleAtScreen(sx, sy, touch);
     if (clickedVehicle) {
       this.selectedVehicleId = clickedVehicle;
       this.selectedHex = null;
@@ -400,7 +438,7 @@ export class AppController {
   }
 
   private setMapControlsInert(inert: boolean): void {
-    for (const el of [this.hudEl, this.menuEl, this.bannerEl, this.fleetEl, this.techEl]) {
+    for (const el of [this.hudEl, this.mapControlsEl, this.menuEl, this.bannerEl, this.fleetEl, this.techEl]) {
       el.inert = inert;
     }
   }
@@ -408,6 +446,10 @@ export class AppController {
   private openSpriteViewer(): void {
     if (this.spriteViewer) return;
     this.keysPressed.clear();
+    this.gestures.reset();
+    this.canvas.classList.remove('dragging');
+    this.clearHover();
+    this.setMoreOpen(false);
     this.setMapControlsInert(true);
     this.spriteViewerHostEl.classList.add('open');
     this.spriteViewer = new SpriteViewerController(this.spriteViewerHostEl, () => {
@@ -422,7 +464,9 @@ export class AppController {
     this.spriteViewerHostEl.innerHTML = '';
     this.setMapControlsInert(false);
     this.renderer.resize();
-    this.hudEl.querySelector<HTMLButtonElement>('[data-action="sprites"]')?.focus();
+    const more = this.hudEl.querySelector<HTMLButtonElement>('[data-action="more"]');
+    if (more && more.getClientRects().length > 0) more.focus();
+    else this.hudEl.querySelector<HTMLButtonElement>('[data-action="sprites"]')?.focus();
   }
 
   private showToast(msg: string): void {
@@ -563,6 +607,7 @@ export class AppController {
   }
 
   private refreshUI(): void {
+    this.root.dataset.mapMode = this.mode;
     this.canvas.classList.toggle('crosshair', this.mode !== 'inspect');
     this.renderHud();
     this.renderContextMenu();
@@ -599,18 +644,24 @@ export class AppController {
           <button class="hud-btn" data-speed="3">3x</button>
           <button class="hud-btn" data-speed="10">10x</button>
           <button class="hud-btn" data-action="tech"></button>
-          <button class="hud-btn" data-action="sprites" title="Inspect all 5 transporter sprites up close">
-            Sprites
-          </button>
-          <button class="hud-btn" data-action="tooltips" title="Toggle hover tooltips">
-            Tips
-          </button>
-          <button class="hud-btn primary" data-action="quickstart" title="Build starter roads to Farm, Forest & Quarry and deploy 3 donkeys">
-            Auto-Start Demo
-          </button>
+          <button class="hud-btn hud-more" data-action="more" aria-expanded="false" aria-controls="hud-extra">More</button>
+          <div class="hud-extra" id="hud-extra">
+            <button class="hud-btn" data-action="sprites" title="Inspect all 5 transporter sprites up close">
+              Sprites
+            </button>
+            <button class="hud-btn" data-action="tooltips" title="Toggle hover tooltips">
+              Tips
+            </button>
+            <button class="hud-btn primary" data-action="quickstart" title="Build starter roads to Farm, Forest & Quarry and deploy 3 donkeys">
+              Auto-Start Demo
+            </button>
+          </div>
         </div>
       `;
 
+      this.hudEl.querySelector('[data-action="more"]')?.addEventListener('click', () => {
+        this.setMoreOpen(!this.moreOpen);
+      });
       this.hudEl.querySelector('[data-action="pause"]')?.addEventListener('click', () => {
         this.paused = !this.paused;
         this.renderHud();
@@ -623,6 +674,7 @@ export class AppController {
         });
       });
       this.hudEl.querySelector('[data-action="tech"]')?.addEventListener('click', () => {
+        this.setMoreOpen(false);
         this.showTechDrawer = !this.showTechDrawer;
         this.renderHud();
         this.renderTechDrawer();
@@ -631,11 +683,13 @@ export class AppController {
         this.openSpriteViewer();
       });
       this.hudEl.querySelector('[data-action="tooltips"]')?.addEventListener('click', () => {
+        this.setMoreOpen(false);
         this.tooltipsEnabled = !this.tooltipsEnabled;
         if (!this.tooltipsEnabled) this.tooltipEl.style.display = 'none';
         this.renderHud();
       });
       this.hudEl.querySelector('[data-action="quickstart"]')?.addEventListener('click', () => {
+        this.setMoreOpen(false);
         if (this.mode === 'build_road') this.cancelMode();
         this.runQuickStartDemo();
       });
@@ -893,7 +947,7 @@ export class AppController {
         <div class="context-actions">
           <button class="action-btn" data-ctx="build_road">
             <span>Build Road from here</span>
-            <span class="action-cost">Click adjacent</span>
+            <span class="action-cost">Tap or click adjacent</span>
           </button>
           ${
             canBuildStation
@@ -950,6 +1004,7 @@ export class AppController {
       }
     }
     this.menuSignature = signature;
+    const previousScroll = this.menuEl.querySelector('.tile-menu')?.scrollTop ?? 0;
 
     this.menuEl.innerHTML = `
       <div class="tile-menu" style="left:${left}px; top:${top}px">
@@ -958,13 +1013,14 @@ export class AppController {
             <div class="tile-menu-title">${title}</div>
             <div class="tile-menu-sub">Hex (${tile.q}, ${tile.r})</div>
           </div>
-          <button class="close-btn" data-ctx="close">✕</button>
+          <button class="close-btn" data-ctx="close" aria-label="Close tile details">✕</button>
         </div>
         ${statsHtml}
         ${bodyHtml}
       </div>
     `;
 
+    this.menuEl.querySelector('.tile-menu')?.scrollTo(0, previousScroll);
     this.menuEl.querySelector('[data-ctx="close"]')?.addEventListener('click', () => {
       this.selectedHex = null;
       this.clearMenu();
@@ -1039,6 +1095,7 @@ export class AppController {
       }
     }
     this.menuSignature = signature;
+    const previousScroll = this.menuEl.querySelector('.tile-menu')?.scrollTop ?? 0;
 
     this.menuEl.innerHTML = `
       <div class="tile-menu" style="left:${left}px; top:${top}px">
@@ -1047,7 +1104,7 @@ export class AppController {
             <div class="tile-menu-title">${v.name}</div>
             <div class="tile-menu-sub">State: ${v.state.replace('_', ' ')}</div>
           </div>
-          <button class="close-btn" data-vctx="close">✕</button>
+          <button class="close-btn" data-vctx="close" aria-label="Close transporter details">✕</button>
         </div>
         <div class="tile-stats">
           <div class="stat-row"><span>Order</span><strong>${orderText}</strong></div>
@@ -1063,6 +1120,7 @@ export class AppController {
       </div>
     `;
 
+    this.menuEl.querySelector('.tile-menu')?.scrollTo(0, previousScroll);
     this.menuEl.querySelector('[data-vctx="close"]')?.addEventListener('click', () => {
       this.selectedVehicleId = null;
       this.clearMenu();
@@ -1104,11 +1162,11 @@ export class AppController {
           </div>
           <div class="road-banner-row road-banner-summary">
             <span class="road-total ${quote.ok ? '' : 'road-error'}" data-road-total>
-              ${count > 0 ? (quote.valid ? `${count} link${count === 1 ? '' : 's'} · Total $${quote.cost}` : 'Blocked route') : 'Click adjacent hexes to plan'}
+              ${count > 0 ? (quote.valid ? `${count} link${count === 1 ? '' : 's'} · Total $${quote.cost}` : 'Blocked route') : 'Tap or click adjacent hexes to plan'}
             </span>
             <button class="hud-btn" data-banner="undo" ${count > 0 ? '' : 'disabled'}>Undo</button>
             <button class="hud-btn primary" data-banner="confirm" ${count > 0 && quote.ok ? '' : 'disabled'}>Build ${count > 0 && quote.valid ? '($' + quote.cost + ')' : ''}</button>
-            <button class="hud-btn" data-banner="done">Cancel (Esc)</button>
+            <button class="hud-btn" data-banner="done">Cancel<span class="desktop-shortcut"> (Esc)</span></button>
           </div>
           <span class="road-banner-help ${quote.ok ? '' : 'road-error'}" role="status">
             ${quote.reason ?? 'Circles mark connected sides · Cyan: new · Gold: public · White: existing'}
@@ -1118,7 +1176,7 @@ export class AppController {
     } else if (this.mode === 'pick_origin') {
       this.bannerEl.innerHTML = `
         <div class="mode-banner">
-          <span>Step 1/2: Click the Origin tile to load cargo (Farm, Forest, Quarry, City Hall for mail, or Station)</span>
+          <span>Step 1/2: Tap or click the origin tile to load cargo (Farm, Forest, Quarry, City Hall for mail, or Station)</span>
           <button class="hud-btn" data-banner="done">Cancel</button>
         </div>
       `;
@@ -1132,8 +1190,12 @@ export class AppController {
       const repeatLabel = this.orderRepeat ? 'Repeat: On' : 'Repeat: One-time';
       this.bannerEl.innerHTML = `
         <div class="mode-banner">
-          <span>Step 2/2: Pick Cargo ${cargoBtns} <button class="hud-btn ${this.orderRepeat ? 'active' : ''}" data-repeat="toggle">${repeatLabel}</button> then click Destination tile</span>
-          <button class="hud-btn" data-banner="done">Cancel</button>
+          <span>Step 2/2: Pick cargo, then tap or click the destination tile</span>
+          <div class="order-banner-actions">
+            ${cargoBtns}
+            <button class="hud-btn ${this.orderRepeat ? 'active' : ''}" data-repeat="toggle">${repeatLabel}</button>
+            <button class="hud-btn" data-banner="done">Cancel</button>
+          </div>
         </div>
       `;
     }
@@ -1177,31 +1239,39 @@ export class AppController {
 
   private renderFleet(): void {
     const vehicles = this.sim.state.vehicles;
-    if (vehicles.length === 0) {
-      this.fleetEl.innerHTML = '';
-      return;
-    }
-    this.fleetEl.innerHTML = vehicles
-      .map((v) => {
-        const sel = v.id === this.selectedVehicleId ? 'selected' : '';
-        const cargoLabel = v.order ? CARGO_DEFS[v.order.cargo].label : 'Idle';
-        return `
-          <div class="fleet-chip ${sel}" data-vid="${v.id}">
-            <span><strong>${v.name}</strong></span>
-            <span class="cargo-pill">${cargoLabel} • $${v.totalEarned}</span>
-          </div>
-        `;
-      })
-      .join('');
-
-    this.fleetEl.querySelectorAll('[data-vid]').forEach((el) => {
-      el.addEventListener('click', () => {
-        this.selectedVehicleId = (el as HTMLElement).dataset.vid!;
-        this.selectedHex = null;
-        this.roadPlanner.cancel();
-        this.mode = 'inspect';
-        this.refreshUI();
+    const roster = JSON.stringify(vehicles.map((v) => [v.id, v.name]));
+    if (roster !== this.fleetRoster) {
+      this.fleetRoster = roster;
+      const scrollLeft = this.fleetEl.scrollLeft;
+      const scrollTop = this.fleetEl.scrollTop;
+      this.fleetEl.innerHTML = vehicles.map((v) => `
+        <button class="fleet-chip" data-vid="${v.id}">
+          <strong>${v.name}</strong>
+          <span class="cargo-pill"></span>
+        </button>
+      `).join('');
+      this.fleetEl.scrollLeft = scrollLeft;
+      this.fleetEl.scrollTop = scrollTop;
+      this.fleetEl.querySelectorAll<HTMLElement>('[data-vid]').forEach((el) => {
+        el.addEventListener('click', () => {
+          this.menuEl.querySelector('.tile-menu')?.scrollTo(0, 0);
+          this.selectedVehicleId = el.dataset.vid!;
+          this.selectedHex = null;
+          this.roadPlanner.cancel();
+          this.orderOriginHex = null;
+          this.mode = 'inspect';
+          this.refreshUI();
+        });
       });
+    }
+    this.fleetEl.querySelectorAll<HTMLElement>('[data-vid]').forEach((el, i) => {
+      const v = vehicles[i];
+      const selected = v.id === this.selectedVehicleId;
+      el.classList.toggle('selected', selected);
+      el.setAttribute('aria-pressed', String(selected));
+      const pill = el.querySelector('.cargo-pill')!;
+      const label = `${v.order ? CARGO_DEFS[v.order.cargo].label : 'Idle'} • $${v.totalEarned}`;
+      if (pill.textContent !== label) pill.textContent = label;
     });
   }
 

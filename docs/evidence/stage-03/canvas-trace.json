@@ -1,0 +1,3296 @@
+{
+  "renderer": "production WorldCanvasRenderer via @napi-rs/canvas (Skia); not browser DOM",
+  "viewport": [
+    1440,
+    900
+  ],
+  "dpr": 1,
+  "seed": 42,
+  "measurements": [
+    {
+      "label": "close",
+      "zoom": 3.2,
+      "bounds": {
+        "left": 706,
+        "top": 426,
+        "right": 733,
+        "bottom": 454,
+        "width": 28,
+        "height": 29,
+        "inkPixels": 460
+      },
+      "anchor": {
+        "x": 720,
+        "y": 450
+      },
+      "pose": {
+        "position": {
+          "x": 165.86163136701347,
+          "y": -86.48053624479425
+        },
+        "direction": 1,
+        "phase": 2,
+        "loaded": true
+      },
+      "touchSelection": "v-1"
+    },
+    {
+      "label": "normal",
+      "zoom": 1.3,
+      "bounds": {
+        "left": 714,
+        "top": 440,
+        "right": 725,
+        "bottom": 451,
+        "width": 12,
+        "height": 12,
+        "inkPixels": 80
+      },
+      "anchor": {
+        "x": 720,
+        "y": 450
+      },
+      "pose": {
+        "position": {
+          "x": 165.86163136701347,
+          "y": -86.48053624479425
+        },
+        "direction": 1,
+        "phase": 2,
+        "loaded": true
+      },
+      "touchSelection": "v-1"
+    },
+    {
+      "label": "overview",
+      "zoom": 0.62,
+      "bounds": {
+        "left": 717,
+        "top": 445,
+        "right": 722,
+        "bottom": 450,
+        "width": 6,
+        "height": 6,
+        "inkPixels": 20
+      },
+      "anchor": {
+        "x": 720,
+        "y": 450
+      },
+      "pose": {
+        "position": {
+          "x": 165.86163136701347,
+          "y": -86.48053624479425
+        },
+        "direction": 1,
+        "phase": 2,
+        "loaded": true
+      },
+      "touchSelection": "v-1"
+    }
+  ],
+  "captures": [
+    {
+      "name": "grade-before",
+      "progress": 0.351638664596273,
+      "position": {
+        "x": 123.34650475134558,
+        "y": -83.46381440348382
+      },
+      "facing": 0
+    },
+    {
+      "name": "grade-mid",
+      "progress": 0.5017534161490669,
+      "position": {
+        "x": 129.90381056766577,
+        "y": -83.32172452268645
+      },
+      "facing": 0
+    },
+    {
+      "name": "grade-after",
+      "progress": 0.6518681677018647,
+      "position": {
+        "x": 136.35049832520784,
+        "y": -90.70825646100148
+      },
+      "facing": 0
+    },
+    {
+      "name": "mountain-1",
+      "progress": 0.250671071428571,
+      "position": {
+        "x": 166.52806556312493,
+        "y": -86.72917678487075
+      },
+      "facing": 1
+    },
+    {
+      "name": "mountain-2",
+      "progress": 0.6006646428571408,
+      "position": {
+        "x": 185.67203900534162,
+        "y": -92.24706145669903
+      },
+      "facing": 1
+    }
+  ],
+  "maxStepWorldPx": 0.6178969314845256,
+  "tripSeconds": 39.59999999999882,
+  "trips": 1,
+  "trace": [
+    {
+      "time": 0.025,
+      "pos": {
+        "q": 3,
+        "r": -2
+      },
+      "next": null,
+      "progress": 0,
+      "terrain": "hills",
+      "elevation": 2,
+      "position": {
+        "x": 103.92304845413263,
+        "y": -82.2376153846154
+      },
+      "facing": 0
+    },
+    {
+      "time": 0.27499999999999997,
+      "pos": {
+        "q": 3,
+        "r": -2
+      },
+      "next": null,
+      "progress": 0,
+      "terrain": "hills",
+      "elevation": 2,
+      "position": {
+        "x": 103.92304845413263,
+        "y": -82.2376153846154
+      },
+      "facing": 0
+    },
+    {
+      "time": 0.5250000000000001,
+      "pos": {
+        "q": 3,
+        "r": -2
+      },
+      "next": null,
+      "progress": 0,
+      "terrain": "hills",
+      "elevation": 2,
+      "position": {
+        "x": 103.92304845413263,
+        "y": -82.2376153846154
+      },
+      "facing": 0
+    },
+    {
+      "time": 0.7750000000000004,
+      "pos": {
+        "q": 3,
+        "r": -2
+      },
+      "next": null,
+      "progress": 0,
+      "terrain": "hills",
+      "elevation": 2,
+      "position": {
+        "x": 103.92304845413263,
+        "y": -82.2376153846154
+      },
+      "facing": 0
+    },
+    {
+      "time": 1.0250000000000004,
+      "pos": {
+        "q": 3,
+        "r": -2
+      },
+      "next": {
+        "q": 4,
+        "r": -2
+      },
+      "progress": 0.0020563664596273293,
+      "terrain": "hills",
+      "elevation": 2,
+      "nextElevation": 3,
+      "position": {
+        "x": 104.03449908209711,
+        "y": -82.31425159486243
+      },
+      "facing": 1
+    },
+    {
+      "time": 1.2749999999999995,
+      "pos": {
+        "q": 3,
+        "r": -2
+      },
+      "next": {
+        "q": 4,
+        "r": -2
+      },
+      "progress": 0.022620031055900623,
+      "terrain": "hills",
+      "elevation": 2,
+      "nextElevation": 3,
+      "position": {
+        "x": 105.1481351348123,
+        "y": -83.08187165562896
+      },
+      "facing": 1
+    },
+    {
+      "time": 1.5249999999999986,
+      "pos": {
+        "q": 3,
+        "r": -2
+      },
+      "next": {
+        "q": 4,
+        "r": -2
+      },
+      "progress": 0.0431836956521739,
+      "terrain": "hills",
+      "elevation": 2,
+      "nextElevation": 3,
+      "position": {
+        "x": 106.25832338498098,
+        "y": -83.85447552081195
+      },
+      "facing": 1
+    },
+    {
+      "time": 1.7749999999999977,
+      "pos": {
+        "q": 3,
+        "r": -2
+      },
+      "next": {
+        "q": 4,
+        "r": -2
+      },
+      "progress": 0.06374736024844717,
+      "terrain": "hills",
+      "elevation": 2,
+      "nextElevation": 3,
+      "position": {
+        "x": 107.37957630051567,
+        "y": -84.61093240581958
+      },
+      "facing": 1
+    },
+    {
+      "time": 2.024999999999997,
+      "pos": {
+        "q": 3,
+        "r": -2
+      },
+      "next": {
+        "q": 4,
+        "r": -2
+      },
+      "progress": 0.08431102484472043,
+      "terrain": "hills",
+      "elevation": 2,
+      "nextElevation": 3,
+      "position": {
+        "x": 108.47442144760969,
+        "y": -85.40421808299668
+      },
+      "facing": 1
+    },
+    {
+      "time": 2.274999999999996,
+      "pos": {
+        "q": 3,
+        "r": -2
+      },
+      "next": {
+        "q": 4,
+        "r": -2
+      },
+      "progress": 0.10487468944099369,
+      "terrain": "hills",
+      "elevation": 2,
+      "nextElevation": 3,
+      "position": {
+        "x": 109.55065968793475,
+        "y": -86.22345331754927
+      },
+      "facing": 1
+    },
+    {
+      "time": 2.524999999999995,
+      "pos": {
+        "q": 3,
+        "r": -2
+      },
+      "next": {
+        "q": 4,
+        "r": -2
+      },
+      "progress": 0.12543835403726697,
+      "terrain": "hills",
+      "elevation": 2,
+      "nextElevation": 3,
+      "position": {
+        "x": 110.5864956059725,
+        "y": -87.09308123823253
+      },
+      "facing": 1
+    },
+    {
+      "time": 2.774999999999994,
+      "pos": {
+        "q": 3,
+        "r": -2
+      },
+      "next": {
+        "q": 4,
+        "r": -2
+      },
+      "progress": 0.14600201863354037,
+      "terrain": "hills",
+      "elevation": 2,
+      "nextElevation": 3,
+      "position": {
+        "x": 111.64495095119194,
+        "y": -87.92803882359635
+      },
+      "facing": 1
+    },
+    {
+      "time": 3.0249999999999932,
+      "pos": {
+        "q": 3,
+        "r": -2
+      },
+      "next": {
+        "q": 4,
+        "r": -2
+      },
+      "progress": 0.16656568322981377,
+      "terrain": "hills",
+      "elevation": 2,
+      "nextElevation": 3,
+      "position": {
+        "x": 112.85061264990233,
+        "y": -88.54107633283479
+      },
+      "facing": 0
+    },
+    {
+      "time": 3.2749999999999924,
+      "pos": {
+        "q": 3,
+        "r": -2
+      },
+      "next": {
+        "q": 4,
+        "r": -2
+      },
+      "progress": 0.18712934782608717,
+      "terrain": "hills",
+      "elevation": 2,
+      "nextElevation": 3,
+      "position": {
+        "x": 114.13767681396106,
+        "y": -88.72886167745733
+      },
+      "facing": 0
+    },
+    {
+      "time": 3.5249999999999915,
+      "pos": {
+        "q": 3,
+        "r": -2
+      },
+      "next": {
+        "q": 4,
+        "r": -2
+      },
+      "progress": 0.20769301242236057,
+      "terrain": "hills",
+      "elevation": 2,
+      "nextElevation": 3,
+      "position": {
+        "x": 115.45253233257212,
+        "y": -88.49723491637762
+      },
+      "facing": 0
+    },
+    {
+      "time": 3.7749999999999906,
+      "pos": {
+        "q": 3,
+        "r": -2
+      },
+      "next": {
+        "q": 4,
+        "r": -2
+      },
+      "progress": 0.22825667701863397,
+      "terrain": "hills",
+      "elevation": 2,
+      "nextElevation": 3,
+      "position": {
+        "x": 116.64743822497876,
+        "y": -87.86348809961055
+      },
+      "facing": 5
+    },
+    {
+      "time": 4.02499999999999,
+      "pos": {
+        "q": 3,
+        "r": -2
+      },
+      "next": {
+        "q": 4,
+        "r": -2
+      },
+      "progress": 0.24882034161490738,
+      "terrain": "hills",
+      "elevation": 2,
+      "nextElevation": 3,
+      "position": {
+        "x": 117.72381884288171,
+        "y": -87.05241639426588
+      },
+      "facing": 5
+    },
+    {
+      "time": 4.274999999999993,
+      "pos": {
+        "q": 3,
+        "r": -2
+      },
+      "next": {
+        "q": 4,
+        "r": -2
+      },
+      "progress": 0.2693840062111805,
+      "terrain": "hills",
+      "elevation": 2,
+      "nextElevation": 3,
+      "position": {
+        "x": 118.76114492878315,
+        "y": -86.18466859401187
+      },
+      "facing": 5
+    },
+    {
+      "time": 4.524999999999997,
+      "pos": {
+        "q": 3,
+        "r": -2
+      },
+      "next": {
+        "q": 4,
+        "r": -2
+      },
+      "progress": 0.28994767080745365,
+      "terrain": "hills",
+      "elevation": 2,
+      "nextElevation": 3,
+      "position": {
+        "x": 119.7651681090611,
+        "y": -85.27837252046028
+      },
+      "facing": 5
+    },
+    {
+      "time": 4.775,
+      "pos": {
+        "q": 3,
+        "r": -2
+      },
+      "next": {
+        "q": 4,
+        "r": -2
+      },
+      "progress": 0.3105113354037268,
+      "terrain": "hills",
+      "elevation": 2,
+      "nextElevation": 3,
+      "position": {
+        "x": 120.84325013537831,
+        "y": -84.48901468402227
+      },
+      "facing": 5
+    },
+    {
+      "time": 5.025000000000004,
+      "pos": {
+        "q": 3,
+        "r": -2
+      },
+      "next": {
+        "q": 4,
+        "r": -2
+      },
+      "progress": 0.3310749999999999,
+      "terrain": "hills",
+      "elevation": 2,
+      "nextElevation": 3,
+      "position": {
+        "x": 122.09175317682944,
+        "y": -83.96875006389351
+      },
+      "facing": 0
+    },
+    {
+      "time": 5.2750000000000075,
+      "pos": {
+        "q": 3,
+        "r": -2
+      },
+      "next": {
+        "q": 4,
+        "r": -2
+      },
+      "progress": 0.351638664596273,
+      "terrain": "hills",
+      "elevation": 2,
+      "nextElevation": 3,
+      "position": {
+        "x": 123.34650475134558,
+        "y": -83.46381440348382
+      },
+      "facing": 0
+    },
+    {
+      "time": 5.525000000000011,
+      "pos": {
+        "q": 3,
+        "r": -2
+      },
+      "next": {
+        "q": 4,
+        "r": -2
+      },
+      "progress": 0.37220232919254614,
+      "terrain": "hills",
+      "elevation": 2,
+      "nextElevation": 3,
+      "position": {
+        "x": 124.59718023438619,
+        "y": -82.94928402121556
+      },
+      "facing": 0
+    },
+    {
+      "time": 5.775000000000015,
+      "pos": {
+        "q": 3,
+        "r": -2
+      },
+      "next": {
+        "q": 4,
+        "r": -2
+      },
+      "progress": 0.39276599378881927,
+      "terrain": "hills",
+      "elevation": 2,
+      "nextElevation": 3,
+      "position": {
+        "x": 125.83472801205754,
+        "y": -82.40347213287752
+      },
+      "facing": 0
+    },
+    {
+      "time": 6.025000000000018,
+      "pos": {
+        "q": 3,
+        "r": -2
+      },
+      "next": {
+        "q": 4,
+        "r": -2
+      },
+      "progress": 0.4133296583850924,
+      "terrain": "hills",
+      "elevation": 2,
+      "nextElevation": 3,
+      "position": {
+        "x": 127.07164042256963,
+        "y": -81.85622221825803
+      },
+      "facing": 0
+    },
+    {
+      "time": 6.275000000000022,
+      "pos": {
+        "q": 3,
+        "r": -2
+      },
+      "next": {
+        "q": 4,
+        "r": -2
+      },
+      "progress": 0.4338933229813655,
+      "terrain": "hills",
+      "elevation": 2,
+      "nextElevation": 3,
+      "position": {
+        "x": 128.30652382058975,
+        "y": -81.3044226334834
+      },
+      "facing": 0
+    },
+    {
+      "time": 6.525000000000025,
+      "pos": {
+        "q": 3,
+        "r": -2
+      },
+      "next": {
+        "q": 4,
+        "r": -2
+      },
+      "progress": 0.45445698757763864,
+      "terrain": "hills",
+      "elevation": 2,
+      "nextElevation": 3,
+      "position": {
+        "x": 129.539737003023,
+        "y": -80.74888717029727
+      },
+      "facing": 0
+    },
+    {
+      "time": 6.775000000000029,
+      "pos": {
+        "q": 3,
+        "r": -2
+      },
+      "next": {
+        "q": 4,
+        "r": -2
+      },
+      "progress": 0.47502065217391176,
+      "terrain": "hills",
+      "elevation": 2,
+      "nextElevation": 3,
+      "position": {
+        "x": 129.90381056766577,
+        "y": -81.5377634567726
+      },
+      "facing": 0
+    },
+    {
+      "time": 7.025000000000032,
+      "pos": {
+        "q": 3,
+        "r": -2
+      },
+      "next": {
+        "q": 4,
+        "r": -2
+      },
+      "progress": 0.4955843167701849,
+      "terrain": "hills",
+      "elevation": 2,
+      "nextElevation": 3,
+      "position": {
+        "x": 129.90381056766577,
+        "y": -82.89032958065359
+      },
+      "facing": 0
+    },
+    {
+      "time": 7.275000000000036,
+      "pos": {
+        "q": 3,
+        "r": -2
+      },
+      "next": {
+        "q": 4,
+        "r": -2
+      },
+      "progress": 0.5161479813664585,
+      "terrain": "hills",
+      "elevation": 2,
+      "nextElevation": 3,
+      "position": {
+        "x": 129.90381056766577,
+        "y": -84.47888857830344
+      },
+      "facing": 0
+    },
+    {
+      "time": 7.525000000000039,
+      "pos": {
+        "q": 3,
+        "r": -2
+      },
+      "next": {
+        "q": 4,
+        "r": -2
+      },
+      "progress": 0.5367116459627321,
+      "terrain": "hills",
+      "elevation": 2,
+      "nextElevation": 3,
+      "position": {
+        "x": 130.20931544204075,
+        "y": -85.9578436441908
+      },
+      "facing": 1
+    },
+    {
+      "time": 7.775000000000043,
+      "pos": {
+        "q": 3,
+        "r": -2
+      },
+      "next": {
+        "q": 4,
+        "r": -2
+      },
+      "progress": 0.5572753105590058,
+      "terrain": "hills",
+      "elevation": 2,
+      "nextElevation": 3,
+      "position": {
+        "x": 131.38656029093514,
+        "y": -87.08750237980719
+      },
+      "facing": 1
+    },
+    {
+      "time": 8.025000000000047,
+      "pos": {
+        "q": 3,
+        "r": -2
+      },
+      "next": {
+        "q": 4,
+        "r": -2
+      },
+      "progress": 0.5778389751552795,
+      "terrain": "hills",
+      "elevation": 2,
+      "nextElevation": 3,
+      "position": {
+        "x": 132.36147314205698,
+        "y": -88.42073004673146
+      },
+      "facing": 1
+    },
+    {
+      "time": 8.27500000000005,
+      "pos": {
+        "q": 3,
+        "r": -2
+      },
+      "next": {
+        "q": 4,
+        "r": -2
+      },
+      "progress": 0.5984026397515532,
+      "terrain": "hills",
+      "elevation": 2,
+      "nextElevation": 3,
+      "position": {
+        "x": 133.26652209268175,
+        "y": -89.80311593793988
+      },
+      "facing": 1
+    },
+    {
+      "time": 8.525000000000054,
+      "pos": {
+        "q": 3,
+        "r": -2
+      },
+      "next": {
+        "q": 4,
+        "r": -2
+      },
+      "progress": 0.6189663043478268,
+      "terrain": "hills",
+      "elevation": 2,
+      "nextElevation": 3,
+      "position": {
+        "x": 134.11466756134897,
+        "y": -91.22204539280408
+      },
+      "facing": 1
+    },
+    {
+      "time": 8.775000000000057,
+      "pos": {
+        "q": 3,
+        "r": -2
+      },
+      "next": {
+        "q": 4,
+        "r": -2
+      },
+      "progress": 0.6395299689441005,
+      "terrain": "hills",
+      "elevation": 2,
+      "nextElevation": 3,
+      "position": {
+        "x": 135.41609432162022,
+        "y": -91.00395618292056
+      },
+      "facing": 0
+    },
+    {
+      "time": 9.02500000000006,
+      "pos": {
+        "q": 3,
+        "r": -2
+      },
+      "next": {
+        "q": 4,
+        "r": -2
+      },
+      "progress": 0.6600936335403742,
+      "terrain": "hills",
+      "elevation": 2,
+      "nextElevation": 3,
+      "position": {
+        "x": 137.00127636328784,
+        "y": -90.59111641414708
+      },
+      "facing": 5
+    },
+    {
+      "time": 9.275000000000064,
+      "pos": {
+        "q": 3,
+        "r": -2
+      },
+      "next": {
+        "q": 4,
+        "r": -2
+      },
+      "progress": 0.6806572981366479,
+      "terrain": "hills",
+      "elevation": 2,
+      "nextElevation": 3,
+      "position": {
+        "x": 138.21758770940815,
+        "y": -89.52721096301077
+      },
+      "facing": 5
+    },
+    {
+      "time": 9.525000000000068,
+      "pos": {
+        "q": 3,
+        "r": -2
+      },
+      "next": {
+        "q": 4,
+        "r": -2
+      },
+      "progress": 0.7012209627329216,
+      "terrain": "hills",
+      "elevation": 2,
+      "nextElevation": 3,
+      "position": {
+        "x": 139.54885952465895,
+        "y": -88.57048326235193
+      },
+      "facing": 5
+    },
+    {
+      "time": 9.775000000000071,
+      "pos": {
+        "q": 3,
+        "r": -2
+      },
+      "next": {
+        "q": 4,
+        "r": -2
+      },
+      "progress": 0.7217846273291952,
+      "terrain": "hills",
+      "elevation": 2,
+      "nextElevation": 3,
+      "position": {
+        "x": 140.9388552995326,
+        "y": -87.67653060227403
+      },
+      "facing": 5
+    },
+    {
+      "time": 10.025000000000075,
+      "pos": {
+        "q": 3,
+        "r": -2
+      },
+      "next": {
+        "q": 4,
+        "r": -2
+      },
+      "progress": 0.7423482919254689,
+      "terrain": "hills",
+      "elevation": 2,
+      "nextElevation": 3,
+      "position": {
+        "x": 142.20938561430074,
+        "y": -86.62581716631354
+      },
+      "facing": 5
+    },
+    {
+      "time": 10.275000000000079,
+      "pos": {
+        "q": 3,
+        "r": -2
+      },
+      "next": {
+        "q": 4,
+        "r": -2
+      },
+      "progress": 0.7629119565217426,
+      "terrain": "hills",
+      "elevation": 2,
+      "nextElevation": 3,
+      "position": {
+        "x": 143.14353746406195,
+        "y": -85.26197265336873
+      },
+      "facing": 5
+    },
+    {
+      "time": 10.525000000000082,
+      "pos": {
+        "q": 3,
+        "r": -2
+      },
+      "next": {
+        "q": 4,
+        "r": -2
+      },
+      "progress": 0.7834756211180163,
+      "terrain": "hills",
+      "elevation": 2,
+      "nextElevation": 3,
+      "position": {
+        "x": 143.7288232925558,
+        "y": -83.72189764374005
+      },
+      "facing": 5
+    },
+    {
+      "time": 10.775000000000086,
+      "pos": {
+        "q": 3,
+        "r": -2
+      },
+      "next": {
+        "q": 4,
+        "r": -2
+      },
+      "progress": 0.80403928571429,
+      "terrain": "hills",
+      "elevation": 2,
+      "nextElevation": 3,
+      "position": {
+        "x": 144.2722697824917,
+        "y": -82.16068739317214
+      },
+      "facing": 5
+    },
+    {
+      "time": 11.02500000000009,
+      "pos": {
+        "q": 3,
+        "r": -2
+      },
+      "next": {
+        "q": 4,
+        "r": -2
+      },
+      "progress": 0.8246029503105636,
+      "terrain": "hills",
+      "elevation": 2,
+      "nextElevation": 3,
+      "position": {
+        "x": 144.85345178675288,
+        "y": -80.61317914317962
+      },
+      "facing": 5
+    },
+    {
+      "time": 11.275000000000093,
+      "pos": {
+        "q": 3,
+        "r": -2
+      },
+      "next": {
+        "q": 4,
+        "r": -2
+      },
+      "progress": 0.8451666149068373,
+      "terrain": "hills",
+      "elevation": 2,
+      "nextElevation": 3,
+      "position": {
+        "x": 145.4382248576977,
+        "y": -79.06697352051552
+      },
+      "facing": 5
+    },
+    {
+      "time": 11.525000000000096,
+      "pos": {
+        "q": 3,
+        "r": -2
+      },
+      "next": {
+        "q": 4,
+        "r": -2
+      },
+      "progress": 0.865730279503111,
+      "terrain": "hills",
+      "elevation": 2,
+      "nextElevation": 3,
+      "position": {
+        "x": 146.0214268979986,
+        "y": -77.52017459560936
+      },
+      "facing": 5
+    },
+    {
+      "time": 11.7750000000001,
+      "pos": {
+        "q": 3,
+        "r": -2
+      },
+      "next": {
+        "q": 4,
+        "r": -2
+      },
+      "progress": 0.8862939440993847,
+      "terrain": "hills",
+      "elevation": 2,
+      "nextElevation": 3,
+      "position": {
+        "x": 146.65208338877486,
+        "y": -75.99731595991877
+      },
+      "facing": 5
+    },
+    {
+      "time": 12.025000000000103,
+      "pos": {
+        "q": 3,
+        "r": -2
+      },
+      "next": {
+        "q": 4,
+        "r": -2
+      },
+      "progress": 0.9068576086956583,
+      "terrain": "hills",
+      "elevation": 2,
+      "nextElevation": 3,
+      "position": {
+        "x": 147.54957919138013,
+        "y": -74.6090750520761
+      },
+      "facing": 5
+    },
+    {
+      "time": 12.275000000000107,
+      "pos": {
+        "q": 3,
+        "r": -2
+      },
+      "next": {
+        "q": 4,
+        "r": -2
+      },
+      "progress": 0.927421273291932,
+      "terrain": "hills",
+      "elevation": 2,
+      "nextElevation": 3,
+      "position": {
+        "x": 148.71661141886943,
+        "y": -73.4465393445977
+      },
+      "facing": 5
+    },
+    {
+      "time": 12.52500000000011,
+      "pos": {
+        "q": 3,
+        "r": -2
+      },
+      "next": {
+        "q": 4,
+        "r": -2
+      },
+      "progress": 0.9479849378882057,
+      "terrain": "hills",
+      "elevation": 2,
+      "nextElevation": 3,
+      "position": {
+        "x": 150.14710097434917,
+        "y": -72.63250021278073
+      },
+      "facing": 0
+    },
+    {
+      "time": 12.775000000000114,
+      "pos": {
+        "q": 3,
+        "r": -2
+      },
+      "next": {
+        "q": 4,
+        "r": -2
+      },
+      "progress": 0.9685486024844794,
+      "terrain": "hills",
+      "elevation": 2,
+      "nextElevation": 3,
+      "position": {
+        "x": 151.7957589973823,
+        "y": -72.68031777923714
+      },
+      "facing": 0
+    },
+    {
+      "time": 13.025000000000118,
+      "pos": {
+        "q": 3,
+        "r": -2
+      },
+      "next": {
+        "q": 4,
+        "r": -2
+      },
+      "progress": 0.9891122670807531,
+      "terrain": "hills",
+      "elevation": 2,
+      "nextElevation": 3,
+      "position": {
+        "x": 153.42573312772595,
+        "y": -72.94140931396277
+      },
+      "facing": 0
+    },
+    {
+      "time": 13.275000000000121,
+      "pos": {
+        "q": 4,
+        "r": -2
+      },
+      "next": {
+        "q": 5,
+        "r": -2
+      },
+      "progress": 0.009459285714285713,
+      "terrain": "mountain",
+      "elevation": 3,
+      "nextElevation": 3,
+      "position": {
+        "x": 154.96800973370938,
+        "y": -73.31352716217708
+      },
+      "facing": 1
+    },
+    {
+      "time": 13.525000000000125,
+      "pos": {
+        "q": 4,
+        "r": -2
+      },
+      "next": {
+        "q": 5,
+        "r": -2
+      },
+      "progress": 0.0331075,
+      "terrain": "mountain",
+      "elevation": 3,
+      "nextElevation": 3,
+      "position": {
+        "x": 156.2599208270693,
+        "y": -74.36171979356527
+      },
+      "facing": 1
+    },
+    {
+      "time": 13.775000000000128,
+      "pos": {
+        "q": 4,
+        "r": -2
+      },
+      "next": {
+        "q": 5,
+        "r": -2
+      },
+      "progress": 0.05675571428571431,
+      "terrain": "mountain",
+      "elevation": 3,
+      "nextElevation": 3,
+      "position": {
+        "x": 157.2440505694794,
+        "y": -75.84264354351062
+      },
+      "facing": 1
+    },
+    {
+      "time": 14.025000000000132,
+      "pos": {
+        "q": 4,
+        "r": -2
+      },
+      "next": {
+        "q": 5,
+        "r": -2
+      },
+      "progress": 0.08040392857142863,
+      "terrain": "mountain",
+      "elevation": 3,
+      "nextElevation": 3,
+      "position": {
+        "x": 158.1828707368042,
+        "y": -77.35289047461197
+      },
+      "facing": 1
+    },
+    {
+      "time": 14.275000000000135,
+      "pos": {
+        "q": 4,
+        "r": -2
+      },
+      "next": {
+        "q": 5,
+        "r": -2
+      },
+      "progress": 0.10405214285714294,
+      "terrain": "mountain",
+      "elevation": 3,
+      "nextElevation": 3,
+      "position": {
+        "x": 159.2032307903849,
+        "y": -78.80761879179668
+      },
+      "facing": 1
+    },
+    {
+      "time": 14.525000000000139,
+      "pos": {
+        "q": 4,
+        "r": -2
+      },
+      "next": {
+        "q": 5,
+        "r": -2
+      },
+      "progress": 0.12770035714285724,
+      "terrain": "mountain",
+      "elevation": 3,
+      "nextElevation": 3,
+      "position": {
+        "x": 160.21471639700513,
+        "y": -80.26799992057168
+      },
+      "facing": 1
+    },
+    {
+      "time": 14.775000000000142,
+      "pos": {
+        "q": 4,
+        "r": -2
+      },
+      "next": {
+        "q": 5,
+        "r": -2
+      },
+      "progress": 0.15134857142857142,
+      "terrain": "mountain",
+      "elevation": 3,
+      "nextElevation": 3,
+      "position": {
+        "x": 161.13721225032504,
+        "y": -81.7882730868429
+      },
+      "facing": 1
+    },
+    {
+      "time": 15.025000000000146,
+      "pos": {
+        "q": 4,
+        "r": -2
+      },
+      "next": {
+        "q": 5,
+        "r": -2
+      },
+      "progress": 0.1749967857142856,
+      "terrain": "mountain",
+      "elevation": 3,
+      "nextElevation": 3,
+      "position": {
+        "x": 162.17074101365287,
+        "y": -83.23441335208561
+      },
+      "facing": 1
+    },
+    {
+      "time": 15.27500000000015,
+      "pos": {
+        "q": 4,
+        "r": -2
+      },
+      "next": {
+        "q": 5,
+        "r": -2
+      },
+      "progress": 0.19864499999999977,
+      "terrain": "mountain",
+      "elevation": 3,
+      "nextElevation": 3,
+      "position": {
+        "x": 163.3266736598157,
+        "y": -84.58014327003451
+      },
+      "facing": 1
+    },
+    {
+      "time": 15.525000000000153,
+      "pos": {
+        "q": 4,
+        "r": -2
+      },
+      "next": {
+        "q": 5,
+        "r": -2
+      },
+      "progress": 0.22229321428571394,
+      "terrain": "mountain",
+      "elevation": 3,
+      "nextElevation": 3,
+      "position": {
+        "x": 164.65084261654061,
+        "y": -85.75842130536903
+      },
+      "facing": 1
+    },
+    {
+      "time": 15.775000000000157,
+      "pos": {
+        "q": 4,
+        "r": -2
+      },
+      "next": {
+        "q": 5,
+        "r": -2
+      },
+      "progress": 0.24594142857142812,
+      "terrain": "mountain",
+      "elevation": 3,
+      "nextElevation": 3,
+      "position": {
+        "x": 166.19484846506919,
+        "y": -86.60485651483249
+      },
+      "facing": 1
+    },
+    {
+      "time": 16.02500000000016,
+      "pos": {
+        "q": 4,
+        "r": -2
+      },
+      "next": {
+        "q": 5,
+        "r": -2
+      },
+      "progress": 0.2695896428571423,
+      "terrain": "mountain",
+      "elevation": 3,
+      "nextElevation": 3,
+      "position": {
+        "x": 167.72419920905756,
+        "y": -87.48730795960567
+      },
+      "facing": 0
+    },
+    {
+      "time": 16.275000000000144,
+      "pos": {
+        "q": 4,
+        "r": -2
+      },
+      "next": {
+        "q": 5,
+        "r": -2
+      },
+      "progress": 0.2932378571428565,
+      "terrain": "mountain",
+      "elevation": 3,
+      "nextElevation": 3,
+      "position": {
+        "x": 169.16324081574186,
+        "y": -87.01606453988562
+      },
+      "facing": 0
+    },
+    {
+      "time": 16.52500000000013,
+      "pos": {
+        "q": 4,
+        "r": -2
+      },
+      "next": {
+        "q": 5,
+        "r": -2
+      },
+      "progress": 0.31688607142857067,
+      "terrain": "mountain",
+      "elevation": 3,
+      "nextElevation": 3,
+      "position": {
+        "x": 170.80634417814312,
+        "y": -87.12677541484979
+      },
+      "facing": 1
+    },
+    {
+      "time": 16.775000000000116,
+      "pos": {
+        "q": 4,
+        "r": -2
+      },
+      "next": {
+        "q": 5,
+        "r": -2
+      },
+      "progress": 0.34053428571428485,
+      "terrain": "mountain",
+      "elevation": 3,
+      "nextElevation": 3,
+      "position": {
+        "x": 171.93059987222873,
+        "y": -88.48515242861127
+      },
+      "facing": 1
+    },
+    {
+      "time": 17.0250000000001,
+      "pos": {
+        "q": 4,
+        "r": -2
+      },
+      "next": {
+        "q": 5,
+        "r": -2
+      },
+      "progress": 0.364182499999999,
+      "terrain": "mountain",
+      "elevation": 3,
+      "nextElevation": 3,
+      "position": {
+        "x": 173.4568950006388,
+        "y": -89.05193542869137
+      },
+      "facing": 0
+    },
+    {
+      "time": 17.275000000000087,
+      "pos": {
+        "q": 4,
+        "r": -2
+      },
+      "next": {
+        "q": 5,
+        "r": -2
+      },
+      "progress": 0.3878307142857132,
+      "terrain": "mountain",
+      "elevation": 3,
+      "nextElevation": 3,
+      "position": {
+        "x": 175.23305631375615,
+        "y": -89.00545611386175
+      },
+      "facing": 0
+    },
+    {
+      "time": 17.525000000000073,
+      "pos": {
+        "q": 4,
+        "r": -2
+      },
+      "next": {
+        "q": 5,
+        "r": -2
+      },
+      "progress": 0.41147892857142737,
+      "terrain": "mountain",
+      "elevation": 3,
+      "nextElevation": 3,
+      "position": {
+        "x": 176.79946746179132,
+        "y": -88.21818186756336
+      },
+      "facing": 5
+    },
+    {
+      "time": 17.77500000000006,
+      "pos": {
+        "q": 4,
+        "r": -2
+      },
+      "next": {
+        "q": 5,
+        "r": -2
+      },
+      "progress": 0.43512714285714155,
+      "terrain": "mountain",
+      "elevation": 3,
+      "nextElevation": 3,
+      "position": {
+        "x": 177.87372858189215,
+        "y": -86.8336680274162
+      },
+      "facing": 5
+    },
+    {
+      "time": 18.025000000000045,
+      "pos": {
+        "q": 4,
+        "r": -2
+      },
+      "next": {
+        "q": 5,
+        "r": -2
+      },
+      "progress": 0.4587753571428557,
+      "terrain": "mountain",
+      "elevation": 3,
+      "nextElevation": 3,
+      "position": {
+        "x": 179.02742016006812,
+        "y": -85.53596096016062
+      },
+      "facing": 5
+    },
+    {
+      "time": 18.27500000000003,
+      "pos": {
+        "q": 4,
+        "r": -2
+      },
+      "next": {
+        "q": 5,
+        "r": -2
+      },
+      "progress": 0.4824235714285699,
+      "terrain": "mountain",
+      "elevation": 3,
+      "nextElevation": 3,
+      "position": {
+        "x": 180.63716617440997,
+        "y": -85.29125539129369
+      },
+      "facing": 0
+    },
+    {
+      "time": 18.525000000000016,
+      "pos": {
+        "q": 4,
+        "r": -2
+      },
+      "next": {
+        "q": 5,
+        "r": -2
+      },
+      "progress": 0.5060717857142841,
+      "terrain": "mountain",
+      "elevation": 3,
+      "nextElevation": 3,
+      "position": {
+        "x": 182.15861617142664,
+        "y": -86.13583934450965
+      },
+      "facing": 1
+    },
+    {
+      "time": 18.775000000000002,
+      "pos": {
+        "q": 4,
+        "r": -2
+      },
+      "next": {
+        "q": 5,
+        "r": -2
+      },
+      "progress": 0.5297199999999983,
+      "terrain": "mountain",
+      "elevation": 3,
+      "nextElevation": 3,
+      "position": {
+        "x": 183.24738835678744,
+        "y": -87.57518271529726
+      },
+      "facing": 1
+    },
+    {
+      "time": 19.024999999999988,
+      "pos": {
+        "q": 4,
+        "r": -2
+      },
+      "next": {
+        "q": 5,
+        "r": -2
+      },
+      "progress": 0.5533682142857125,
+      "terrain": "mountain",
+      "elevation": 3,
+      "nextElevation": 3,
+      "position": {
+        "x": 184.06846292888574,
+        "y": -89.18219108626359
+      },
+      "facing": 1
+    },
+    {
+      "time": 19.274999999999974,
+      "pos": {
+        "q": 4,
+        "r": -2
+      },
+      "next": {
+        "q": 5,
+        "r": -2
+      },
+      "progress": 0.5770164285714267,
+      "terrain": "mountain",
+      "elevation": 3,
+      "nextElevation": 3,
+      "position": {
+        "x": 184.76714483342258,
+        "y": -90.84554857395656
+      },
+      "facing": 1
+    },
+    {
+      "time": 19.52499999999996,
+      "pos": {
+        "q": 4,
+        "r": -2
+      },
+      "next": {
+        "q": 5,
+        "r": -2
+      },
+      "progress": 0.6006646428571408,
+      "terrain": "mountain",
+      "elevation": 3,
+      "nextElevation": 3,
+      "position": {
+        "x": 185.67203900534162,
+        "y": -92.24706145669903
+      },
+      "facing": 1
+    },
+    {
+      "time": 19.774999999999945,
+      "pos": {
+        "q": 4,
+        "r": -2
+      },
+      "next": {
+        "q": 5,
+        "r": -2
+      },
+      "progress": 0.624312857142855,
+      "terrain": "mountain",
+      "elevation": 3,
+      "nextElevation": 3,
+      "position": {
+        "x": 187.13025213856355,
+        "y": -93.17235252936516
+      },
+      "facing": 1
+    },
+    {
+      "time": 20.02499999999993,
+      "pos": {
+        "q": 4,
+        "r": -2
+      },
+      "next": {
+        "q": 5,
+        "r": -2
+      },
+      "progress": 0.6479610714285692,
+      "terrain": "mountain",
+      "elevation": 3,
+      "nextElevation": 3,
+      "position": {
+        "x": 188.69867728873086,
+        "y": -93.88578408851518
+      },
+      "facing": 0
+    },
+    {
+      "time": 20.274999999999917,
+      "pos": {
+        "q": 4,
+        "r": -2
+      },
+      "next": {
+        "q": 5,
+        "r": -2
+      },
+      "progress": 0.6716092857142834,
+      "terrain": "mountain",
+      "elevation": 3,
+      "nextElevation": 3,
+      "position": {
+        "x": 190.43424829077324,
+        "y": -93.42784445717747
+      },
+      "facing": 5
+    },
+    {
+      "time": 20.524999999999903,
+      "pos": {
+        "q": 4,
+        "r": -2
+      },
+      "next": {
+        "q": 5,
+        "r": -2
+      },
+      "progress": 0.6952574999999975,
+      "terrain": "mountain",
+      "elevation": 3,
+      "nextElevation": 3,
+      "position": {
+        "x": 191.7802967158981,
+        "y": -92.28825350116853
+      },
+      "facing": 5
+    },
+    {
+      "time": 20.77499999999989,
+      "pos": {
+        "q": 4,
+        "r": -2
+      },
+      "next": {
+        "q": 5,
+        "r": -2
+      },
+      "progress": 0.7189057142857117,
+      "terrain": "mountain",
+      "elevation": 3,
+      "nextElevation": 3,
+      "position": {
+        "x": 193.15649336406247,
+        "y": -91.13012796208783
+      },
+      "facing": 5
+    },
+    {
+      "time": 21.024999999999874,
+      "pos": {
+        "q": 4,
+        "r": -2
+      },
+      "next": {
+        "q": 5,
+        "r": -2
+      },
+      "progress": 0.7425539285714259,
+      "terrain": "mountain",
+      "elevation": 3,
+      "nextElevation": 3,
+      "position": {
+        "x": 194.30166588283456,
+        "y": -89.74042918382389
+      },
+      "facing": 5
+    },
+    {
+      "time": 21.27499999999986,
+      "pos": {
+        "q": 4,
+        "r": -2
+      },
+      "next": {
+        "q": 5,
+        "r": -2
+      },
+      "progress": 0.7662021428571401,
+      "terrain": "mountain",
+      "elevation": 3,
+      "nextElevation": 3,
+      "position": {
+        "x": 195.71402718090232,
+        "y": -88.63171749625636
+      },
+      "facing": 5
+    },
+    {
+      "time": 21.524999999999846,
+      "pos": {
+        "q": 4,
+        "r": -2
+      },
+      "next": {
+        "q": 5,
+        "r": -2
+      },
+      "progress": 0.7898503571428542,
+      "terrain": "mountain",
+      "elevation": 3,
+      "nextElevation": 3,
+      "position": {
+        "x": 197.3461643497388,
+        "y": -88.25048519685842
+      },
+      "facing": 0
+    },
+    {
+      "time": 21.77499999999983,
+      "pos": {
+        "q": 4,
+        "r": -2
+      },
+      "next": {
+        "q": 5,
+        "r": -2
+      },
+      "progress": 0.8134985714285684,
+      "terrain": "mountain",
+      "elevation": 3,
+      "nextElevation": 3,
+      "position": {
+        "x": 198.91909242672676,
+        "y": -89.06885602665464
+      },
+      "facing": 1
+    },
+    {
+      "time": 22.024999999999817,
+      "pos": {
+        "q": 4,
+        "r": -2
+      },
+      "next": {
+        "q": 5,
+        "r": -2
+      },
+      "progress": 0.8371467857142826,
+      "terrain": "mountain",
+      "elevation": 3,
+      "nextElevation": 3,
+      "position": {
+        "x": 199.77799008741383,
+        "y": -90.65591798512055
+      },
+      "facing": 1
+    },
+    {
+      "time": 22.274999999999803,
+      "pos": {
+        "q": 4,
+        "r": -2
+      },
+      "next": {
+        "q": 5,
+        "r": -2
+      },
+      "progress": 0.8607949999999968,
+      "terrain": "mountain",
+      "elevation": 3,
+      "nextElevation": 3,
+      "position": {
+        "x": 200.43940414812604,
+        "y": -92.33562419685732
+      },
+      "facing": 1
+    },
+    {
+      "time": 22.52499999999979,
+      "pos": {
+        "q": 4,
+        "r": -2
+      },
+      "next": {
+        "q": 5,
+        "r": -2
+      },
+      "progress": 0.8844432142857109,
+      "terrain": "mountain",
+      "elevation": 3,
+      "nextElevation": 3,
+      "position": {
+        "x": 201.11003856222675,
+        "y": -94.01166250043491
+      },
+      "facing": 1
+    },
+    {
+      "time": 22.774999999999775,
+      "pos": {
+        "q": 4,
+        "r": -2
+      },
+      "next": {
+        "q": 5,
+        "r": -2
+      },
+      "progress": 0.9080914285714251,
+      "terrain": "mountain",
+      "elevation": 3,
+      "nextElevation": 3,
+      "position": {
+        "x": 201.69389789874592,
+        "y": -95.71832276203075
+      },
+      "facing": 1
+    },
+    {
+      "time": 23.02499999999976,
+      "pos": {
+        "q": 4,
+        "r": -2
+      },
+      "next": {
+        "q": 5,
+        "r": -2
+      },
+      "progress": 0.9317396428571393,
+      "terrain": "mountain",
+      "elevation": 3,
+      "nextElevation": 3,
+      "position": {
+        "x": 202.27020562706196,
+        "y": -97.42697838784649
+      },
+      "facing": 1
+    },
+    {
+      "time": 23.274999999999746,
+      "pos": {
+        "q": 4,
+        "r": -2
+      },
+      "next": {
+        "q": 5,
+        "r": -2
+      },
+      "progress": 0.9553878571428535,
+      "terrain": "mountain",
+      "elevation": 3,
+      "nextElevation": 3,
+      "position": {
+        "x": 203.05572513661588,
+        "y": -99.04711429923846
+      },
+      "facing": 1
+    },
+    {
+      "time": 23.524999999999732,
+      "pos": {
+        "q": 4,
+        "r": -2
+      },
+      "next": {
+        "q": 5,
+        "r": -2
+      },
+      "progress": 0.9790360714285676,
+      "terrain": "mountain",
+      "elevation": 3,
+      "nextElevation": 3,
+      "position": {
+        "x": 204.28565791518594,
+        "y": -100.25351036492752
+      },
+      "facing": 1
+    },
+    {
+      "time": 23.774999999999718,
+      "pos": {
+        "q": 5,
+        "r": -2
+      },
+      "next": {
+        "q": 5,
+        "r": -1
+      },
+      "progress": 0.007124999999999999,
+      "terrain": "mountain",
+      "elevation": 3,
+      "nextElevation": 1,
+      "position": {
+        "x": 205.6239127894474,
+        "y": -100.82675624452715
+      },
+      "facing": 5
+    },
+    {
+      "time": 24.024999999999704,
+      "pos": {
+        "q": 5,
+        "r": -2
+      },
+      "next": {
+        "q": 5,
+        "r": -1
+      },
+      "progress": 0.07837499999999997,
+      "terrain": "mountain",
+      "elevation": 3,
+      "nextElevation": 1,
+      "position": {
+        "x": 209.54047368946894,
+        "y": -96.18138480376956
+      },
+      "facing": 5
+    },
+    {
+      "time": 24.27499999999969,
+      "pos": {
+        "q": 5,
+        "r": -2
+      },
+      "next": {
+        "q": 5,
+        "r": -1
+      },
+      "progress": 0.1496249999999999,
+      "terrain": "mountain",
+      "elevation": 3,
+      "nextElevation": 1,
+      "position": {
+        "x": 214.1049028619447,
+        "y": -92.09265537176402
+      },
+      "facing": 5
+    },
+    {
+      "time": 24.524999999999675,
+      "pos": {
+        "q": 5,
+        "r": -2
+      },
+      "next": {
+        "q": 5,
+        "r": -1
+      },
+      "progress": 0.22087499999999982,
+      "terrain": "mountain",
+      "elevation": 3,
+      "nextElevation": 1,
+      "position": {
+        "x": 216.91093655643064,
+        "y": -86.71346319965714
+      },
+      "facing": 5
+    },
+    {
+      "time": 24.77499999999966,
+      "pos": {
+        "q": 5,
+        "r": -2
+      },
+      "next": {
+        "q": 5,
+        "r": -1
+      },
+      "progress": 0.29212499999999975,
+      "terrain": "mountain",
+      "elevation": 3,
+      "nextElevation": 1,
+      "position": {
+        "x": 218.13402800548732,
+        "y": -80.67344303186898
+      },
+      "facing": 5
+    },
+    {
+      "time": 25.024999999999647,
+      "pos": {
+        "q": 5,
+        "r": -2
+      },
+      "next": {
+        "q": 5,
+        "r": -1
+      },
+      "progress": 0.36337499999999967,
+      "terrain": "mountain",
+      "elevation": 3,
+      "nextElevation": 1,
+      "position": {
+        "x": 218.96524741777162,
+        "y": -74.55064617431776
+      },
+      "facing": 5
+    },
+    {
+      "time": 25.274999999999633,
+      "pos": {
+        "q": 5,
+        "r": -2
+      },
+      "next": {
+        "q": 5,
+        "r": -1
+      },
+      "progress": 0.4346249999999996,
+      "terrain": "mountain",
+      "elevation": 3,
+      "nextElevation": 1,
+      "position": {
+        "x": 220.6414665602112,
+        "y": -68.66242224932243
+      },
+      "facing": 5
+    },
+    {
+      "time": 25.52499999999962,
+      "pos": {
+        "q": 5,
+        "r": -2
+      },
+      "next": {
+        "q": 5,
+        "r": -1
+      },
+      "progress": 0.5058749999999995,
+      "terrain": "mountain",
+      "elevation": 3,
+      "nextElevation": 1,
+      "position": {
+        "x": 220.83647796503183,
+        "y": -62.69517022540743
+      },
+      "facing": 5
+    },
+    {
+      "time": 25.774999999999604,
+      "pos": {
+        "q": 5,
+        "r": -2
+      },
+      "next": {
+        "q": 5,
+        "r": -1
+      },
+      "progress": 0.577125,
+      "terrain": "mountain",
+      "elevation": 3,
+      "nextElevation": 1,
+      "position": {
+        "x": 220.83647796503183,
+        "y": -58.57849489033186
+      },
+      "facing": 5
+    },
+    {
+      "time": 26.02499999999959,
+      "pos": {
+        "q": 5,
+        "r": -2
+      },
+      "next": {
+        "q": 5,
+        "r": -1
+      },
+      "progress": 0.6483750000000005,
+      "terrain": "mountain",
+      "elevation": 3,
+      "nextElevation": 1,
+      "position": {
+        "x": 222.44906059875032,
+        "y": -54.87406673274022
+      },
+      "facing": 5
+    },
+    {
+      "time": 26.274999999999576,
+      "pos": {
+        "q": 5,
+        "r": -2
+      },
+      "next": {
+        "q": 5,
+        "r": -1
+      },
+      "progress": 0.719625000000001,
+      "terrain": "mountain",
+      "elevation": 3,
+      "nextElevation": 1,
+      "position": {
+        "x": 224.31183068880793,
+        "y": -51.203505953626106
+      },
+      "facing": 5
+    },
+    {
+      "time": 26.52499999999956,
+      "pos": {
+        "q": 5,
+        "r": -2
+      },
+      "next": {
+        "q": 5,
+        "r": -1
+      },
+      "progress": 0.7908750000000014,
+      "terrain": "mountain",
+      "elevation": 3,
+      "nextElevation": 1,
+      "position": {
+        "x": 226.42799078677814,
+        "y": -47.67567792594491
+      },
+      "facing": 5
+    },
+    {
+      "time": 26.774999999999547,
+      "pos": {
+        "q": 5,
+        "r": -2
+      },
+      "next": {
+        "q": 5,
+        "r": -1
+      },
+      "progress": 0.8621250000000019,
+      "terrain": "mountain",
+      "elevation": 3,
+      "nextElevation": 1,
+      "position": {
+        "x": 229.1056039983072,
+        "y": -44.56281376013304
+      },
+      "facing": 5
+    },
+    {
+      "time": 27.024999999999533,
+      "pos": {
+        "q": 5,
+        "r": -2
+      },
+      "next": {
+        "q": 5,
+        "r": -1
+      },
+      "progress": 0.9333750000000024,
+      "terrain": "mountain",
+      "elevation": 3,
+      "nextElevation": 1,
+      "position": {
+        "x": 232.46150504989768,
+        "y": -42.22494269349747
+      },
+      "facing": 0
+    },
+    {
+      "time": 27.27499999999952,
+      "pos": {
+        "q": 5,
+        "r": -1
+      },
+      "next": {
+        "q": 6,
+        "r": -1
+      },
+      "progress": 0,
+      "terrain": "plains",
+      "elevation": 1,
+      "nextElevation": 1,
+      "position": {
+        "x": 236.16314469419376,
+        "y": -41.196888387460916
+      },
+      "facing": 0
+    },
+    {
+      "time": 27.524999999999505,
+      "pos": {
+        "q": 5,
+        "r": -1
+      },
+      "next": {
+        "q": 6,
+        "r": -1
+      },
+      "progress": 0.07124999999999998,
+      "terrain": "plains",
+      "elevation": 1,
+      "nextElevation": 1,
+      "position": {
+        "x": 239.50238955618678,
+        "y": -40.7091493677555
+      },
+      "facing": 0
+    },
+    {
+      "time": 27.77499999999949,
+      "pos": {
+        "q": 5,
+        "r": -1
+      },
+      "next": {
+        "q": 6,
+        "r": -1
+      },
+      "progress": 0.1424999999999999,
+      "terrain": "plains",
+      "elevation": 1,
+      "nextElevation": 1,
+      "position": {
+        "x": 242.86814002007205,
+        "y": -40.4402960929482
+      },
+      "facing": 0
+    },
+    {
+      "time": 28.024999999999476,
+      "pos": {
+        "q": 5,
+        "r": -1
+      },
+      "next": {
+        "q": 6,
+        "r": -1
+      },
+      "progress": 0.21374999999999983,
+      "terrain": "plains",
+      "elevation": 1,
+      "nextElevation": 1,
+      "position": {
+        "x": 246.24295615749082,
+        "y": -40.327228691403214
+      },
+      "facing": 0
+    },
+    {
+      "time": 28.274999999999462,
+      "pos": {
+        "q": 5,
+        "r": -1
+      },
+      "next": {
+        "q": 6,
+        "r": -1
+      },
+      "progress": 0.28499999999999975,
+      "terrain": "plains",
+      "elevation": 1,
+      "nextElevation": 1,
+      "position": {
+        "x": 249.61934041213485,
+        "y": -40.29731831935269
+      },
+      "facing": 0
+    },
+    {
+      "time": 28.524999999999448,
+      "pos": {
+        "q": 5,
+        "r": -1
+      },
+      "next": {
+        "q": 6,
+        "r": -1
+      },
+      "progress": 0.3562499999999997,
+      "terrain": "plains",
+      "elevation": 1,
+      "nextElevation": 1,
+      "position": {
+        "x": 252.9959291680998,
+        "y": -40.31428750110367
+      },
+      "facing": 0
+    },
+    {
+      "time": 28.774999999999434,
+      "pos": {
+        "q": 5,
+        "r": -1
+      },
+      "next": {
+        "q": 6,
+        "r": -1
+      },
+      "progress": 0.4274999999999996,
+      "terrain": "plains",
+      "elevation": 1,
+      "nextElevation": 1,
+      "position": {
+        "x": 256.37251116799456,
+        "y": -40.34332876179312
+      },
+      "facing": 0
+    },
+    {
+      "time": 29.02499999999942,
+      "pos": {
+        "q": 5,
+        "r": -1
+      },
+      "next": {
+        "q": 6,
+        "r": -1
+      },
+      "progress": 0.4987499999999995,
+      "terrain": "plains",
+      "elevation": 1,
+      "nextElevation": 1,
+      "position": {
+        "x": 259.7484020313361,
+        "y": -40.29390048708315
+      },
+      "facing": 0
+    },
+    {
+      "time": 29.274999999999405,
+      "pos": {
+        "q": 5,
+        "r": -1
+      },
+      "next": {
+        "q": 6,
+        "r": -1
+      },
+      "progress": 0.57,
+      "terrain": "plains",
+      "elevation": 1,
+      "nextElevation": 1,
+      "position": {
+        "x": 263.4718851507634,
+        "y": -40.36864196986184
+      },
+      "facing": 0
+    },
+    {
+      "time": 29.52499999999939,
+      "pos": {
+        "q": 5,
+        "r": -1
+      },
+      "next": {
+        "q": 6,
+        "r": -1
+      },
+      "progress": 0.6412500000000004,
+      "terrain": "plains",
+      "elevation": 1,
+      "nextElevation": 1,
+      "position": {
+        "x": 267.201480373408,
+        "y": -40.45127607038203
+      },
+      "facing": 0
+    },
+    {
+      "time": 29.774999999999377,
+      "pos": {
+        "q": 5,
+        "r": -1
+      },
+      "next": {
+        "q": 6,
+        "r": -1
+      },
+      "progress": 0.7125000000000009,
+      "terrain": "plains",
+      "elevation": 1,
+      "nextElevation": 1,
+      "position": {
+        "x": 270.7202175572447,
+        "y": -41.65559133238787
+      },
+      "facing": 0
+    },
+    {
+      "time": 30.024999999999363,
+      "pos": {
+        "q": 5,
+        "r": -1
+      },
+      "next": {
+        "q": 6,
+        "r": -1
+      },
+      "progress": 0.7837500000000014,
+      "terrain": "plains",
+      "elevation": 1,
+      "nextElevation": 1,
+      "position": {
+        "x": 274.428505200648,
+        "y": -42.01436274806909
+      },
+      "facing": 0
+    },
+    {
+      "time": 30.27499999999935,
+      "pos": {
+        "q": 5,
+        "r": -1
+      },
+      "next": {
+        "q": 6,
+        "r": -1
+      },
+      "progress": 0.8550000000000019,
+      "terrain": "plains",
+      "elevation": 1,
+      "nextElevation": 1,
+      "position": {
+        "x": 278.14810807120136,
+        "y": -41.74122743171308
+      },
+      "facing": 0
+    },
+    {
+      "time": 30.524999999999334,
+      "pos": {
+        "q": 5,
+        "r": -1
+      },
+      "next": {
+        "q": 6,
+        "r": -1
+      },
+      "progress": 0.9262500000000023,
+      "terrain": "plains",
+      "elevation": 1,
+      "nextElevation": 1,
+      "position": {
+        "x": 281.7360643302715,
+        "y": -40.72362172166447
+      },
+      "facing": 0
+    },
+    {
+      "time": 30.77499999999932,
+      "pos": {
+        "q": 5,
+        "r": -1
+      },
+      "next": {
+        "q": 6,
+        "r": -1
+      },
+      "progress": 0.9975000000000028,
+      "terrain": "plains",
+      "elevation": 1,
+      "nextElevation": 1,
+      "position": {
+        "x": 285.46297863446557,
+        "y": -40.71322309388354
+      },
+      "facing": 0
+    },
+    {
+      "time": 31.024999999999306,
+      "pos": {
+        "q": 6,
+        "r": -1
+      },
+      "next": {
+        "q": 7,
+        "r": -1
+      },
+      "progress": 0.05576086956521739,
+      "terrain": "plains",
+      "elevation": 1,
+      "nextElevation": 0,
+      "position": {
+        "x": 288.8028894081194,
+        "y": -40.69694143289966
+      },
+      "facing": 0
+    },
+    {
+      "time": 31.27499999999929,
+      "pos": {
+        "q": 6,
+        "r": -1
+      },
+      "next": {
+        "q": 7,
+        "r": -1
+      },
+      "progress": 0.11771739130434786,
+      "terrain": "plains",
+      "elevation": 1,
+      "nextElevation": 0,
+      "position": {
+        "x": 292.36830429838216,
+        "y": -40.65873714797855
+      },
+      "facing": 0
+    },
+    {
+      "time": 31.524999999999277,
+      "pos": {
+        "q": 6,
+        "r": -1
+      },
+      "next": {
+        "q": 7,
+        "r": -1
+      },
+      "progress": 0.17967391304347832,
+      "terrain": "plains",
+      "elevation": 1,
+      "nextElevation": 0,
+      "position": {
+        "x": 295.933509374734,
+        "y": -40.60439829846988
+      },
+      "facing": 0
+    },
+    {
+      "time": 31.774999999999263,
+      "pos": {
+        "q": 6,
+        "r": -1
+      },
+      "next": {
+        "q": 7,
+        "r": -1
+      },
+      "progress": 0.2416304347826088,
+      "terrain": "plains",
+      "elevation": 1,
+      "nextElevation": 0,
+      "position": {
+        "x": 299.4985479673791,
+        "y": -40.540110536290946
+      },
+      "facing": 0
+    },
+    {
+      "time": 32.02499999999925,
+      "pos": {
+        "q": 6,
+        "r": -1
+      },
+      "next": {
+        "q": 7,
+        "r": -1
+      },
+      "progress": 0.3035869565217392,
+      "terrain": "plains",
+      "elevation": 1,
+      "nextElevation": 0,
+      "position": {
+        "x": 303.06346476035657,
+        "y": -40.46936263287107
+      },
+      "facing": 0
+    },
+    {
+      "time": 32.27499999999924,
+      "pos": {
+        "q": 6,
+        "r": -1
+      },
+      "next": {
+        "q": 7,
+        "r": -1
+      },
+      "progress": 0.3655434782608697,
+      "terrain": "plains",
+      "elevation": 1,
+      "nextElevation": 0,
+      "position": {
+        "x": 306.6283194848918,
+        "y": -40.39551956357652
+      },
+      "facing": 0
+    },
+    {
+      "time": 32.524999999999224,
+      "pos": {
+        "q": 6,
+        "r": -1
+      },
+      "next": {
+        "q": 7,
+        "r": -1
+      },
+      "progress": 0.42750000000000016,
+      "terrain": "plains",
+      "elevation": 1,
+      "nextElevation": 0,
+      "position": {
+        "x": 310.1931682463528,
+        "y": -40.32145322210663
+      },
+      "facing": 0
+    },
+    {
+      "time": 32.77499999999921,
+      "pos": {
+        "q": 6,
+        "r": -1
+      },
+      "next": {
+        "q": 7,
+        "r": -1
+      },
+      "progress": 0.4894565217391306,
+      "terrain": "plains",
+      "elevation": 1,
+      "nextElevation": 0,
+      "position": {
+        "x": 311.76914536239786,
+        "y": -38.30293472008733
+      },
+      "facing": 0
+    },
+    {
+      "time": 33.024999999999196,
+      "pos": {
+        "q": 6,
+        "r": -1
+      },
+      "next": {
+        "q": 7,
+        "r": -1
+      },
+      "progress": 0.551413043478261,
+      "terrain": "plains",
+      "elevation": 1,
+      "nextElevation": 0,
+      "position": {
+        "x": 312.111443961664,
+        "y": -35.1
+      },
+      "facing": 0
+    },
+    {
+      "time": 33.27499999999918,
+      "pos": {
+        "q": 6,
+        "r": -1
+      },
+      "next": {
+        "q": 7,
+        "r": -1
+      },
+      "progress": 0.6133695652173915,
+      "terrain": "plains",
+      "elevation": 1,
+      "nextElevation": 0,
+      "position": {
+        "x": 315.6524965914513,
+        "y": -35.1
+      },
+      "facing": 0
+    },
+    {
+      "time": 33.52499999999917,
+      "pos": {
+        "q": 6,
+        "r": -1
+      },
+      "next": {
+        "q": 7,
+        "r": -1
+      },
+      "progress": 0.675326086956522,
+      "terrain": "plains",
+      "elevation": 1,
+      "nextElevation": 0,
+      "position": {
+        "x": 319.19354922123864,
+        "y": -35.1
+      },
+      "facing": 0
+    },
+    {
+      "time": 33.77499999999915,
+      "pos": {
+        "q": 6,
+        "r": -1
+      },
+      "next": {
+        "q": 7,
+        "r": -1
+      },
+      "progress": 0.7372826086956524,
+      "terrain": "plains",
+      "elevation": 1,
+      "nextElevation": 0,
+      "position": {
+        "x": 322.73460185102596,
+        "y": -35.1
+      },
+      "facing": 0
+    },
+    {
+      "time": 34.02499999999914,
+      "pos": {
+        "q": 6,
+        "r": -1
+      },
+      "next": {
+        "q": 7,
+        "r": -1
+      },
+      "progress": 0.7992391304347829,
+      "terrain": "plains",
+      "elevation": 1,
+      "nextElevation": 0,
+      "position": {
+        "x": 326.2756544808132,
+        "y": -35.1
+      },
+      "facing": 0
+    },
+    {
+      "time": 34.274999999999125,
+      "pos": {
+        "q": 6,
+        "r": -1
+      },
+      "next": {
+        "q": 7,
+        "r": -1
+      },
+      "progress": 0.8611956521739134,
+      "terrain": "plains",
+      "elevation": 1,
+      "nextElevation": 0,
+      "position": {
+        "x": 329.81670711060053,
+        "y": -35.1
+      },
+      "facing": 0
+    },
+    {
+      "time": 34.52499999999911,
+      "pos": {
+        "q": 6,
+        "r": -1
+      },
+      "next": {
+        "q": 7,
+        "r": -1
+      },
+      "progress": 0.9231521739130438,
+      "terrain": "plains",
+      "elevation": 1,
+      "nextElevation": 0,
+      "position": {
+        "x": 333.35775974038785,
+        "y": -35.1
+      },
+      "facing": 0
+    },
+    {
+      "time": 34.774999999999096,
+      "pos": {
+        "q": 6,
+        "r": -1
+      },
+      "next": {
+        "q": 7,
+        "r": -1
+      },
+      "progress": 0.9851086956521743,
+      "terrain": "plains",
+      "elevation": 1,
+      "nextElevation": 0,
+      "position": {
+        "x": 336.89881237017516,
+        "y": -35.1
+      },
+      "facing": 0
+    },
+    {
+      "time": 35.02499999999908,
+      "pos": {
+        "q": 7,
+        "r": -1
+      },
+      "next": {
+        "q": 8,
+        "r": -1
+      },
+      "progress": 0.0433695652173913,
+      "terrain": "river",
+      "elevation": 0,
+      "nextElevation": 1,
+      "position": {
+        "x": 340.22864431678215,
+        "y": -35.1
+      },
+      "facing": 0
+    },
+    {
+      "time": 35.27499999999907,
+      "pos": {
+        "q": 7,
+        "r": -1
+      },
+      "next": {
+        "q": 8,
+        "r": -1
+      },
+      "progress": 0.10532608695652176,
+      "terrain": "river",
+      "elevation": 0,
+      "nextElevation": 1,
+      "position": {
+        "x": 343.76969694656947,
+        "y": -35.1
+      },
+      "facing": 0
+    },
+    {
+      "time": 35.524999999999054,
+      "pos": {
+        "q": 7,
+        "r": -1
+      },
+      "next": {
+        "q": 8,
+        "r": -1
+      },
+      "progress": 0.16728260869565223,
+      "terrain": "river",
+      "elevation": 0,
+      "nextElevation": 1,
+      "position": {
+        "x": 347.3107495763567,
+        "y": -35.1
+      },
+      "facing": 0
+    },
+    {
+      "time": 35.77499999999904,
+      "pos": {
+        "q": 7,
+        "r": -1
+      },
+      "next": {
+        "q": 8,
+        "r": -1
+      },
+      "progress": 0.2292391304347827,
+      "terrain": "river",
+      "elevation": 0,
+      "nextElevation": 1,
+      "position": {
+        "x": 350.85180220614404,
+        "y": -35.1
+      },
+      "facing": 0
+    },
+    {
+      "time": 36.024999999999025,
+      "pos": {
+        "q": 7,
+        "r": -1
+      },
+      "next": {
+        "q": 8,
+        "r": -1
+      },
+      "progress": 0.29119565217391313,
+      "terrain": "river",
+      "elevation": 0,
+      "nextElevation": 1,
+      "position": {
+        "x": 354.39285483593136,
+        "y": -35.1
+      },
+      "facing": 0
+    },
+    {
+      "time": 36.27499999999901,
+      "pos": {
+        "q": 7,
+        "r": -1
+      },
+      "next": {
+        "q": 8,
+        "r": -1
+      },
+      "progress": 0.3531521739130436,
+      "terrain": "river",
+      "elevation": 0,
+      "nextElevation": 1,
+      "position": {
+        "x": 357.9339074657187,
+        "y": -35.1
+      },
+      "facing": 0
+    },
+    {
+      "time": 36.524999999999,
+      "pos": {
+        "q": 7,
+        "r": -1
+      },
+      "next": {
+        "q": 8,
+        "r": -1
+      },
+      "progress": 0.41510869565217406,
+      "terrain": "river",
+      "elevation": 0,
+      "nextElevation": 1,
+      "position": {
+        "x": 361.47496009550593,
+        "y": -35.1
+      },
+      "facing": 0
+    },
+    {
+      "time": 36.77499999999898,
+      "pos": {
+        "q": 7,
+        "r": -1
+      },
+      "next": {
+        "q": 8,
+        "r": -1
+      },
+      "progress": 0.47706521739130453,
+      "terrain": "river",
+      "elevation": 0,
+      "nextElevation": 1,
+      "position": {
+        "x": 363.7306695894642,
+        "y": -36.38534313582909
+      },
+      "facing": 0
+    },
+    {
+      "time": 37.02499999999897,
+      "pos": {
+        "q": 7,
+        "r": -1
+      },
+      "next": {
+        "q": 8,
+        "r": -1
+      },
+      "progress": 0.5390217391304349,
+      "terrain": "river",
+      "elevation": 0,
+      "nextElevation": 1,
+      "position": {
+        "x": 363.7306695894642,
+        "y": -39.935625562242834
+      },
+      "facing": 0
+    },
+    {
+      "time": 37.274999999998954,
+      "pos": {
+        "q": 7,
+        "r": -1
+      },
+      "next": {
+        "q": 8,
+        "r": -1
+      },
+      "progress": 0.6009782608695654,
+      "terrain": "river",
+      "elevation": 0,
+      "nextElevation": 1,
+      "position": {
+        "x": 366.9106277296228,
+        "y": -40.64054254633849
+      },
+      "facing": 0
+    },
+    {
+      "time": 37.52499999999894,
+      "pos": {
+        "q": 7,
+        "r": -1
+      },
+      "next": {
+        "q": 8,
+        "r": -1
+      },
+      "progress": 0.6629347826086959,
+      "terrain": "river",
+      "elevation": 0,
+      "nextElevation": 1,
+      "position": {
+        "x": 370.4456066048176,
+        "y": -41.02346705438529
+      },
+      "facing": 0
+    },
+    {
+      "time": 37.774999999998926,
+      "pos": {
+        "q": 7,
+        "r": -1
+      },
+      "next": {
+        "q": 8,
+        "r": -1
+      },
+      "progress": 0.7248913043478263,
+      "terrain": "river",
+      "elevation": 0,
+      "nextElevation": 1,
+      "position": {
+        "x": 373.9879837077107,
+        "y": -41.32834281216622
+      },
+      "facing": 0
+    },
+    {
+      "time": 38.02499999999891,
+      "pos": {
+        "q": 7,
+        "r": -1
+      },
+      "next": {
+        "q": 8,
+        "r": -1
+      },
+      "progress": 0.7868478260869568,
+      "terrain": "river",
+      "elevation": 0,
+      "nextElevation": 1,
+      "position": {
+        "x": 377.54037236306607,
+        "y": -41.453871147016734
+      },
+      "facing": 0
+    },
+    {
+      "time": 38.2749999999989,
+      "pos": {
+        "q": 7,
+        "r": -1
+      },
+      "next": {
+        "q": 8,
+        "r": -1
+      },
+      "progress": 0.8488043478260873,
+      "terrain": "river",
+      "elevation": 0,
+      "nextElevation": 1,
+      "position": {
+        "x": 381.0906130549966,
+        "y": -41.273386591990935
+      },
+      "facing": 0
+    },
+    {
+      "time": 38.52499999999888,
+      "pos": {
+        "q": 7,
+        "r": -1
+      },
+      "next": {
+        "q": 8,
+        "r": -1
+      },
+      "progress": 0.9107608695652177,
+      "terrain": "river",
+      "elevation": 0,
+      "nextElevation": 1,
+      "position": {
+        "x": 384.62783213577563,
+        "y": -40.91321397222334
+      },
+      "facing": 0
+    },
+    {
+      "time": 38.77499999999887,
+      "pos": {
+        "q": 7,
+        "r": -1
+      },
+      "next": {
+        "q": 8,
+        "r": -1
+      },
+      "progress": 0.9727173913043482,
+      "terrain": "river",
+      "elevation": 0,
+      "nextElevation": 1,
+      "position": {
+        "x": 388.15628959489493,
+        "y": -40.47397985344035
+      },
+      "facing": 0
+    },
+    {
+      "time": 39.024999999998855,
+      "pos": {
+        "q": 8,
+        "r": -1
+      },
+      "next": null,
+      "progress": 0,
+      "terrain": "plains",
+      "elevation": 1,
+      "position": {
+        "x": 389.71143170299734,
+        "y": -40.292307692307695
+      },
+      "facing": 0
+    },
+    {
+      "time": 39.27499999999884,
+      "pos": {
+        "q": 8,
+        "r": -1
+      },
+      "next": null,
+      "progress": 0,
+      "terrain": "plains",
+      "elevation": 1,
+      "position": {
+        "x": 389.71143170299734,
+        "y": -40.292307692307695
+      },
+      "facing": 0
+    },
+    {
+      "time": 39.524999999998826,
+      "pos": {
+        "q": 8,
+        "r": -1
+      },
+      "next": null,
+      "progress": 0,
+      "terrain": "plains",
+      "elevation": 1,
+      "position": {
+        "x": 389.71143170299734,
+        "y": -40.292307692307695
+      },
+      "facing": 0
+    }
+  ]
+}

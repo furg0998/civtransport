@@ -47,3 +47,23 @@ Tile and vehicle menus retain their DOM when their rendered content has not chan
 After the respective prompts are reviewed, the selected vehicle will expose stamina/actual speed and financial counters; on-demand cargo retention, distance/revenue and profit/trip or profit/time graphs will use shared simulation formulas and disclose estimate assumptions. Preserve compact contextual menus and map space. See [design extension](../outlines/05_transport_endurance_and_delivery_economics.md).
 
 Planned Prompt 06a2 exposes cargo-specific effective units per trip in the existing purchase selector, route assignment and selected vehicle/fleet views; indicate weight-limited capacity in plain text and show actual load/effective limit (e.g. 1/1 Stone). Keep raw weight/strength optional, no mandatory calculations or extra permanent panel. See [design extension](../outlines/05_transport_endurance_and_delivery_economics.md#cargo-weight-and-carrying-strength-owner-approved-direction-2026-12-25).
+
+
+## Touch and small-screen controls
+
+- Tap a hex or transporter to inspect it; drag the map with one finger to pan. Pinch with two fingers to zoom around the moving midpoint.
+- A drag, pinch, cancelled contact or release over an overlay must never select a hex, append a road draft or assign an order. A small amount of tap jitter is tolerated.
+- The on-screen **− / + / Home** buttons zoom out/in around the view centre and return to the initial camera view without changing the simulation.
+- On a narrow window or touch-first device, the HUD stays compact; secondary tools (Sprites, Tips and Auto-Start Demo) are under **More**. Tile and vehicle details open in a scrollable bottom panel, the fleet scrolls horizontally, and build/order controls occupy a separate bottom area with large tap targets.
+- Road planning uses successive taps on adjacent tiles; Undo, Build and Cancel remain explicit buttons. Delivery assignment uses successive origin and destination taps with the existing cargo/repeat controls.
+- Mouse drag, hover tooltips, scroll-wheel zoom, WASD/arrow panning, Escape and right-click cancel remain available on desktop.
+
+Regression checks: `npm test` exercises the gesture state machine and camera anchor maths. After `npm run build`, run `python artwork/00b/browser_smoke_mobile.py` (requires Python Playwright with Chromium) to exercise portrait and landscape touch input, road planning, delivery assignment, and desktop mouse/keyboard input against the production bundle.
+
+### Selecting tiny transporters (Prompt 03)
+
+Transporter selection uses invisible silhouette bounds rather than enlarging the
+art. Mouse inspection retains 4 CSS pixels of padding; a touch or pen tap in
+inspect mode gets a minimum 32×32 CSS-pixel target regardless of map zoom or
+device pixel ratio. An actual-bounds hit wins over a padded-only hit, then the
+nearest centre wins. Road planning and order picking still target hexes.
