@@ -56,3 +56,11 @@ After the respective prompts are reviewed, the selected vehicle will expose stam
 - Mouse drag, hover tooltips, scroll-wheel zoom, WASD/arrow panning, Escape and right-click cancel remain available on desktop.
 
 Regression checks: `npm test` exercises the gesture state machine and camera anchor maths. After `npm run build`, run `python artwork/00b/browser_smoke_mobile.py` (requires Python Playwright with Chromium) to exercise portrait and landscape touch input, road planning, delivery assignment, and desktop mouse/keyboard input against the production bundle.
+
+### Selecting tiny transporters (Prompt 03)
+
+Transporter selection uses invisible silhouette bounds rather than enlarging the
+art. Mouse inspection retains 4 CSS pixels of padding; a touch or pen tap in
+inspect mode gets a minimum 32×32 CSS-pixel target regardless of map zoom or
+device pixel ratio. An actual-bounds hit wins over a padded-only hit, then the
+nearest centre wins. Road planning and order picking still target hexes.

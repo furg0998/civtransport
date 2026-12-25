@@ -315,7 +315,7 @@ export class AppController {
       // Pointer capture retargets release events even over a panel; that must
       // never count as a map tap.
       if (tap && document.elementFromPoint(e.clientX, e.clientY) === this.canvas) {
-        this.handleCanvasClick(tap.x, tap.y);
+        this.handleCanvasClick(tap.x, tap.y, e.pointerType !== 'mouse');
       }
     };
     this.canvas.addEventListener('pointerup', (e) => finishPointer(e, false));
@@ -363,7 +363,7 @@ export class AppController {
     this.hudEl.querySelector('[data-action="more"]')?.setAttribute('aria-expanded', String(open));
   }
 
-  private handleCanvasClick(sx: number, sy: number): void {
+  private handleCanvasClick(sx: number, sy: number, touch = false): void {
     const clickedHex = this.renderer.pickHexAtScreen(sx, sy);
 
     if (this.mode === 'build_road') {
@@ -412,7 +412,7 @@ export class AppController {
 
     this.menuEl.querySelector('.tile-menu')?.scrollTo(0, 0);
     // Default inspect mode: check if clicking a transporter sprite first
-    const clickedVehicle = this.renderer.pickVehicleAtScreen(sx, sy);
+    const clickedVehicle = this.renderer.pickVehicleAtScreen(sx, sy, touch);
     if (clickedVehicle) {
       this.selectedVehicleId = clickedVehicle;
       this.selectedHex = null;
