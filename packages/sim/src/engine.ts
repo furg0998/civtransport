@@ -42,7 +42,7 @@ import { monthlyUpkeep, newOperatingCosts, operatingRates, type OperatingRateOve
 import { cargoPayment, preciseMoney } from './payments.js';
 import { lotUnits, newCargoLot, withdrawLots, sortLots } from './cargoLots.js';
 import { cargoCapacity, nominalCapacity } from './capacity.js';
-import { advanceStamina, enduranceSpeeds } from './endurance.js';
+import { restEndurance, travelEnduranceSpeed, travelEndurance, arrivalEndurance } from './endurance.js';
 import { DEFAULT_MAP_RADIUS, generateWorld } from './worldgen.js';
 
 export interface ActionResult {
@@ -483,6 +483,7 @@ export class GameSimulation {
       pos: { ...spawnCoord },
       nextPos: null,
       stamina: 1,
+      recovering: false,
       actualSpeed: 0,
       edgeProgress: 0,
       facingDir: 0,
@@ -776,7 +777,7 @@ export class GameSimulation {
     if(raw<=0)return;
     const a=v.operating[category], m=this.state.metrics;
     a.rawAssessed+=raw;
-    const assessed=preciseMoney(preciseMoney(a.rawAssessed)-a.assessed);
+    const assessed=preciseMoney((this.options.legacyPayout?preciseMoney(a.rawAssessed):Math.round(a.rawAssessed+1e-9))-a.assessed);
     if(assessed<=0)return;
     const paid=preciseMoney(Math.max(0,Math.min(this.state.playerMoney,assessed)));
     const unpaid=preciseMoney(assessed-paid);
@@ -800,7 +801,7 @@ export class GameSimulation {
       this.chargeOperating(v,'time',dt*rates.perSecond);
       const moving = !!v.order && (v.state === 'to_origin' || v.state === 'to_destination') &&
         !!v.nextPos && this.canTraverseVehicleEdge(v,this.getTile(v.pos),this.getTile(v.nextPos));
-      if (!moving) v.stamina = advanceStamina(v.kind,v.stamina,dt,0,'plains',1);
+      if (!moving) Object.assign(v,restEndurance(v.kind,v,dt));
       if (!v.order || v.state === 'idle' || v.state === 'blocked') continue;
 
       if (v.state === 'loading') {
@@ -879,7 +880,7 @@ export class GameSimulation {
       const edgeCost = edgeTraversalCost(
         fromTile, toTile, v.kind, this.state.playerTechsUnlocked
       );
-      const speed = enduranceSpeeds(v.kind,v.stamina,edgeCost).free;
+      const speed = travelEnduranceSpeed(v.kind,v,v.cargoAmount>0,edgeCost);
       const proposed = Math.min(1,v.edgeProgress + speed*dt);
       const accepted = Math.max(v.edgeProgress,Math.min(proposed,limits.get(v.id) ?? Infinity));
       const delta = accepted-v.edgeProgress;
@@ -887,7 +888,7 @@ export class GameSimulation {
       v.actualSpeed = delta/dt;
       v.operating.physicalHexes+=delta;
       this.chargeOperating(v,'distance',delta*rates.perHex);
-      v.stamina = advanceStamina(v.kind,v.stamina,dt,delta,toTile.terrain,edgeCost,accepted < proposed-1e-12);
+      Object.assign(v,travelEndurance(v.kind,v,v.cargoAmount>0,dt,delta,toTile.terrain,edgeCost,accepted < proposed-1e-12));
 
       if (v.edgeProgress >= 1) {
         v.pos = { ...v.nextPos };
@@ -903,6 +904,7 @@ export class GameSimulation {
           if (!hexEquals(v.pos, target)) {
             this.routeVehicleTo(v, target, movingState);
           } else {
+            Object.assign(v,arrivalEndurance(v.kind,v));
             v.state = movingState === 'to_origin' ? 'loading' : 'unloading';
             v.stateTimer = this.getLoadTime(v, target) *
               (movingState === 'to_origin' ? 1 : SIM_CONFIG.UNLOAD_TIME_FACTOR);
@@ -1021,7 +1023,7 @@ export class GameSimulation {
         const pay=cargoPayment(cargo,l.units,usefulDistance,elapsed??0,urgencyBonus,bonus,elapsed===null);
         return {lotId:l.id,distance:usefulDistance,elapsed,retention:pay.retention,stationBonus:bonus,payout:pay.payout};
       });
-      const payout=this.options.legacyPayout?legacyPayout:preciseMoney(settlement.reduce((sum,l)=>sum+l.payout,0));
+      const payout=this.options.legacyPayout?legacyPayout:Math.round(settlement.reduce((sum,l)=>sum+l.payout,0));
       this.state.cargoHistory.push({vehicleId:vehicle.id,destination:{...vehicle.order.destination},
         deliveredAt:this.state.elapsedSeconds,lots:acceptedLots.map(l=>({...l,stationUsed:l.stationUsed||destTile?.building==='station'})),units,payout,
         settlement:this.options.legacyPayout?undefined:settlement});
@@ -1053,7 +1055,7 @@ export class GameSimulation {
 
       this.pushEvent(
         'delivery',
-        `+$${payout.toFixed(2)} (${units} ${cargoDef.label})`,
+        `+$${payout.toFixed(0)} (${units} ${cargoDef.label})`,
         vehicle.order.destination,
         payout,
         { vehicleId: vehicle.id, cargo, units }

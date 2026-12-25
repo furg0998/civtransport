@@ -2,7 +2,7 @@ import { CARGO_DEFS,CARGO_TIME_PROFILES,SIM_CONFIG } from './config.js';
 import type { ResourceKind } from './types.js';
 
 /** Integer microdollars per unit, multiplied by whole units before summing.
- * Fragmentation of identical lots cannot increase payment. UI displays cents. */
+ * Fragmentation of identical lots cannot increase payment. Settlement rounds once to whole dollars; raw per-unit values stay precise. */
 export const MONEY_SCALE=1_000_000;
 export const preciseMoney=(value:number)=>Math.round(value*MONEY_SCALE)/MONEY_SCALE;
 export function paymentRetention(cargo:ResourceKind,seconds:number,neutral=false):number {
@@ -20,4 +20,17 @@ export function cargoPayment(cargo:ResourceKind,units:number,distance:number,sec
   const unitMicros=Math.round(MONEY_SCALE*(def.basePayPerUnit+Math.max(1,distance)*def.distancePayPerUnitPerHex)*
     SIM_CONFIG.DELIVERY_PAYOUT_SCALE*urgency*stationBonus*retention);
   return {retention,unitPay:unitMicros/MONEY_SCALE,payout:unitMicros*units/MONEY_SCALE};
+}
+
+/** Cargo age and retained value are derived from original pickup, including
+ * station dwell. Unknown older inventory is excluded rather than guessed. */
+export function cargoTransitStatus(lots:readonly import('./types.js').CargoLot[],now:number) {
+  let knownUnits=0,retained=0,oldestSeconds=0,unknownUnits=0;
+  for(const lot of lots){
+    if(lot.pickedUpAt===null){unknownUnits+=lot.units;continue;}
+    const age=Math.max(0,now-lot.pickedUpAt);
+    knownUnits+=lot.units;retained+=lot.units*paymentRetention(lot.cargo,age);
+    oldestSeconds=Math.max(oldestSeconds,age);
+  }
+  return {retention:knownUnits?retained/knownUnits:null,oldestSeconds:knownUnits?oldestSeconds:null,unknownUnits};
 }

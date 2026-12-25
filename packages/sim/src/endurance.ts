@@ -28,3 +28,32 @@ export function advanceStamina(kind: VehicleKind, stamina: number, dt: number,
   const effort = free > sustainable ? (actual-sustainable)/(free-sustainable) : 0;
   return clampStamina(s-loss*Math.max(0,Math.min(1,effort)));
 }
+
+
+/** Recovery is latched: once started, travel stays sustainable until fully rested.
+ * Empty legs never spend stamina. A depleted loaded transporter can keep moving
+ * sustainably while recovering, rather than blocking a road. */
+export interface RecoveryState { stamina:number; recovering:boolean }
+export function restEndurance(kind:VehicleKind,state:RecoveryState,dt:number):RecoveryState {
+  const p=ENDURANCE_PROFILES[kind];
+  if(!p.endurance)return {stamina:1,recovering:false};
+  const stamina=clampStamina(state.stamina+dt/p.recoverySeconds);
+  return {stamina,recovering:stamina<1 && (state.recovering || dt>0)};
+}
+export const ARRIVAL_STAMINA_BONUS=.25;
+export function arrivalEndurance(kind:VehicleKind,state:RecoveryState):RecoveryState {
+  if(!ENDURANCE_PROFILES[kind].endurance)return {stamina:1,recovering:false};
+  const stamina=clampStamina(state.stamina+ARRIVAL_STAMINA_BONUS);
+  return {stamina,recovering:stamina<1};
+}
+export function travelEnduranceSpeed(kind:VehicleKind,state:RecoveryState,loaded:boolean,cost:number):number {
+  const speeds=enduranceSpeeds(kind,state.stamina,cost);
+  return !loaded || state.recovering || state.stamina<=1e-9 ? speeds.sustainable : speeds.free;
+}
+export function travelEndurance(kind:VehicleKind,state:RecoveryState,loaded:boolean,dt:number,distance:number,
+  terrain:TerrainType,cost:number,trafficLimited=false):RecoveryState {
+  if(!ENDURANCE_PROFILES[kind].endurance)return {stamina:1,recovering:false};
+  if(!loaded || state.recovering || state.stamina<=1e-9)return restEndurance(kind,state,dt);
+  const stamina=advanceStamina(kind,state.stamina,dt,distance,terrain,cost,trafficLimited);
+  return {stamina:stamina<=1e-9?0:stamina,recovering:stamina<=1e-9 || (stamina>state.stamina && stamina<1)};
+}

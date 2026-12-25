@@ -6,10 +6,10 @@ describe('06d operating ledger',()=>{
     const s=orderFixture('cobble'),v=buy(s,'ox_cart',FARM);
     s.state.playerMoney=1;s.step(12);
     expect(s.state.playerMoney).toBe(0);expect(v.totalUpkeepPaid).toBe(1);
-    expect(v.operating.upkeep).toMatchObject({assessed:3.2,paid:1,unpaid:2.2});
+    expect(v.operating.upkeep).toMatchObject({rawAssessed:3.2,assessed:3,paid:1,unpaid:2});
     expect(s.state.metrics.totalUpkeepSpent).toBe(1);
-    expect(companyFinancials(s.state).unpaid).toBe(2.2);
-    s.state.playerMoney=20;s.step(12);expect(s.state.playerMoney).toBe(16.8);expect(v.operating.upkeep.unpaid).toBe(2.2);
+    expect(companyFinancials(s.state).unpaid).toBe(2);
+    s.state.playerMoney=20;s.step(12);expect(s.state.playerMoney).toBe(17);expect(v.operating.upkeep.unpaid).toBe(2);
   });
   it('per-distance and time includes return and idle; fixed-step partitions identical',()=>{
     const run=(partition:number)=>{
@@ -18,7 +18,9 @@ describe('06d operating ledger',()=>{
       const v=buy(s,'donkey',FARM);order(s,v,FARM,A,'food',true);
       for(let i=0;i<1200;i+=partition)s.step(.025*partition);
       expect(v.operating.physicalHexes).toBeGreaterThan(2);
-      expect(v.operating.distance.assessed).toBeCloseTo(v.operating.physicalHexes*.7,5);
+      expect(v.operating.distance.rawAssessed).toBeCloseTo(v.operating.physicalHexes*.7,5);
+      expect(v.operating.distance.assessed).toBe(Math.round(v.operating.physicalHexes*.7));
+      expect(Number.isInteger(s.state.playerMoney)).toBe(true);
       expect(v.operating.time.assessed).toBeCloseTo(3,5);
       const f=companyFinancials(s.state);
       expect(s.state.playerMoney-opening).toBeCloseTo(f.netCashChange-before,5);

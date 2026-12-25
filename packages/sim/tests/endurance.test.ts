@@ -1,5 +1,5 @@
 import { describe,it,expect } from 'vitest';
-import { advanceStamina,enduranceSpeeds,edgeTraversalCost,TERRAIN_FATIGUE,ENDURANCE_PROFILES, hexKey } from '../src/index.js';
+import { advanceStamina,enduranceSpeeds,travelEndurance,travelEnduranceSpeed,arrivalEndurance,edgeTraversalCost,TERRAIN_FATIGUE,ENDURANCE_PROFILES, hexKey } from '../src/index.js';
 import { orderFixture, buy, order, until, A, B, makeTile } from './orderFixtures.js';
 
 describe('06a endurance',()=>{
@@ -42,6 +42,29 @@ describe('06a endurance',()=>{
       return s.state.elapsedSeconds;
     };
     expect(run('hills')).toBeGreaterThan(0);expect(run('plains')).toBeGreaterThan(0);
+  });
+  it('empty travel recovers, loaded recovery is latched, and actual arrival grants 25 percentage points once',()=>{
+    let state={stamina:.1,recovering:false};
+    state=travelEndurance('runner',state,false,3,1,'hills',1);
+    expect(state.stamina).toBeCloseTo(.6);expect(state.recovering).toBe(true);
+    expect(travelEnduranceSpeed('runner',state,true,1)).toBe(enduranceSpeeds('runner',.6,1).sustainable);
+    state=travelEndurance('runner',state,true,3,1,'hills',1);
+    expect(state).toEqual({stamina:1,recovering:false});
+    expect(travelEnduranceSpeed('runner',state,true,1)).toBe(enduranceSpeeds('runner',1,1).free);
+    expect(arrivalEndurance('runner',{stamina:.2,recovering:false})).toEqual({stamina:.45,recovering:true});
+    const sim=orderFixture(),v=buy(sim,'runner',A);
+    order(sim,v,A,B,'mail',true);until(sim,()=>v.cargoAmount>0);
+    let previous=v.stamina;
+    while(v.state==='to_destination'){previous=v.stamina;sim.step(.025);}
+    expect(v.state).toBe('unloading');expect(v.stamina).toBeCloseTo(Math.min(1,previous-v.actualSpeed*.025/4+.25),6);
+    const atArrival=v.stamina;
+    order(sim,v,A,B,'mail',true);
+    expect(v.stamina).toBe(atArrival);
+    until(sim,()=>v.cargoAmount===0);
+    const beforeReturn=v.stamina;sim.step(.5);
+    expect(v.stamina).toBeGreaterThanOrEqual(beforeReturn);
+    until(sim,()=>v.state==='loading');
+    expect(v.stamina).toBe(1);expect(v.recovering).toBe(false);
   });
   it('fixed-step order and waiting recovery are deterministic',()=>{
     const run=(partition:number,reverse:boolean)=>{

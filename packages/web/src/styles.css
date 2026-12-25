@@ -910,3 +910,7 @@ body,
 .economics-dialog table {border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;white-space:nowrap;}
 .economics-dialog th,.economics-dialog td {text-align:right;border-bottom:1px solid #43505b;padding:6px;}
 .economics-dialog th:first-child {text-align:left;}
+
+.econ-metrics { display:flex; flex-wrap:wrap; gap:5px 12px; margin:5px 0; }
+.econ-metric { display:inline-flex; gap:5px; align-items:center; white-space:nowrap; font-variant-numeric:tabular-nums; }
+.econ-note summary { cursor:pointer; }

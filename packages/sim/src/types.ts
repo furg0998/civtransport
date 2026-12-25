@@ -130,6 +130,7 @@ export interface Vehicle {
   pos: HexCoord;
   nextPos: HexCoord | null;
   stamina: number; // normalized biological endurance; constant profiles stay full
+  recovering: boolean; // latched until fully rested
   actualSpeed: number; // accepted logical hexes per simulation second
   edgeProgress: number; // 0..1 along current edge
   facingDir: number; // 0..5

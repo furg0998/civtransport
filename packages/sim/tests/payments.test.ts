@@ -1,5 +1,5 @@
 import {describe,it,expect} from 'vitest';
-import {CARGO_TIME_PROFILES,CARGO_DEFS,cargoPayment,paymentRetention,preciseMoney,SIM_CONFIG} from '../src/index.js';
+import {CARGO_TIME_PROFILES,CARGO_DEFS,cargoPayment,paymentRetention,cargoTransitStatus,preciseMoney,SIM_CONFIG} from '../src/index.js';
 import {orderFixture,buy,order,until,FARM,A,RELAY} from './orderFixtures.js';
 
 describe('06c shared payment curves',()=>{
@@ -26,6 +26,17 @@ describe('06c shared payment curves',()=>{
     expect(preciseMoney(sum)).toBe(whole.payout);
     expect(cargoPayment('food',10,10,50).payout).toBeLessThan(cargoPayment('food',10,10,27).payout);
   });
+  it('cargo transit status counts age from original pickup and handles unknown legacy stock',()=>{
+    const s=orderFixture(),v=buy(s,'donkey',FARM);
+    order(s,v,FARM,RELAY,'food');
+    until(s,()=>v.cargoAmount>0);
+    const first=cargoTransitStatus(v.cargoLots,s.state.elapsedSeconds);
+    expect(first.retention).toBe(1);expect(first.oldestSeconds).toBe(0);
+    const later=cargoTransitStatus(v.cargoLots,s.state.elapsedSeconds+100);
+    expect(later.oldestSeconds).toBe(100);expect(later.retention).toBeLessThan(1);
+    const unknown=cargoTransitStatus(v.cargoLots.map(l=>({...l,pickedUpAt:null})),s.state.elapsedSeconds);
+    expect(unknown.retention).toBeNull();expect(unknown.unknownUnits).toBe(v.cargoAmount);
+  });
   it('real relay uses original distance and age, station bonus once, same city benefits',()=>{
     const run=(dwell:number,relay:boolean)=>{
       const s=orderFixture();s.state.playerTechsUnlocked.push('waystation_network');
@@ -35,7 +46,7 @@ describe('06c shared payment curves',()=>{
         const w=buy(s,'donkey',RELAY);order(s,w,RELAY,A,'food');until(s,()=>w.state==='idle');}
       const rec=s.state.cargoHistory[0];expect(rec.settlement![0].distance).toBe(1);
       expect(rec.settlement![0].stationBonus).toBe(relay?1.2:1);
-      expect(rec.payout).toBe(rec.settlement![0].payout);
+      expect(rec.payout).toBe(Math.round(rec.settlement![0].payout));
       return {rec,units:s.state.cities[0].totalDeliveriesReceived};
     };
     const direct=run(0,false),quick=run(0,true),late=run(48,true);

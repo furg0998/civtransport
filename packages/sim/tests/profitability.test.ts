@@ -5,9 +5,9 @@ describe('06e shared illustrative estimator',()=>{
   it('uses actual capacity, payment retention, roundtrip and prorated upkeep at 2,10,25',()=>{
     for(const distance of [2,10,25]){
       const r=estimateRoundTrip({...base,techs:[],distance})!;
-      expect(r.units).toBe(1);expect(r.revenue).toBe(cargoPayment('stone',1,distance,r.loadedSeconds).payout);
+      expect(r.units).toBe(1);expect(r.revenue).toBe(Math.round(cargoPayment('stone',1,distance,r.loadedSeconds).payout));
       expect(r.cycleSeconds).toBeGreaterThan(r.loadedSeconds+r.returnSeconds);
-      expect(r.costs).toBeCloseTo(monthlyUpkeep('runner',[])*r.cycleSeconds/12,5);
+      expect(r.costs).toBe(Math.round(monthlyUpkeep('runner',[])*r.cycleSeconds/12));
       expect(r.profitPerMinute).toBeCloseTo(r.profit/r.cycleSeconds*60);
     }
     expect(estimateRoundTrip({...base,cargo:'mail',techs:[]})!.units).toBe(4);

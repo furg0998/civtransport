@@ -11,6 +11,6 @@ describe('06e economic chart data',()=>{
   });
   it('includes negative chart values, zero line and unavailable labels',()=>{
     const html=economicsChart([2,10,25],[{label:'Runner',color:'#abc',values:[-2,1,2]},{label:'Ox',color:'#def',values:[null,null,null]}],'Profit','hexes');
-    expect(html).toContain('-2.00');expect(html).toContain('stroke-dasharray');expect(html).toContain('Ox (unavailable)');
+    expect(html).toContain('>-2<');expect(html).toContain('stroke-dasharray');expect(html).toContain('Ox (unavailable)');
   });
 });

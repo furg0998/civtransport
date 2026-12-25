@@ -46,8 +46,8 @@ try{
   r.resize();r.camera={x:-55,y:-30,zoom:3.2};
   for(let i=0;i<100&&!r.tileArt.ready;i++)await new Promise(r=>setTimeout(r,30));
   assert(r.tileArt.ready&&r.transportArt.ready&&r.buildingArt.ready);
-  const render=async(name,selected=null)=>{
-    r.render(sim.state.elapsedSeconds,0,{...overlay,selectedVehicleId:selected});
+  const render=async(name,selected=null,showTransportBars=false)=>{
+    r.render(sim.state.elapsedSeconds,0,{...overlay,selectedVehicleId:selected,showTransportBars});
     assert.equal(r.stats.art.pixelTransporters,2);
     await writeFile(resolve(out,name+'.jpg'),canvas.toBuffer('image/jpeg',83));
   };
@@ -56,6 +56,7 @@ try{
   assert(food.cargoKind==='food'&&wood.cargoKind==='wood');
   assert.equal(sim.state.metrics.totalRevenue,0);
   await render('01-concurrent');
+  await render('05-transport-bars',null,true);
   await render('02-food-selected',food.id);
   await render('03-wood-selected',wood.id);
   until(sim,()=>food.tripsCompleted===1&&wood.tripsCompleted>=1);

@@ -85,7 +85,7 @@ describe('05 established civilisation rules', () => {
     expect(p.kind).toBe('house');
     expect(p.progressMonths).toBe(0);
     expect(s.getTile(p.targetCoord)!.building).toBe('none');
-    expect(s.state.playerMoney).toBeCloseTo(before - VEHICLE_DEFS.donkey.upkeepPerMonth);
+    expect(s.state.playerMoney).toBeCloseTo(before - Math.round(VEHICLE_DEFS.donkey.upkeepPerMonth));
     expect(s.buildStation(p.targetCoord).ok).toBe(false);
     expect(c.activeProject).toBe(p);
     order(s,v,wood,A,'wood',true);
@@ -204,7 +204,9 @@ describe('05 prototype assumptions (not final balancing)', () => {
     const cash=s.state.playerMoney;
     s.simulateMonths(1);
     const total=vs.reduce((acc,v)=>{
-      const upkeep=VEHICLE_DEFS[v.kind].upkeepPerMonth*C.UPKEEP_SCALE;
+      const raw=VEHICLE_DEFS[v.kind].upkeepPerMonth*C.UPKEEP_SCALE;
+      const upkeep=Math.round(raw);
+      expect(v.operating.upkeep.rawAssessed).toBeCloseTo(raw);
       expect(v.totalUpkeepPaid).toBeCloseTo(upkeep);
       return acc+upkeep;
     },0);
