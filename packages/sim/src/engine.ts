@@ -956,7 +956,7 @@ export class GameSimulation {
       this.state.metrics.totalRevenue += payout;
 
       destCity.totalDeliveriesReceived += units;
-      // 2 civilisation wealth per 100 cargo delivered (per outline 03)
+      // Prototype destination-only contribution; outline 03 value/split are provisional.
       const civWealthGain =
         (units / 100) * SIM_CONFIG.CITY_WEALTH_PER_100_CARGO * SIM_CONFIG.CITY_WEALTH_DELIVERY_MULT;
       destCity.wealth += civWealthGain;
@@ -1084,11 +1084,13 @@ export class GameSimulation {
       city.foodLastSurplus = surplus;
 
       if (surplus >= 0) {
-        // +2 months resilience per uninterrupted surplus year
-        city.foodResilienceMonths = Math.min(
-          city.foodResilienceCap,
-          city.foodResilienceMonths + SIM_CONFIG.RESILIENCE_PER_SURPLUS_YEAR / 12
-        );
+        // Exact sufficiency is not a surplus: neither bank nor consume resilience.
+        if (surplus > 0) {
+          city.foodResilienceMonths = Math.min(
+            city.foodResilienceCap,
+            city.foodResilienceMonths + SIM_CONFIG.RESILIENCE_PER_SURPLUS_YEAR / SIM_CONFIG.MONTHS_PER_YEAR
+          );
+        }
         if (city.population < city.housingCapacity) {
           const growth =
             SIM_CONFIG.POP_GROWTH_BASE +
@@ -1103,7 +1105,7 @@ export class GameSimulation {
         }
       } else {
         // Shortage consumes food resilience first before hurting population
-        const severity = Math.min(1.0, Math.abs(surplus) / Math.max(1, city.foodDemand));
+        const severity = Math.min(1.0, Math.abs(surplus) / Math.max(SIM_CONFIG.MIN_SHORTAGE_DEMAND, city.foodDemand));
         city.foodResilienceMonths = Math.max(0, city.foodResilienceMonths - severity);
         if (city.foodResilienceMonths <= 0) {
           city.population = Math.max(
@@ -1168,7 +1170,7 @@ export class GameSimulation {
         }
       } else if (
         city.houseCount >= SIM_CONFIG.WORKSHOP_MIN_HOUSES &&
-        city.workshopCount < Math.floor(city.houseCount / 2) &&
+        city.workshopCount < Math.floor(city.houseCount / SIM_CONFIG.HOUSES_PER_WORKSHOP) &&
         city.wealth >= SIM_CONFIG.WORKSHOP_PROJECT_WEALTH
       ) {
         const site = this.findCityExpansionSite(city);
@@ -1242,7 +1244,7 @@ export class GameSimulation {
     }
     const fulfillment = totalQuota > 0 ? Math.min(1, totalDelivered / totalQuota) : 0;
     // Delivering full quota doubles construction speed (e.g. 12 months -> 6 months)
-    const monthlyProgress = (1 + fulfillment) * techSpeedMult;
+    const monthlyProgress = (1 + fulfillment * SIM_CONFIG.PROJECT_MATERIAL_SPEED_BONUS) * techSpeedMult;
     proj.progressMonths += monthlyProgress;
 
     if (proj.progressMonths >= proj.totalMonths) {
@@ -1254,6 +1256,10 @@ export class GameSimulation {
   private completeCityProject(city: City, proj: ConstructionProject): void {
     const tile = this.getTile(proj.targetCoord);
     if (!tile) return;
+    if (this.isForeignTerritory(proj.targetCoord, city)) {
+      this.pushEvent('info', `${city.name} stopped construction: site is now in foreign territory`, proj.targetCoord);
+      return;
+    }
 
     if (proj.kind === 'house') {
       if (tile.building === 'none') {
@@ -1284,7 +1290,7 @@ export class GameSimulation {
         this.pushEvent('construction', `New farm established near ${city.name}`, proj.targetCoord);
       }
     } else if (proj.kind === 'public_road' && proj.roadFromCoord) {
-      this.connectHexes(proj.roadFromCoord, proj.targetCoord, true);
+      if (!this.connectHexes(proj.roadFromCoord, proj.targetCoord, true).ok) return;
       this.pushEvent('construction', `${city.name} extended public road`, proj.targetCoord);
     }
   }
@@ -1378,7 +1384,8 @@ export class GameSimulation {
           tile.cityId === null &&
           TERRAIN_DEFS[tile.terrain].buildableForCity &&
           hexDistance(n, city.center) <= SIM_CONFIG.CITY_EXPANSION_RADIUS &&
-          !this.isForeignTerritory(n, city)
+          !this.isForeignTerritory(n, city) &&
+          !this.isReservedByCityProject(n)
         ) {
           candidates.push(n);
         }
@@ -1456,7 +1463,9 @@ export class GameSimulation {
         nt &&
         nt.building === 'none' &&
         nt.cityId === null &&
-        TERRAIN_DEFS[nt.terrain].buildableForCity
+        TERRAIN_DEFS[nt.terrain].buildableForCity &&
+        !this.state.cities.some(c => hexDistance(n, c.center) <= SIM_CONFIG.TERRITORY_RADIUS) &&
+        !this.isReservedByCityProject(n)
       ) {
         nt.building = 'house';
         nt.cityId = newId;
@@ -1509,6 +1518,7 @@ export class GameSimulation {
         continue;
       }
       const coord = { q: tile.q, r: tile.r };
+      if (this.isReservedByCityProject(coord)) continue;
 
       // Keep comfortable spacing from existing cities
       let minDist = Infinity;

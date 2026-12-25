@@ -69,6 +69,8 @@ export const SIM_CONFIG = {
   // ─── City economy ──────────────────────────────────────────────────
   DEFAULT_RESILIENCE_CAP: 6,
   RESILIENCE_PER_SURPLUS_YEAR: 2,
+  /** Prototype denominator floor for proportional shortage severity. */
+  MIN_SHORTAGE_DEMAND: 1,
   /** Months of stored food needed before a growth bonus kicks in. */
   RESILIENCE_GROWTH_THRESHOLD: 2,
   FOOD_BASE_PRODUCTION: 9.5,
@@ -98,6 +100,9 @@ export const SIM_CONFIG = {
   HOUSE_PROJECT_MONTHS: 12,
   HOUSE_PROJECT_WOOD: 24,
   WORKSHOP_MIN_HOUSES: 3,
+  HOUSES_PER_WORKSHOP: 2,
+  /** Full quota adds this fraction of base construction speed (prototype). */
+  PROJECT_MATERIAL_SPEED_BONUS: 1,
   WORKSHOP_PROJECT_WEALTH: 48,
   WORKSHOP_PROJECT_MONTHS: 18,
   WORKSHOP_PROJECT_WOOD: 24,
