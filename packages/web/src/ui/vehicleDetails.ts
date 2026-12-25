@@ -1,4 +1,4 @@
-import { CARGO_DEFS, type GameSimulation, type HexCoord, type Vehicle, type VehicleState } from '@civtransport/sim';
+import { CARGO_DEFS, operatingTotals, type GameSimulation, type HexCoord, type Vehicle, type VehicleState } from '@civtransport/sim';
 
 const stateLabels: Record<VehicleState, string> = {
   idle: 'Idle', to_origin: 'Travelling to pickup', loading: 'Loading / waiting for cargo',
@@ -33,6 +33,7 @@ export function vehicleDetails(sim: GameSimulation, v: Vehicle) {
     loadedFrom: v.cargoAmount > 0 && v.cargoOrigin && v.order &&
       (v.cargoOrigin.q !== v.order.origin.q || v.cargoOrigin.r !== v.order.origin.r)
       ? describeOrderLocation(sim, v.cargoOrigin) : null,
+    financials: operatingTotals(v),
     stamina: Math.round(v.stamina*100), speed: v.actualSpeed.toFixed(2),
     trips: v.tripsCompleted, earned: v.totalEarned,
   };

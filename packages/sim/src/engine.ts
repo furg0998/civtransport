@@ -38,6 +38,7 @@ import type {
   VehicleKind,
   VehicleOrder,
 } from './types.js';
+import { monthlyUpkeep, newOperatingCosts, operatingRates, type OperatingRateOverrides, type CostCategory } from './operatingCosts.js';
 import { cargoPayment, preciseMoney } from './payments.js';
 import { lotUnits, newCargoLot, withdrawLots, sortLots } from './cargoLots.js';
 import { cargoCapacity, nominalCapacity } from './capacity.js';
@@ -57,7 +58,7 @@ export interface RoadRoutePreview extends ActionResult {
   tiles: Map<string, HexTile>;
 }
 
-export interface SimulationOptions { neutralWeights?: boolean; legacyPayout?: boolean }
+export interface SimulationOptions { neutralWeights?: boolean; legacyPayout?: boolean; operatingCosts?: OperatingRateOverrides }
 
 export class GameSimulation {
   public state: SimState;
@@ -91,6 +92,10 @@ export class GameSimulation {
         totalInfrastructureSpent: 0,
         totalVehicleSpent: 0,
         totalUpkeepSpent: 0,
+        totalOperatingAssessed: 0,
+        totalOperatingPaid: 0,
+        totalOperatingUnpaid: 0,
+        totalResearchSpent: 0,
       },
       recentEvents: [],
       stationCargoLots: {},
@@ -494,6 +499,7 @@ export class GameSimulation {
       tripsCompleted: 0,
       totalEarned: 0,
       totalUpkeepPaid: 0,
+      operating: newOperatingCosts(),
       purchaseCost: def.cost,
     };
     this.state.vehicles.push(vehicle);
@@ -589,6 +595,7 @@ export class GameSimulation {
       return { ok: false, reason: `Need $${def.cost}`, cost: def.cost };
     }
     this.state.playerMoney -= def.cost;
+    this.state.metrics.totalResearchSpent += def.cost;
     this.state.playerTechsUnlocked.push(techId);
     this.pushEvent('tech', `Unlocked Transport Tech: ${def.name}`);
     this.repathBlockedVehicles();
@@ -604,6 +611,7 @@ export class GameSimulation {
       return { ok: false, reason: `Need $${cost} to sponsor research`, cost };
     }
     this.state.playerMoney -= cost;
+    this.state.metrics.totalResearchSpent += cost;
     this.state.civResearchPoints += SIM_CONFIG.SPONSOR_CIV_TECH_POINTS;
     this.checkCivTechCompletion();
     return { ok: true, cost };
@@ -763,10 +771,33 @@ export class GameSimulation {
     return t;
   }
 
+  /** Aggregate ledger; per-tick expenses do not create unbounded events. */
+  private chargeOperating(v:Vehicle,category:CostCategory,raw:number):void {
+    if(raw<=0)return;
+    const a=v.operating[category], m=this.state.metrics;
+    a.rawAssessed+=raw;
+    const assessed=preciseMoney(preciseMoney(a.rawAssessed)-a.assessed);
+    if(assessed<=0)return;
+    const paid=preciseMoney(Math.max(0,Math.min(this.state.playerMoney,assessed)));
+    const unpaid=preciseMoney(assessed-paid);
+    this.state.playerMoney=preciseMoney(Math.max(0,this.state.playerMoney-paid));
+    a.assessed=preciseMoney(a.assessed+assessed);a.paid=preciseMoney(a.paid+paid);a.unpaid=preciseMoney(a.unpaid+unpaid);
+    m.totalOperatingAssessed=preciseMoney(m.totalOperatingAssessed+assessed);
+    m.totalOperatingPaid=preciseMoney(m.totalOperatingPaid+paid);
+    m.totalOperatingUnpaid=preciseMoney(m.totalOperatingUnpaid+unpaid);
+    if(category==='upkeep'){
+      v.totalUpkeepPaid=a.paid;
+      m.totalUpkeepSpent=preciseMoney(m.totalUpkeepSpent+paid);
+    }
+  }
+
   private stepVehicles(dt: number): void {
     const limits = this.followingLimits();
     for (const v of [...this.state.vehicles].sort((a,b)=>Number(a.id.slice(2))-Number(b.id.slice(2)))) {
       v.actualSpeed = 0;
+      const rates=operatingRates(v.kind,this.options.operatingCosts);
+      v.operating.seconds+=dt;
+      this.chargeOperating(v,'time',dt*rates.perSecond);
       const moving = !!v.order && (v.state === 'to_origin' || v.state === 'to_destination') &&
         !!v.nextPos && this.canTraverseVehicleEdge(v,this.getTile(v.pos),this.getTile(v.nextPos));
       if (!moving) v.stamina = advanceStamina(v.kind,v.stamina,dt,0,'plains',1);
@@ -854,6 +885,8 @@ export class GameSimulation {
       const delta = accepted-v.edgeProgress;
       v.edgeProgress = accepted;
       v.actualSpeed = delta/dt;
+      v.operating.physicalHexes+=delta;
+      this.chargeOperating(v,'distance',delta*rates.perHex);
       v.stamina = advanceStamina(v.kind,v.stamina,dt,delta,toTile.terrain,edgeCost,accepted < proposed-1e-12);
 
       if (v.edgeProgress >= 1) {
@@ -993,7 +1026,7 @@ export class GameSimulation {
         deliveredAt:this.state.elapsedSeconds,lots:acceptedLots.map(l=>({...l,stationUsed:l.stationUsed||destTile?.building==='station'})),units,payout,
         settlement:this.options.legacyPayout?undefined:settlement});
       if(this.state.cargoHistory.length>SIM_CONFIG.MAX_CARGO_DELIVERY_HISTORY)this.state.cargoHistory.shift();
-      this.state.playerMoney += payout;
+      this.state.playerMoney = preciseMoney(this.state.playerMoney+payout);
       vehicle.totalEarned = preciseMoney(vehicle.totalEarned+payout);
       vehicle.tripsCompleted += 1;
       this.state.metrics.totalDeliveries += 1;
@@ -1082,15 +1115,8 @@ export class GameSimulation {
     }
 
     // 2. Vehicle monthly upkeep
-    const cartUpkeepMult = this.hasPlayerTech('reinforced_axles')
-      ? SIM_CONFIG.REINFORCED_AXLES_CART_UPKEEP_MULT
-      : 1.0;
-    for (const v of this.state.vehicles) {
-      let upkeep = VEHICLE_DEFS[v.kind].upkeepPerMonth * SIM_CONFIG.UPKEEP_SCALE;
-      if (v.kind === 'horse_cart') upkeep *= cartUpkeepMult;
-      this.state.playerMoney = Math.max(0, this.state.playerMoney - upkeep);
-      v.totalUpkeepPaid += upkeep;
-      this.state.metrics.totalUpkeepSpent += upkeep;
+    for (const v of [...this.state.vehicles].sort((a,b)=>Number(a.id.slice(2))-Number(b.id.slice(2)))) {
+      this.chargeOperating(v,'upkeep',monthlyUpkeep(v.kind,this.state.playerTechsUnlocked));
     }
 
     // 3. City simulation

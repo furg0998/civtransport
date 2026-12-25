@@ -554,3 +554,9 @@ export const CARGO_TIME_PROFILES: Record<ResourceKind,{grace:number;halfLife:num
   wood:{grace:36,halfLife:120,floor:.70},
   stone:{grace:60,halfLife:240,floor:.85},
 };
+
+/** Optional additional expenses; default zero preserves monthly upkeep balance. */
+export const EXTRA_OPERATING_COSTS: Record<VehicleKind,{perHex:number;perSecond:number}> = {
+  runner:{perHex:0,perSecond:0},donkey:{perHex:0,perSecond:0},horse:{perHex:0,perSecond:0},
+  horse_cart:{perHex:0,perSecond:0},ox_cart:{perHex:0,perSecond:0},
+};

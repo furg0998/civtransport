@@ -1129,6 +1129,10 @@ export class AppController {
           ${details.loadedFrom ? `<div class="stat-row"><span>Loaded from</span><strong>${details.loadedFrom}</strong></div>` : ''}
           <div class="stat-row"><span>Stamina / Speed</span><strong>${details.stamina}% / ${details.speed} hex/s</strong></div>
           <div class="stat-row"><span>Trips / Earned</span><strong>${details.trips} / $${details.earned.toFixed(2)}</strong></div>
+          <div class="stat-row"><span>Running costs</span><strong>$${details.financials.assessed.toFixed(2)}</strong></div>
+          <div class="stat-row"><span>Operating profit</span><strong>$${details.financials.profit.toFixed(2)}</strong></div>
+          ${details.financials.unpaid>0?`<div class="stat-row"><span>Unpaid costs (not debt)</span><strong>$${details.financials.unpaid.toFixed(2)}</strong></div>`:''}
+          <div class="stat-row"><span>Purchase (capital)</span><strong>$${details.financials.purchase.toFixed(2)}</strong></div>
           ${details.blockedReason ? `<div class="vehicle-blocked" role="status">${details.blockedReason}</div>` : ''}
         </div>
         <div class="context-actions">

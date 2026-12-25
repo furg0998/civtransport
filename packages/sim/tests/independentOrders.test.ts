@@ -49,7 +49,7 @@ describe('individual transporter orders and accounting',()=>{
     const fSnapshot=structuredClone(food);
     until(s,()=>wood.tripsCompleted===2);
     // Monthly upkeep may change, but one-time order, load, payment and position must not.
-    expect({...food,totalUpkeepPaid:0}).toEqual({...fSnapshot,totalUpkeepPaid:0});
+    expect({...food,totalUpkeepPaid:0,operating:null}).toEqual({...fSnapshot,totalUpkeepPaid:0,operating:null});
     expect(s.state.metrics.totalDeliveries).toBe(3);
     expect(events(s).filter(e=>e.transport?.vehicleId===food.id)).toHaveLength(1);
   });
