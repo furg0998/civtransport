@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { CARGO_DEFS, SIM_CONFIG, VEHICLE_DEFS, edgeTraversalCost, hexEquals, directionBetween, oppositeDir, type ResourceKind, type VehicleKind } from '../src/index.js';
-import { A,B,FARM,WOOD,MID,HOUSE,RELAY,APPROACH,ADJACENT_STATION,orderFixture,buy,order,until } from './orderFixtures.js';
+import { A,B,FARM,WOOD,MID,HOUSE,RELAY,APPROACH,ADJACENT_STATION,orderFixture as fixture,buy,order,until } from './orderFixtures.js';
 
+const orderFixture=(surface:'trail'|'dirt'|'cobble'='dirt')=>fixture(surface,{legacyPayout:true});
 const events=(s:ReturnType<typeof orderFixture>)=>s.state.recentEvents.filter(e=>e.kind==='delivery');
 const proceeds=(cargo:ResourceKind,units:number,distance=1,bonus=1)=>Math.round(units*
   (CARGO_DEFS[cargo].basePayPerUnit+distance*CARGO_DEFS[cargo].distancePayPerUnitPerHex)*

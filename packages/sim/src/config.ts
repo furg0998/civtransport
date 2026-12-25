@@ -546,3 +546,11 @@ export const TERRAIN_FATIGUE: Record<TerrainType,number> = {
 /** Abstract cargo weight units; independent of stamina and station storage. */
 export const CARGO_WEIGHTS: Record<ResourceKind,number> = {mail:1,food:2,wood:3,stone:4};
 export const VEHICLE_WEIGHT_LIMITS: Record<VehicleKind,number> = {runner:4,donkey:20,horse:24,horse_cart:84,ox_cart:180};
+
+/** Experimental payment retention profiles in simulation seconds. */
+export const CARGO_TIME_PROFILES: Record<ResourceKind,{grace:number;halfLife:number;floor:number}> = {
+  mail:{grace:6,halfLife:12,floor:.05},
+  food:{grace:12,halfLife:24,floor:.10},
+  wood:{grace:36,halfLife:120,floor:.70},
+  stone:{grace:60,halfLife:240,floor:.85},
+};

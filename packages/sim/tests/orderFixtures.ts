@@ -1,4 +1,4 @@
-import { GameSimulation, hexKey, type City, type HexCoord, type HexTile, type ResourceKind, type Vehicle, type VehicleKind, type RoadSurface } from '../src/index.js';
+import { GameSimulation, hexKey, type City, type HexCoord, type HexTile, type ResourceKind, type Vehicle, type VehicleKind, type RoadSurface, type SimulationOptions } from '../src/index.js';
 
 export const A={q:0,r:0}, B={q:2,r:0}, FARM={q:-1,r:0}, WOOD={q:3,r:0},
   MID={q:1,r:0}, HOUSE={q:0,r:-1}, RELAY={q:-2,r:0}, APPROACH={q:0,r:1}, ADJACENT_STATION={q:1,r:-1};
@@ -8,8 +8,8 @@ export function makeTile(coord:HexCoord,building:HexTile['building']='none',city
     stockpile:{food:0,wood:0,stone:0,mail:0},productionRate:{},decorSeed:42};
 }
 
-export function orderFixture(surface:'trail'|'dirt'|'cobble'='dirt') {
-  const s=new GameSimulation(42),template=s.state.cities[0];
+export function orderFixture(surface:'trail'|'dirt'|'cobble'='dirt',options:SimulationOptions={}) {
+  const s=new GameSimulation(42,undefined,options),template=s.state.cities[0];
   const city=(id:string,name:string,center:HexCoord,tiles:HexCoord[]):City=>({
     ...structuredClone(template),id,name,center:{...center},tiles:tiles.map(t=>({...t})),wealth:0,
     population:20,housingCapacity:34,foodLastSurplus:5,foodDeliveredThisMonth:0,totalDeliveriesReceived:0,

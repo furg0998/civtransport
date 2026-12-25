@@ -105,6 +105,8 @@ export interface CargoDelivery {
   lots: CargoLot[];
   units: number;
   payout: number;
+  /** Per-lot settlement calculation; legacy comparator records rounded total only. */
+  settlement?: {lotId:string;distance:number;elapsed:number|null;retention:number;stationBonus:number;payout:number}[];
 }
 
 export interface Vehicle {

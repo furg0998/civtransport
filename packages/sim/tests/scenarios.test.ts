@@ -133,7 +133,7 @@ describe('Branch 2: Simulation Variables, Economy & Tech Tree Scenarios', () => 
     const results: Record<string, { trips: number; revenue: number; net: number }> = {};
 
     for (const kind of kinds) {
-      const sim = new GameSimulation(42,DEFAULT_MAP_RADIUS,{neutralWeights:true});
+      const sim = new GameSimulation(42,DEFAULT_MAP_RADIUS,{neutralWeights:true,legacyPayout:true});
       // Connect Capital (0,0) -> Farm (-3,1) over plains
       buildPath(sim, [
         { q: 0, r: 0 },

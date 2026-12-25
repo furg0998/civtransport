@@ -38,6 +38,7 @@ import type {
   VehicleKind,
   VehicleOrder,
 } from './types.js';
+import { cargoPayment, preciseMoney } from './payments.js';
 import { lotUnits, newCargoLot, withdrawLots, sortLots } from './cargoLots.js';
 import { cargoCapacity, nominalCapacity } from './capacity.js';
 import { advanceStamina, enduranceSpeeds } from './endurance.js';
@@ -56,7 +57,7 @@ export interface RoadRoutePreview extends ActionResult {
   tiles: Map<string, HexTile>;
 }
 
-export interface SimulationOptions { neutralWeights?: boolean }
+export interface SimulationOptions { neutralWeights?: boolean; legacyPayout?: boolean }
 
 export class GameSimulation {
   public state: SimState;
@@ -975,22 +976,29 @@ export class GameSimulation {
 
     // Apply delivery to destination city, or stage cargo at a relay station (payout only on city delivery)
     if (destCity) {
-      const payout = Math.round(
-        units * (cargoDef.basePayPerUnit + dist * cargoDef.distancePayPerUnitPerHex) *
-          SIM_CONFIG.DELIVERY_PAYOUT_SCALE *
-          urgencyBonus *
-          stationBonus
-      );
-
+      const legacyPayout = Math.round(units * (cargoDef.basePayPerUnit + dist * cargoDef.distancePayPerUnitPerHex) *
+          SIM_CONFIG.DELIVERY_PAYOUT_SCALE * urgencyBonus * stationBonus);
+      const settlement=acceptedLots.map(l=>{
+        const usefulDistance=Math.max(1,hexDistance(l.source??actualOrigin,vehicle.order!.destination));
+        // Legacy scalar stock has unknown age. Retain neutral time multiplier,
+        // use explicit legacy source fallback; history never claims a known age.
+        const elapsed=l.pickedUpAt===null?null:Math.max(0,this.state.elapsedSeconds-l.pickedUpAt);
+        const bonus=this.hasPlayerTech('waystation_network')&&(l.stationUsed||destTile?.building==='station')
+          ? SIM_CONFIG.WAYSTATION_PAYOUT_MULT:1;
+        const pay=cargoPayment(cargo,l.units,usefulDistance,elapsed??0,urgencyBonus,bonus,elapsed===null);
+        return {lotId:l.id,distance:usefulDistance,elapsed,retention:pay.retention,stationBonus:bonus,payout:pay.payout};
+      });
+      const payout=this.options.legacyPayout?legacyPayout:preciseMoney(settlement.reduce((sum,l)=>sum+l.payout,0));
       this.state.cargoHistory.push({vehicleId:vehicle.id,destination:{...vehicle.order.destination},
-        deliveredAt:this.state.elapsedSeconds,lots:acceptedLots.map(l=>({...l,stationUsed:l.stationUsed||destTile?.building==='station'})),units,payout});
+        deliveredAt:this.state.elapsedSeconds,lots:acceptedLots.map(l=>({...l,stationUsed:l.stationUsed||destTile?.building==='station'})),units,payout,
+        settlement:this.options.legacyPayout?undefined:settlement});
       if(this.state.cargoHistory.length>SIM_CONFIG.MAX_CARGO_DELIVERY_HISTORY)this.state.cargoHistory.shift();
       this.state.playerMoney += payout;
-      vehicle.totalEarned += payout;
+      vehicle.totalEarned = preciseMoney(vehicle.totalEarned+payout);
       vehicle.tripsCompleted += 1;
       this.state.metrics.totalDeliveries += 1;
       this.state.metrics.totalUnitsDelivered[cargo] += units;
-      this.state.metrics.totalRevenue += payout;
+      this.state.metrics.totalRevenue = preciseMoney(this.state.metrics.totalRevenue+payout);
 
       destCity.totalDeliveriesReceived += units;
       // Prototype destination-only contribution; outline 03 value/split are provisional.
@@ -1012,7 +1020,7 @@ export class GameSimulation {
 
       this.pushEvent(
         'delivery',
-        `+$${payout} (${units} ${cargoDef.label})`,
+        `+$${payout.toFixed(2)} (${units} ${cargoDef.label})`,
         vehicle.order.destination,
         payout,
         { vehicleId: vehicle.id, cargo, units }

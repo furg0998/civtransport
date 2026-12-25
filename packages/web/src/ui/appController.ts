@@ -509,7 +509,7 @@ export class AppController {
         vehicle.cargoKind && vehicle.cargoAmount > 0 ? `${vehicle.cargoAmount}` : 'Empty'
       );
       chip('🔁', `${vehicle.tripsCompleted}`);
-      chip('💰', `$${vehicle.totalEarned}`);
+      chip('💰', `$${vehicle.totalEarned.toFixed(2)}`);
       if (vehicle.order) {
         hints.push(`${CARGO_ICONS[vehicle.order.cargo]} route — click to manage`);
       } else {
@@ -1128,7 +1128,7 @@ export class AppController {
           <div class="stat-row"><span>Cargo</span><strong>${details.cargo}</strong></div>
           ${details.loadedFrom ? `<div class="stat-row"><span>Loaded from</span><strong>${details.loadedFrom}</strong></div>` : ''}
           <div class="stat-row"><span>Stamina / Speed</span><strong>${details.stamina}% / ${details.speed} hex/s</strong></div>
-          <div class="stat-row"><span>Trips / Earned</span><strong>${details.trips} / $${details.earned}</strong></div>
+          <div class="stat-row"><span>Trips / Earned</span><strong>${details.trips} / $${details.earned.toFixed(2)}</strong></div>
           ${details.blockedReason ? `<div class="vehicle-blocked" role="status">${details.blockedReason}</div>` : ''}
         </div>
         <div class="context-actions">
