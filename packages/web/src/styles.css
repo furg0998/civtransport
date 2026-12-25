@@ -203,6 +203,16 @@ body,
   gap: 8px;
 }
 
+.vehicle-blocked {
+  color: #ffb5a8;
+  margin-top: 6px;
+  line-height: 1.35;
+}
+.tile-stats .stat-row strong {
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
 .context-actions {
   display: flex;
   flex-direction: column;

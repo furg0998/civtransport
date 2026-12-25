@@ -479,6 +479,7 @@ export class GameSimulation {
       cargoOrigin: null,
       order: null,
       state: 'idle',
+      blockedReason: null,
       stateTimer: 0,
       tripsCompleted: 0,
       totalEarned: 0,
@@ -490,45 +491,54 @@ export class GameSimulation {
     return { ok: true, cost: def.cost, vehicle };
   }
 
+  /** Mail is produced at a real city hall and must reach a different city,
+   * never a station (even if a station would count as a city for other cargo). */
+  private mailDestinationError(origin: HexCoord, destination: HexCoord): string | null {
+    const source = this.getTile(origin);
+    const originCity = source?.building === 'city_hall' ? this.getCityById(source.cityId) : undefined;
+    if (!originCity || !hexEquals(originCity.center, origin)) return 'Mail must be collected from a City Hall';
+    const dest = this.getTile(destination);
+    const destCity = dest && dest.building !== 'station' ? this.getCityById(dest.cityId) : undefined;
+    if (!destCity) return 'Mail must be delivered to a city, not a station';
+    if (originCity.id === destCity.id) return 'Mail must be delivered to a different city';
+    return null;
+  }
+
   public assignOrder(vehicleId: string, order: VehicleOrder): ActionResult {
     const vehicle = this.state.vehicles.find((v) => v.id === vehicleId);
     if (!vehicle) return { ok: false, reason: 'Vehicle not found' };
     if (hexEquals(order.origin, order.destination)) {
       return { ok: false, reason: 'Origin and destination must be different tiles' };
     }
-    const originTile = this.getTile(order.origin);
-    const originCanSupply =
-      !!originTile &&
-      (originTile.building === 'station' ||
-        (originTile.productionRate[order.cargo] ?? 0) > 0 ||
-        originTile.stockpile[order.cargo] > 0);
-    if (!originCanSupply) {
+    if (vehicle.cargoAmount > 0 && vehicle.cargoKind !== order.cargo) {
       return {
         ok: false,
-        reason: `Origin tile does not produce or store ${CARGO_DEFS[order.cargo].label}`,
+        reason: `Cannot switch to ${CARGO_DEFS[order.cargo].label} while carrying ${vehicle.cargoAmount} ${vehicle.cargoKind}`,
       };
     }
-
+    const originTile = this.getTile(order.origin);
+    if (order.cargo === 'mail') {
+      const error = this.mailDestinationError(order.origin, order.destination);
+      if (error) return { ok: false, reason: error };
+      // A loaded vehicle can redirect mail, but must not launder it back
+      // to the city where the actual load was collected.
+      if (vehicle.cargoAmount > 0) {
+        const actualError = this.mailDestinationError(vehicle.cargoOrigin ?? vehicle.order?.origin ?? order.origin, order.destination);
+        if (actualError) return { ok: false, reason: actualError };
+      }
+    } else if (!originTile || (originTile.building !== 'station' &&
+       !((originTile.productionRate[order.cargo] ?? 0) > 0) &&
+       !(originTile.stockpile[order.cargo] > 0))) {
+      return { ok: false, reason: `Origin tile does not produce or store ${CARGO_DEFS[order.cargo].label}` };
+    }
     const destCity = this.getCityAt(order.destination);
     const destTile = this.getTile(order.destination);
     if (!destCity && destTile?.building !== 'station') {
       return { ok: false, reason: 'Destination must be a city or transport station' };
     }
-    if (order.cargo === 'mail') {
-      if (!destCity) {
-        return { ok: false, reason: 'Mail must be delivered to a city' };
-      }
-      if (this.getCityAt(order.origin)?.id === destCity.id) {
-        return { ok: false, reason: 'Mail must be delivered to a different city' };
-      }
-    }
 
     const deliveryRoute = findRoadRoute(
-      this.state.tiles,
-      order.origin,
-      order.destination,
-      vehicle.kind,
-      this.state.playerTechsUnlocked
+      this.state.tiles, order.origin, order.destination, vehicle.kind, this.state.playerTechsUnlocked
     );
     if (!deliveryRoute) {
       return {
@@ -537,25 +547,18 @@ export class GameSimulation {
       };
     }
 
-    if (vehicle.cargoAmount > 0 && vehicle.cargoKind !== order.cargo) {
-      return {
-        ok: false,
-        reason: `Cannot switch to ${CARGO_DEFS[order.cargo].label} while carrying ${vehicle.cargoAmount} ${vehicle.cargoKind}`,
-      };
-    }
-
-    vehicle.order = { ...order };
-    vehicle.nextPos = null;
-    vehicle.edgeProgress = 0;
-
-    if (vehicle.cargoAmount > 0 && vehicle.cargoKind === order.cargo) {
-      this.routeVehicleTo(vehicle, order.destination, 'to_destination');
+    // Only this vehicle is modified, and order coordinates are owned copies.
+    vehicle.order = { ...order, origin: { ...order.origin }, destination: { ...order.destination } };
+    if (vehicle.cargoAmount > 0) {
+      this.routeVehicleTo(vehicle, vehicle.order.destination, 'to_destination', true);
     } else {
       vehicle.cargoKind = null;
       vehicle.cargoAmount = 0;
       vehicle.cargoOrigin = null;
-      this.routeVehicleTo(vehicle, order.origin, 'to_origin');
+      this.routeVehicleTo(vehicle, vehicle.order.origin, 'to_origin', true);
     }
+    // Invalid delivery orders were rejected above; a valid delivery route
+    // with an unreachable approach remains assigned and visibly blocked.
     return { ok: true };
   }
 
@@ -645,49 +648,98 @@ export class GameSimulation {
     for (const v of this.state.vehicles) {
       if (v.state === 'blocked' && v.order) {
         if (v.cargoAmount > 0) {
-          this.routeVehicleTo(v, v.order.destination, 'to_destination');
+          this.routeVehicleTo(v, v.order.destination, 'to_destination', true);
         } else {
-          this.routeVehicleTo(v, v.order.origin, 'to_origin');
+          this.routeVehicleTo(v, v.order.origin, 'to_origin', true);
         }
       }
     }
   }
 
+  private blockVehicle(vehicle: Vehicle, reason: string): void {
+    vehicle.state = 'blocked';
+    vehicle.blockedReason = reason;
+    vehicle.stateTimer = 0;
+  }
+
+  private canTraverseVehicleEdge(vehicle: Vehicle, from?: HexTile, to?: HexTile): boolean {
+    if (!from || !to) return false;
+    const dir = directionBetween(from, to);
+    return dir >= 0 && canVehicleEnterTile(from, vehicle.kind) && canVehicleEnterTile(to, vehicle.kind)
+      && hasEdge(from.roadMask, dir) && hasEdge(to.roadMask, oppositeDir(dir));
+  }
+
   private routeVehicleTo(
     vehicle: Vehicle,
     target: HexCoord,
-    nextState: 'to_origin' | 'to_destination'
+    nextState: 'to_origin' | 'to_destination',
+    preserveEdge = false
   ): void {
-    if (hexEquals(vehicle.pos, target)) {
-      vehicle.route = [target];
+    const purpose = nextState === 'to_origin' ? 'pickup' : 'destination';
+    const from = this.getTile(vehicle.pos);
+    vehicle.blockedReason = null;
+    // An order change does not teleport a vehicle back to the previous hub.
+    // Finish its current edge, then follow the new route (or block at that hub).
+    if (preserveEdge && vehicle.nextPos && vehicle.edgeProgress > 0) {
+      const next = this.getTile(vehicle.nextPos);
+      if (!this.canTraverseVehicleEdge(vehicle, from, next)) {
+        this.blockVehicle(vehicle, 'Current road link is unavailable; restore the connection');
+        return;
+      }
+      const suffix = findRoadRoute(this.state.tiles, vehicle.nextPos, target, vehicle.kind, this.state.playerTechsUnlocked);
+      vehicle.route = [{ ...vehicle.pos }, ...(suffix?.path ?? [{ ...vehicle.nextPos }])];
       vehicle.routeIndex = 0;
-      vehicle.nextPos = null;
-      vehicle.edgeProgress = 0;
-      vehicle.state = nextState === 'to_origin' ? 'loading' : 'unloading';
-      vehicle.stateTimer = this.getLoadTime(vehicle, target);
+      vehicle.state = nextState;
+      vehicle.stateTimer = 0;
       return;
     }
 
-    const res = findRoadRoute(
-      this.state.tiles,
-      vehicle.pos,
-      target,
-      vehicle.kind,
-      this.state.playerTechsUnlocked
-    );
-    if (!res || res.path.length < 2) {
-      vehicle.state = 'blocked';
-      vehicle.route = [];
-      vehicle.nextPos = null;
-      return;
-    }
-
-    vehicle.route = res.path;
+    const res = findRoadRoute(this.state.tiles, vehicle.pos, target, vehicle.kind, this.state.playerTechsUnlocked);
+    vehicle.route = res?.path ?? [];
     vehicle.routeIndex = 0;
-    vehicle.nextPos = res.path[1];
+    vehicle.nextPos = null;
     vehicle.edgeProgress = 0;
+    vehicle.stateTimer = 0;
+    if (!res) {
+      this.blockVehicle(vehicle, `No valid road route to ${purpose}`);
+      return;
+    }
+    if (hexEquals(vehicle.pos, target)) {
+      vehicle.state = nextState === 'to_origin' ? 'loading' : 'unloading';
+      vehicle.stateTimer = this.getLoadTime(vehicle, target) *
+        (nextState === 'to_origin' ? 1 : SIM_CONFIG.UNLOAD_TIME_FACTOR);
+      return;
+    }
+    vehicle.nextPos = res.path[1];
     vehicle.facingDir = directionBetween(res.path[0], res.path[1]);
     vehicle.state = nextState;
+  }
+
+  /** Stable start-of-tick following limits. Front-most vehicle wins; a tie
+   * uses fleet order so departures from the same hub cannot deadlock.
+   * The previous approach compared already-advanced progress, allowing
+   * crossing or rewinding. Snapshot limits never push a follower backwards. */
+  private followingLimits(): Map<string, number> {
+    const groups = new Map<string, Vehicle[]>();
+    for (const v of this.state.vehicles) {
+      if (!v.nextPos) continue;
+      const a = this.getTile(v.pos), b = this.getTile(v.nextPos);
+      if (a?.roadSurface === 'cobble' && b?.roadSurface === 'cobble') continue;
+      const key = hexKey(v.pos) + '>' + hexKey(v.nextPos);
+      const group = groups.get(key);
+      if (group) group.push(v);
+      else groups.set(key, [v]);
+    }
+    const limits = new Map<string, number>();
+    for (const group of groups.values()) {
+      // Array.sort is stable: equal-progress vehicles use purchase/fleet order.
+      group.sort((a,b) => b.edgeProgress - a.edgeProgress);
+      for (let i = 1; i < group.length; i++) {
+        const v = group[i], leader = group[i-1];
+        limits.set(v.id, Math.max(v.edgeProgress, leader.edgeProgress - SIM_CONFIG.MIN_FOLLOW_GAP));
+      }
+    }
+    return limits;
   }
 
   private getLoadTime(vehicle: Vehicle, coord: HexCoord): number {
@@ -700,10 +752,19 @@ export class GameSimulation {
   }
 
   private stepVehicles(dt: number): void {
+    const limits = this.followingLimits();
     for (const v of this.state.vehicles) {
       if (!v.order || v.state === 'idle' || v.state === 'blocked') continue;
 
       if (v.state === 'loading') {
+        if (!hexEquals(v.pos, v.order.origin)) {
+          this.routeVehicleTo(v, v.order.origin, 'to_origin');
+          continue;
+        }
+        if (v.order.cargo === 'mail') {
+          const error = this.mailDestinationError(v.order.origin, v.order.destination);
+          if (error) { this.blockVehicle(v, error); continue; }
+        }
         v.stateTimer -= dt;
         if (v.stateTimer <= 0) {
           const loaded = this.tryLoadCargo(v, v.order.origin, v.order.cargo);
@@ -721,6 +782,16 @@ export class GameSimulation {
       }
 
       if (v.state === 'unloading') {
+        if (!hexEquals(v.pos, v.order.destination)) {
+          this.routeVehicleTo(v, v.order.destination, 'to_destination');
+          continue;
+        }
+        const dest = this.getTile(v.pos);
+        const invalid = v.cargoKind === 'mail'
+          ? this.mailDestinationError(v.cargoOrigin ?? v.order.origin, v.pos)
+          : !this.getCityAt(v.pos) && dest?.building !== 'station'
+            ? 'Destination is no longer a city or station' : null;
+        if (invalid) { this.blockVehicle(v, invalid); continue; }
         v.stateTimer -= dt;
         if (v.stateTimer <= 0) {
           const fullyUnloaded = this.completeDelivery(v);
@@ -732,6 +803,10 @@ export class GameSimulation {
           } else {
             v.order = null;
             v.state = 'idle';
+            v.blockedReason = null;
+            v.route = [];
+            v.routeIndex = 0;
+            v.stateTimer = 0;
           }
         }
         continue;
@@ -749,46 +824,18 @@ export class GameSimulation {
 
       const fromTile = this.getTile(v.pos);
       const toTile = this.getTile(v.nextPos);
-      const dir = directionBetween(v.pos, v.nextPos);
-      if (!fromTile || !toTile || dir < 0 ||
-          !isRoadMaskAllowed(fromTile, fromTile.roadMask) ||
-          !isRoadMaskAllowed(toTile, toTile.roadMask) ||
-          !hasEdge(fromTile.roadMask, dir) || !hasEdge(toTile.roadMask, oppositeDir(dir)) ||
-          !canVehicleEnterTile(toTile, v.kind)) {
-        v.state = 'blocked';
+      if (!fromTile || !toTile || !this.canTraverseVehicleEdge(v, fromTile, toTile)) {
+        this.blockVehicle(v, 'Current road link is unavailable for this transporter');
         continue;
       }
 
       const edgeCost = edgeTraversalCost(
-        fromTile,
-        toTile,
-        v.kind,
-        this.state.playerTechsUnlocked
+        fromTile, toTile, v.kind, this.state.playerTechsUnlocked
       );
       const speed =
         (VEHICLE_DEFS[v.kind].speedHexPerSec * SIM_CONFIG.VEHICLE_SPEED_SCALE) /
         Math.max(SIM_CONFIG.MIN_EDGE_COST, edgeCost);
-      v.edgeProgress += speed * dt;
-
-      // Single-lane surfaces (trail/dirt/bridge): a transporter cannot overtake a
-      // same-direction vehicle ahead of it on the same edge — it queues behind.
-      // Cobblestone Roads (on both ends) allow passing.
-      if (fromTile.roadSurface !== 'cobble' || toTile.roadSurface !== 'cobble') {
-        for (const other of this.state.vehicles) {
-          if (
-            other !== v &&
-            other.nextPos &&
-            hexEquals(other.pos, v.pos) &&
-            hexEquals(other.nextPos, v.nextPos) &&
-            other.edgeProgress > v.edgeProgress
-          ) {
-            v.edgeProgress = Math.min(
-              v.edgeProgress,
-              Math.max(0, other.edgeProgress - SIM_CONFIG.MIN_FOLLOW_GAP)
-            );
-          }
-        }
-      }
+      v.edgeProgress = Math.min(v.edgeProgress + speed * dt, limits.get(v.id) ?? Infinity);
 
       if (v.edgeProgress >= 1) {
         v.pos = { ...v.nextPos };
@@ -797,12 +844,16 @@ export class GameSimulation {
 
         if (v.routeIndex >= v.route.length - 1) {
           v.nextPos = null;
-          if (v.state === 'to_origin') {
-            v.state = 'loading';
-            v.stateTimer = this.getLoadTime(v, v.pos);
+          // A reassign can finish the current edge before finding a new
+          // approach. Never load or unload at an unrelated route endpoint.
+          const target = v.state === 'to_origin' ? v.order.origin : v.order.destination;
+          const movingState = v.state === 'to_origin' ? 'to_origin' : 'to_destination';
+          if (!hexEquals(v.pos, target)) {
+            this.routeVehicleTo(v, target, movingState);
           } else {
-            v.state = 'unloading';
-            v.stateTimer = this.getLoadTime(v, v.pos) * SIM_CONFIG.UNLOAD_TIME_FACTOR;
+            v.state = movingState === 'to_origin' ? 'loading' : 'unloading';
+            v.stateTimer = this.getLoadTime(v, target) *
+              (movingState === 'to_origin' ? 1 : SIM_CONFIG.UNLOAD_TIME_FACTOR);
           }
         } else {
           v.nextPos = v.route[v.routeIndex + 1];
@@ -926,16 +977,19 @@ export class GameSimulation {
         'delivery',
         `+$${payout} (${units} ${cargoDef.label})`,
         vehicle.order.destination,
-        payout
+        payout,
+        { vehicleId: vehicle.id, cargo, units }
       );
     } else if (destTile) {
       // Staged at a relay station stockpile (bounded by verified freeSpace); paid when delivered to a city
       destTile.stockpile[cargo] += units;
-      vehicle.tripsCompleted += 1;
+      if (units === vehicle.cargoAmount) vehicle.tripsCompleted += 1;
       this.pushEvent(
         'info',
         `Staged ${units} ${cargoDef.label} at station`,
-        vehicle.order.destination
+        vehicle.order.destination,
+        undefined,
+        { vehicleId: vehicle.id, cargo, units }
       );
     }
 
@@ -1009,7 +1063,7 @@ export class GameSimulation {
     for (const city of existingCities) {
       // Mail accumulates at the city hall for delivery to other cities
       const centerTile = this.getTile(city.center);
-      if (centerTile) {
+      if (centerTile?.building === 'city_hall' && centerTile.cityId === city.id) {
         const mailRate = city.population * SIM_CONFIG.MAIL_PER_POP;
         centerTile.productionRate.mail = mailRate;
         centerTile.stockpile.mail = Math.min(
@@ -1541,15 +1595,17 @@ export class GameSimulation {
     kind: SimEvent['kind'],
     text: string,
     coord?: HexCoord,
-    amount?: number
+    amount?: number,
+    transport?: SimEvent['transport']
   ): void {
     this.state.recentEvents.push({
       id: this.nextEventId++,
       timeSeconds: this.state.elapsedSeconds,
       kind,
-      coord,
+      coord: coord ? { ...coord } : undefined,
       text,
       amount,
+      ...(transport ? { transport } : {}),
     });
     if (this.state.recentEvents.length > SIM_CONFIG.MAX_RECENT_EVENTS) {
       this.state.recentEvents.shift();

@@ -30,6 +30,7 @@ import {
 } from '../renderer/canvasRenderer.js';
 import { SpriteViewerController } from './spriteViewer.js';
 import { RoadPlanner } from './roadPlanner.js';
+import { initialOrderDraft, vehicleDetails } from './vehicleDetails.js';
 import { MapGestures, transformCamera, type CameraTransform, type Point } from './mapGestures.js';
 
 type InteractionMode = 'inspect' | 'build_road' | 'pick_origin' | 'pick_destination';
@@ -379,8 +380,10 @@ export class AppController {
       const tile = this.sim.getTile(clickedHex);
       if (!tile) return;
       this.orderOriginHex = clickedHex;
-      // Auto-select cargo based on origin building
-      if (tile.building === 'farm') this.orderCargo = 'food';
+      // Auto-select from the source unless already carrying an existing load.
+      const selected = this.sim.state.vehicles.find(v => v.id === this.selectedVehicleId);
+      if (selected?.cargoKind && selected.cargoAmount > 0) this.orderCargo = selected.cargoKind;
+      else if (tile.building === 'farm') this.orderCargo = 'food';
       else if (tile.building === 'lumber_camp') this.orderCargo = 'wood';
       else if (tile.building === 'quarry') this.orderCargo = 'stone';
       else if (tile.building === 'city_hall') this.orderCargo = 'mail';
@@ -398,9 +401,10 @@ export class AppController {
         repeat: this.orderRepeat,
       });
       if (res.ok) {
-        this.showToast(
-          `Route assigned: ${CARGO_DEFS[this.orderCargo].label} delivery started!`
-        );
+        const v = this.sim.state.vehicles.find(v => v.id === this.selectedVehicleId);
+        this.showToast(v?.blockedReason
+          ? `Order assigned — blocked: ${v.blockedReason}`
+          : `Route assigned: ${CARGO_DEFS[this.orderCargo].label} delivery started!`);
         this.mode = 'inspect';
         this.orderOriginHex = null;
       } else {
@@ -1062,14 +1066,22 @@ export class AppController {
         if (res.ok && res.vehicle) {
           this.selectedVehicleId = res.vehicle.id;
           this.selectedHex = null;
-          this.mode = 'pick_origin';
           this.showToast(`Bought ${res.vehicle.name} — pick origin tile to load cargo`);
-          this.refreshUI();
+          this.startOrderDraft(res.vehicle);
         } else {
           this.showToast(res.reason ?? 'Could not purchase');
         }
       });
     });
+  }
+
+  private startOrderDraft(v: Vehicle): void {
+    this.mode = 'pick_origin';
+    this.orderOriginHex = null;
+    const draft = initialOrderDraft(v);
+    this.orderCargo = draft.cargo;
+    this.orderRepeat = draft.repeat;
+    this.refreshUI();
   }
 
   private renderVehicleMenu(v: Vehicle): void {
@@ -1079,13 +1091,8 @@ export class AppController {
     const left = Math.min(window.innerWidth - 280, Math.max(12, sp.x + 36));
     const top = Math.min(window.innerHeight - 260, Math.max(66, sp.y - 60));
 
-    const orderText = v.order
-      ? `${CARGO_DEFS[v.order.cargo].label}: (${v.order.origin.q},${v.order.origin.r}) → (${v.order.destination.q},${v.order.destination.r})`
-      : 'No route assigned';
-
-    // Same memoization as the tile menu: rebuild only on content change,
-    // otherwise just re-anchor to the (possibly moving) vehicle's tile.
-    const signature = `vehicle|${v.id}|${v.name}|${v.state}|${orderText}|${v.cargoKind}|${v.cargoAmount}|${v.tripsCompleted}|${v.totalEarned}`;
+    const details = vehicleDetails(this.sim, v);
+    const signature = JSON.stringify(details);
     if (signature === this.menuSignature) {
       const el = this.menuEl.querySelector<HTMLElement>('.tile-menu');
       if (el) {
@@ -1102,14 +1109,19 @@ export class AppController {
         <div class="tile-menu-header">
           <div>
             <div class="tile-menu-title">${v.name}</div>
-            <div class="tile-menu-sub">State: ${v.state.replace('_', ' ')}</div>
+            <div class="tile-menu-sub">State: ${details.state}</div>
           </div>
           <button class="close-btn" data-vctx="close" aria-label="Close transporter details">✕</button>
         </div>
         <div class="tile-stats">
-          <div class="stat-row"><span>Order</span><strong>${orderText}</strong></div>
-          <div class="stat-row"><span>Cargo</span><strong>${v.cargoAmount > 0 && v.cargoKind ? `${v.cargoAmount} ${v.cargoKind}` : 'Empty'}</strong></div>
-          <div class="stat-row"><span>Trips / Earned</span><strong>${v.tripsCompleted} / $${v.totalEarned}</strong></div>
+          ${details.origin ? `
+          <div class="stat-row"><span>Pickup</span><strong>${details.origin}</strong></div>
+          <div class="stat-row"><span>Deliver to</span><strong>${details.destination}</strong></div>
+          <div class="stat-row"><span>Order</span><strong>${details.assignedCargo} · ${details.repeat}</strong></div>` : '<div class="stat-row"><span>Order</span><strong>No route assigned</strong></div>'}
+          <div class="stat-row"><span>Cargo</span><strong>${details.cargo}</strong></div>
+          ${details.loadedFrom ? `<div class="stat-row"><span>Loaded from</span><strong>${details.loadedFrom}</strong></div>` : ''}
+          <div class="stat-row"><span>Trips / Earned</span><strong>${details.trips} / $${details.earned}</strong></div>
+          ${details.blockedReason ? `<div class="vehicle-blocked" role="status">${details.blockedReason}</div>` : ''}
         </div>
         <div class="context-actions">
           <button class="action-btn" data-vctx="assign">
@@ -1126,10 +1138,7 @@ export class AppController {
       this.clearMenu();
     });
     this.menuEl.querySelector('[data-vctx="assign"]')?.addEventListener('click', () => {
-      this.mode = 'pick_origin';
-      this.orderOriginHex = null;
-      this.orderRepeat = true;
-      this.refreshUI();
+      this.startOrderDraft(v);
     });
   }
 
@@ -1270,7 +1279,7 @@ export class AppController {
       el.classList.toggle('selected', selected);
       el.setAttribute('aria-pressed', String(selected));
       const pill = el.querySelector('.cargo-pill')!;
-      const label = `${v.order ? CARGO_DEFS[v.order.cargo].label : 'Idle'} • $${v.totalEarned}`;
+      const label = `${v.state === 'blocked' ? 'Blocked' : v.order ? CARGO_DEFS[v.order.cargo].label : 'Idle'} • $${v.totalEarned}`;
       if (pill.textContent !== label) pill.textContent = label;
     });
   }

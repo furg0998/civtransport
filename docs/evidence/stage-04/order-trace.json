@@ -1,0 +1,1006 @@
+{
+  "renderBackend": "production WorldCanvasRenderer, Node Skia Canvas2D; not browser DOM",
+  "seed": 42,
+  "simultaneous": {
+    "time": 1.8999999999999972,
+    "playerMoney": 9701,
+    "metrics": {
+      "totalDeliveries": 0,
+      "totalUnitsDelivered": {
+        "food": 0,
+        "wood": 0,
+        "stone": 0,
+        "mail": 0
+      },
+      "totalRevenue": 0,
+      "totalInfrastructureSpent": 94,
+      "totalVehicleSpent": 205,
+      "totalUpkeepSpent": 0
+    },
+    "cities": [
+      {
+        "id": "city-1",
+        "name": "Alderbrook",
+        "totalDeliveriesReceived": 0,
+        "foodDeliveredThisMonth": 0,
+        "wealth": 45
+      }
+    ],
+    "vehicles": [
+      {
+        "details": {
+          "id": "v-1",
+          "name": "Pack Donkey #1",
+          "state": "Delivering",
+          "blockedReason": null,
+          "origin": "Farm (-3, 1)",
+          "destination": "Alderbrook (0, 0)",
+          "assignedCargo": "Food",
+          "repeat": "One delivery",
+          "cargo": "10 / 10 Food",
+          "loadedFrom": null,
+          "trips": 0,
+          "earned": 0
+        },
+        "vehicle": {
+          "id": "v-1",
+          "kind": "donkey",
+          "name": "Pack Donkey #1",
+          "pos": {
+            "q": -3,
+            "r": 1
+          },
+          "nextPos": {
+            "q": -2,
+            "r": 1
+          },
+          "edgeProgress": 0.2564999999999998,
+          "facingDir": 0,
+          "route": [
+            {
+              "q": -3,
+              "r": 1
+            },
+            {
+              "q": -2,
+              "r": 1
+            },
+            {
+              "q": -1,
+              "r": 0
+            },
+            {
+              "q": 0,
+              "r": 0
+            }
+          ],
+          "routeIndex": 0,
+          "cargoKind": "food",
+          "cargoAmount": 10,
+          "cargoOrigin": {
+            "q": -3,
+            "r": 1
+          },
+          "order": {
+            "origin": {
+              "q": -3,
+              "r": 1
+            },
+            "destination": {
+              "q": 0,
+              "r": 0
+            },
+            "cargo": "food",
+            "repeat": false
+          },
+          "state": "to_destination",
+          "blockedReason": null,
+          "stateTimer": 0,
+          "tripsCompleted": 0,
+          "totalEarned": 0,
+          "totalUpkeepPaid": 0,
+          "purchaseCost": 75
+        }
+      },
+      {
+        "details": {
+          "id": "v-2",
+          "name": "Pack Horse #2",
+          "state": "Delivering",
+          "blockedReason": null,
+          "origin": "Lumber camp (-1, -3)",
+          "destination": "Alderbrook (0, 0)",
+          "assignedCargo": "Wood",
+          "repeat": "Continuous",
+          "cargo": "12 / 12 Wood",
+          "loadedFrom": null,
+          "trips": 0,
+          "earned": 0
+        },
+        "vehicle": {
+          "id": "v-2",
+          "kind": "horse",
+          "name": "Pack Horse #2",
+          "pos": {
+            "q": -1,
+            "r": -3
+          },
+          "nextPos": {
+            "q": -1,
+            "r": -2
+          },
+          "edgeProgress": 0.43199999999999966,
+          "facingDir": 5,
+          "route": [
+            {
+              "q": -1,
+              "r": -3
+            },
+            {
+              "q": -1,
+              "r": -2
+            },
+            {
+              "q": 0,
+              "r": -2
+            },
+            {
+              "q": 0,
+              "r": -1
+            },
+            {
+              "q": 0,
+              "r": 0
+            }
+          ],
+          "routeIndex": 0,
+          "cargoKind": "wood",
+          "cargoAmount": 12,
+          "cargoOrigin": {
+            "q": -1,
+            "r": -3
+          },
+          "order": {
+            "origin": {
+              "q": -1,
+              "r": -3
+            },
+            "destination": {
+              "q": 0,
+              "r": 0
+            },
+            "cargo": "wood",
+            "repeat": true
+          },
+          "state": "to_destination",
+          "blockedReason": null,
+          "stateTimer": 0,
+          "tripsCompleted": 0,
+          "totalEarned": 0,
+          "totalUpkeepPaid": 0,
+          "purchaseCost": 130
+        }
+      }
+    ],
+    "events": []
+  },
+  "completed": {
+    "time": 12.275000000000107,
+    "playerMoney": 9730.800000000001,
+    "metrics": {
+      "totalDeliveries": 2,
+      "totalUnitsDelivered": {
+        "food": 10,
+        "wood": 12,
+        "stone": 0,
+        "mail": 0
+      },
+      "totalRevenue": 32,
+      "totalInfrastructureSpent": 94,
+      "totalVehicleSpent": 205,
+      "totalUpkeepSpent": 2.2
+    },
+    "cities": [
+      {
+        "id": "city-1",
+        "name": "Alderbrook",
+        "totalDeliveriesReceived": 22,
+        "foodDeliveredThisMonth": 10,
+        "wealth": 33.003776
+      }
+    ],
+    "vehicles": [
+      {
+        "details": {
+          "id": "v-1",
+          "name": "Pack Donkey #1",
+          "state": "Idle",
+          "blockedReason": null,
+          "origin": null,
+          "destination": null,
+          "assignedCargo": null,
+          "repeat": null,
+          "cargo": "Empty (capacity 10)",
+          "loadedFrom": null,
+          "trips": 1,
+          "earned": 14
+        },
+        "vehicle": {
+          "id": "v-1",
+          "kind": "donkey",
+          "name": "Pack Donkey #1",
+          "pos": {
+            "q": 0,
+            "r": 0
+          },
+          "nextPos": null,
+          "edgeProgress": 0,
+          "facingDir": 0,
+          "route": [],
+          "routeIndex": 0,
+          "cargoKind": null,
+          "cargoAmount": 0,
+          "cargoOrigin": null,
+          "order": null,
+          "state": "idle",
+          "blockedReason": null,
+          "stateTimer": 0,
+          "tripsCompleted": 1,
+          "totalEarned": 14,
+          "totalUpkeepPaid": 0.8,
+          "purchaseCost": 75
+        }
+      },
+      {
+        "details": {
+          "id": "v-2",
+          "name": "Pack Horse #2",
+          "state": "Travelling to pickup",
+          "blockedReason": null,
+          "origin": "Lumber camp (-1, -3)",
+          "destination": "Alderbrook (0, 0)",
+          "assignedCargo": "Wood",
+          "repeat": "Continuous",
+          "cargo": "Empty (capacity 12)",
+          "loadedFrom": null,
+          "trips": 1,
+          "earned": 18
+        },
+        "vehicle": {
+          "id": "v-2",
+          "kind": "horse",
+          "name": "Pack Horse #2",
+          "pos": {
+            "q": 0,
+            "r": -1
+          },
+          "nextPos": {
+            "q": 0,
+            "r": -2
+          },
+          "edgeProgress": 0.4211999999999997,
+          "facingDir": 2,
+          "route": [
+            {
+              "q": 0,
+              "r": 0
+            },
+            {
+              "q": 0,
+              "r": -1
+            },
+            {
+              "q": 0,
+              "r": -2
+            },
+            {
+              "q": -1,
+              "r": -2
+            },
+            {
+              "q": -1,
+              "r": -3
+            }
+          ],
+          "routeIndex": 1,
+          "cargoKind": null,
+          "cargoAmount": 0,
+          "cargoOrigin": null,
+          "order": {
+            "origin": {
+              "q": -1,
+              "r": -3
+            },
+            "destination": {
+              "q": 0,
+              "r": 0
+            },
+            "cargo": "wood",
+            "repeat": true
+          },
+          "state": "to_origin",
+          "blockedReason": null,
+          "stateTimer": 0,
+          "tripsCompleted": 1,
+          "totalEarned": 18,
+          "totalUpkeepPaid": 1.4,
+          "purchaseCost": 130
+        }
+      }
+    ],
+    "events": [
+      {
+        "id": 3,
+        "timeSeconds": 9.600000000000069,
+        "kind": "delivery",
+        "coord": {
+          "q": 0,
+          "r": 0
+        },
+        "text": "+$18 (12 Wood)",
+        "amount": 18,
+        "transport": {
+          "vehicleId": "v-2",
+          "cargo": "wood",
+          "units": 12
+        }
+      },
+      {
+        "id": 4,
+        "timeSeconds": 12.275000000000107,
+        "kind": "delivery",
+        "coord": {
+          "q": 0,
+          "r": 0
+        },
+        "text": "+$14 (10 Food)",
+        "amount": 14,
+        "transport": {
+          "vehicleId": "v-1",
+          "cargo": "food",
+          "units": 10
+        }
+      }
+    ]
+  },
+  "invalidMail": {
+    "attempts": [
+      {
+        "origin": {
+          "q": -2,
+          "r": 0
+        },
+        "destination": {
+          "q": 2,
+          "r": 0
+        },
+        "result": {
+          "ok": false,
+          "reason": "Mail must be collected from a City Hall"
+        }
+      },
+      {
+        "origin": {
+          "q": 0,
+          "r": 0
+        },
+        "destination": {
+          "q": 0,
+          "r": -1
+        },
+        "result": {
+          "ok": false,
+          "reason": "Mail must be delivered to a different city"
+        }
+      },
+      {
+        "origin": {
+          "q": 0,
+          "r": 0
+        },
+        "destination": {
+          "q": -2,
+          "r": 0
+        },
+        "result": {
+          "ok": false,
+          "reason": "Mail must be delivered to a city, not a station"
+        }
+      },
+      {
+        "origin": {
+          "q": 0,
+          "r": 0
+        },
+        "destination": {
+          "q": 1,
+          "r": -1
+        },
+        "result": {
+          "ok": false,
+          "reason": "Mail must be delivered to a city, not a station"
+        }
+      }
+    ],
+    "after": {
+      "time": 1.999999999999997,
+      "playerMoney": 9859,
+      "metrics": {
+        "totalDeliveries": 0,
+        "totalUnitsDelivered": {
+          "food": 0,
+          "wood": 0,
+          "stone": 0,
+          "mail": 0
+        },
+        "totalRevenue": 0,
+        "totalInfrastructureSpent": 106,
+        "totalVehicleSpent": 35,
+        "totalUpkeepSpent": 0
+      },
+      "cities": [
+        {
+          "id": "city-a",
+          "name": "Alderbrook",
+          "totalDeliveriesReceived": 0,
+          "foodDeliveredThisMonth": 0,
+          "wealth": 0
+        },
+        {
+          "id": "city-b",
+          "name": "Stoneford",
+          "totalDeliveriesReceived": 0,
+          "foodDeliveredThisMonth": 0,
+          "wealth": 0
+        }
+      ],
+      "vehicles": [
+        {
+          "details": {
+            "id": "v-1",
+            "name": "Human Runner #1",
+            "state": "Idle",
+            "blockedReason": null,
+            "origin": null,
+            "destination": null,
+            "assignedCargo": null,
+            "repeat": null,
+            "cargo": "Empty (capacity 4)",
+            "loadedFrom": null,
+            "trips": 0,
+            "earned": 0
+          },
+          "vehicle": {
+            "id": "v-1",
+            "kind": "runner",
+            "name": "Human Runner #1",
+            "pos": {
+              "q": 0,
+              "r": 0
+            },
+            "nextPos": null,
+            "edgeProgress": 0,
+            "facingDir": 0,
+            "route": [],
+            "routeIndex": 0,
+            "cargoKind": null,
+            "cargoAmount": 0,
+            "cargoOrigin": null,
+            "order": null,
+            "state": "idle",
+            "blockedReason": null,
+            "stateTimer": 0,
+            "tripsCompleted": 0,
+            "totalEarned": 0,
+            "totalUpkeepPaid": 0,
+            "purchaseCost": 35
+          }
+        }
+      ],
+      "events": []
+    }
+  },
+  "mailLoaded": {
+    "time": 2.5999999999999948,
+    "playerMoney": 9859,
+    "metrics": {
+      "totalDeliveries": 0,
+      "totalUnitsDelivered": {
+        "food": 0,
+        "wood": 0,
+        "stone": 0,
+        "mail": 0
+      },
+      "totalRevenue": 0,
+      "totalInfrastructureSpent": 106,
+      "totalVehicleSpent": 35,
+      "totalUpkeepSpent": 0
+    },
+    "cities": [
+      {
+        "id": "city-a",
+        "name": "Alderbrook",
+        "totalDeliveriesReceived": 0,
+        "foodDeliveredThisMonth": 0,
+        "wealth": 0
+      },
+      {
+        "id": "city-b",
+        "name": "Stoneford",
+        "totalDeliveriesReceived": 0,
+        "foodDeliveredThisMonth": 0,
+        "wealth": 0
+      }
+    ],
+    "vehicles": [
+      {
+        "details": {
+          "id": "v-1",
+          "name": "Human Runner #1",
+          "state": "Delivering",
+          "blockedReason": null,
+          "origin": "Alderbrook (0, 0)",
+          "destination": "Stoneford (2, 0)",
+          "assignedCargo": "Mail",
+          "repeat": "One delivery",
+          "cargo": "4 / 4 Mail",
+          "loadedFrom": null,
+          "trips": 0,
+          "earned": 0
+        },
+        "vehicle": {
+          "id": "v-1",
+          "kind": "runner",
+          "name": "Human Runner #1",
+          "pos": {
+            "q": 0,
+            "r": 0
+          },
+          "nextPos": {
+            "q": 1,
+            "r": 0
+          },
+          "edgeProgress": 0,
+          "facingDir": 0,
+          "route": [
+            {
+              "q": 0,
+              "r": 0
+            },
+            {
+              "q": 1,
+              "r": 0
+            },
+            {
+              "q": 2,
+              "r": 0
+            }
+          ],
+          "routeIndex": 0,
+          "cargoKind": "mail",
+          "cargoAmount": 4,
+          "cargoOrigin": {
+            "q": 0,
+            "r": 0
+          },
+          "order": {
+            "origin": {
+              "q": 0,
+              "r": 0
+            },
+            "destination": {
+              "q": 2,
+              "r": 0
+            },
+            "cargo": "mail",
+            "repeat": false
+          },
+          "state": "to_destination",
+          "blockedReason": null,
+          "stateTimer": 0,
+          "tripsCompleted": 0,
+          "totalEarned": 0,
+          "totalUpkeepPaid": 0,
+          "purchaseCost": 35
+        }
+      }
+    ],
+    "events": []
+  },
+  "redirect": {
+    "ok": false,
+    "reason": "Mail must be delivered to a different city"
+  },
+  "mailDelivered": {
+    "time": 7.975000000000046,
+    "playerMoney": 9871,
+    "metrics": {
+      "totalDeliveries": 1,
+      "totalUnitsDelivered": {
+        "food": 0,
+        "wood": 0,
+        "stone": 0,
+        "mail": 4
+      },
+      "totalRevenue": 12,
+      "totalInfrastructureSpent": 106,
+      "totalVehicleSpent": 35,
+      "totalUpkeepSpent": 0
+    },
+    "cities": [
+      {
+        "id": "city-a",
+        "name": "Alderbrook",
+        "totalDeliveriesReceived": 0,
+        "foodDeliveredThisMonth": 0,
+        "wealth": 0
+      },
+      {
+        "id": "city-b",
+        "name": "Stoneford",
+        "totalDeliveriesReceived": 4,
+        "foodDeliveredThisMonth": 0,
+        "wealth": 0.32
+      }
+    ],
+    "vehicles": [
+      {
+        "details": {
+          "id": "v-1",
+          "name": "Human Runner #1",
+          "state": "Idle",
+          "blockedReason": null,
+          "origin": null,
+          "destination": null,
+          "assignedCargo": null,
+          "repeat": null,
+          "cargo": "Empty (capacity 4)",
+          "loadedFrom": null,
+          "trips": 1,
+          "earned": 12
+        },
+        "vehicle": {
+          "id": "v-1",
+          "kind": "runner",
+          "name": "Human Runner #1",
+          "pos": {
+            "q": 2,
+            "r": 0
+          },
+          "nextPos": null,
+          "edgeProgress": 0,
+          "facingDir": 0,
+          "route": [],
+          "routeIndex": 0,
+          "cargoKind": null,
+          "cargoAmount": 0,
+          "cargoOrigin": null,
+          "order": null,
+          "state": "idle",
+          "blockedReason": null,
+          "stateTimer": 0,
+          "tripsCompleted": 1,
+          "totalEarned": 12,
+          "totalUpkeepPaid": 0,
+          "purchaseCost": 35
+        }
+      }
+    ],
+    "events": [
+      {
+        "id": 2,
+        "timeSeconds": 7.975000000000046,
+        "kind": "delivery",
+        "coord": {
+          "q": 2,
+          "r": 0
+        },
+        "text": "+$12 (4 Mail)",
+        "amount": 12,
+        "transport": {
+          "vehicleId": "v-1",
+          "cargo": "mail",
+          "units": 4
+        }
+      }
+    ]
+  },
+  "invalidOx": {
+    "result": {
+      "ok": false,
+      "reason": "No valid road route for Ox & Cart between origin and destination"
+    },
+    "invalidTile": {
+      "q": 1,
+      "r": 0
+    },
+    "after": {
+      "time": 1.999999999999997,
+      "playerMoney": 9188,
+      "metrics": {
+        "totalDeliveries": 0,
+        "totalUnitsDelivered": {
+          "food": 0,
+          "wood": 0,
+          "stone": 0,
+          "mail": 0
+        },
+        "totalRevenue": 0,
+        "totalInfrastructureSpent": 172,
+        "totalVehicleSpent": 340,
+        "totalUpkeepSpent": 0
+      },
+      "cities": [
+        {
+          "id": "city-a",
+          "name": "Alderbrook",
+          "totalDeliveriesReceived": 0,
+          "foodDeliveredThisMonth": 0,
+          "wealth": 0
+        },
+        {
+          "id": "city-b",
+          "name": "Stoneford",
+          "totalDeliveriesReceived": 0,
+          "foodDeliveredThisMonth": 0,
+          "wealth": 0
+        }
+      ],
+      "vehicles": [
+        {
+          "details": {
+            "id": "v-1",
+            "name": "Ox & Cart #1",
+            "state": "Idle",
+            "blockedReason": null,
+            "origin": null,
+            "destination": null,
+            "assignedCargo": null,
+            "repeat": null,
+            "cargo": "Empty (capacity 45)",
+            "loadedFrom": null,
+            "trips": 0,
+            "earned": 0
+          },
+          "vehicle": {
+            "id": "v-1",
+            "kind": "ox_cart",
+            "name": "Ox & Cart #1",
+            "pos": {
+              "q": -1,
+              "r": 0
+            },
+            "nextPos": null,
+            "edgeProgress": 0,
+            "facingDir": 0,
+            "route": [],
+            "routeIndex": 0,
+            "cargoKind": null,
+            "cargoAmount": 0,
+            "cargoOrigin": null,
+            "order": null,
+            "state": "idle",
+            "blockedReason": null,
+            "stateTimer": 0,
+            "tripsCompleted": 0,
+            "totalEarned": 0,
+            "totalUpkeepPaid": 0,
+            "purchaseCost": 340
+          }
+        }
+      ],
+      "events": []
+    }
+  },
+  "oxDelivered": {
+    "time": 16.275000000000144,
+    "playerMoney": 9204.8,
+    "metrics": {
+      "totalDeliveries": 1,
+      "totalUnitsDelivered": {
+        "food": 45,
+        "wood": 0,
+        "stone": 0,
+        "mail": 0
+      },
+      "totalRevenue": 50,
+      "totalInfrastructureSpent": 202,
+      "totalVehicleSpent": 340,
+      "totalUpkeepSpent": 3.2
+    },
+    "cities": [
+      {
+        "id": "city-a",
+        "name": "Alderbrook",
+        "totalDeliveriesReceived": 0,
+        "foodDeliveredThisMonth": 0,
+        "wealth": 3.33216
+      },
+      {
+        "id": "city-b",
+        "name": "Stoneford",
+        "totalDeliveriesReceived": 45,
+        "foodDeliveredThisMonth": 45,
+        "wealth": 6.93216
+      }
+    ],
+    "vehicles": [
+      {
+        "details": {
+          "id": "v-1",
+          "name": "Ox & Cart #1",
+          "state": "Idle",
+          "blockedReason": null,
+          "origin": null,
+          "destination": null,
+          "assignedCargo": null,
+          "repeat": null,
+          "cargo": "Empty (capacity 45)",
+          "loadedFrom": null,
+          "trips": 1,
+          "earned": 50
+        },
+        "vehicle": {
+          "id": "v-1",
+          "kind": "ox_cart",
+          "name": "Ox & Cart #1",
+          "pos": {
+            "q": 2,
+            "r": 0
+          },
+          "nextPos": null,
+          "edgeProgress": 0,
+          "facingDir": 0,
+          "route": [],
+          "routeIndex": 0,
+          "cargoKind": null,
+          "cargoAmount": 0,
+          "cargoOrigin": null,
+          "order": null,
+          "state": "idle",
+          "blockedReason": null,
+          "stateTimer": 0,
+          "tripsCompleted": 1,
+          "totalEarned": 50,
+          "totalUpkeepPaid": 3.2,
+          "purchaseCost": 340
+        }
+      }
+    ],
+    "events": [
+      {
+        "id": 4,
+        "timeSeconds": 16.275000000000144,
+        "kind": "delivery",
+        "coord": {
+          "q": 2,
+          "r": 0
+        },
+        "text": "+$50 (45 Food)",
+        "amount": 50,
+        "transport": {
+          "vehicleId": "v-1",
+          "cargo": "food",
+          "units": 45
+        }
+      }
+    ]
+  },
+  "roster": [
+    {
+      "kind": "runner",
+      "units": 4,
+      "purchase": 35,
+      "payout": 3,
+      "trips": 1,
+      "delivery": {
+        "id": 2,
+        "timeSeconds": 3.4999999999999916,
+        "kind": "delivery",
+        "coord": {
+          "q": 0,
+          "r": 0
+        },
+        "text": "+$3 (4 Food)",
+        "amount": 3,
+        "transport": {
+          "vehicleId": "v-1",
+          "cargo": "food",
+          "units": 4
+        }
+      }
+    },
+    {
+      "kind": "donkey",
+      "units": 10,
+      "purchase": 75,
+      "payout": 8,
+      "trips": 1,
+      "delivery": {
+        "id": 2,
+        "timeSeconds": 5.225000000000007,
+        "kind": "delivery",
+        "coord": {
+          "q": 0,
+          "r": 0
+        },
+        "text": "+$8 (10 Food)",
+        "amount": 8,
+        "transport": {
+          "vehicleId": "v-1",
+          "cargo": "food",
+          "units": 10
+        }
+      }
+    },
+    {
+      "kind": "horse",
+      "units": 12,
+      "purchase": 130,
+      "payout": 10,
+      "trips": 1,
+      "delivery": {
+        "id": 2,
+        "timeSeconds": 3.2499999999999925,
+        "kind": "delivery",
+        "coord": {
+          "q": 0,
+          "r": 0
+        },
+        "text": "+$10 (12 Food)",
+        "amount": 10,
+        "transport": {
+          "vehicleId": "v-1",
+          "cargo": "food",
+          "units": 12
+        }
+      }
+    },
+    {
+      "kind": "horse_cart",
+      "units": 28,
+      "purchase": 220,
+      "payout": 23,
+      "trips": 1,
+      "delivery": {
+        "id": 2,
+        "timeSeconds": 5.3500000000000085,
+        "kind": "delivery",
+        "coord": {
+          "q": 0,
+          "r": 0
+        },
+        "text": "+$23 (28 Food)",
+        "amount": 23,
+        "transport": {
+          "vehicleId": "v-1",
+          "cargo": "food",
+          "units": 28
+        }
+      }
+    },
+    {
+      "kind": "ox_cart",
+      "units": 45,
+      "purchase": 340,
+      "payout": 37,
+      "trips": 1,
+      "delivery": {
+        "id": 4,
+        "timeSeconds": 7.275000000000036,
+        "kind": "delivery",
+        "coord": {
+          "q": 0,
+          "r": 0
+        },
+        "text": "+$37 (45 Food)",
+        "amount": 37,
+        "transport": {
+          "vehicleId": "v-1",
+          "cargo": "food",
+          "units": 45
+        }
+      }
+    }
+  ]
+}

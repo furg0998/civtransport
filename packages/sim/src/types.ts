@@ -100,6 +100,7 @@ export interface Vehicle {
   cargoOrigin: HexCoord | null;
   order: VehicleOrder | null;
   state: VehicleState;
+  blockedReason: string | null;
   stateTimer: number;
   tripsCompleted: number;
   totalEarned: number;
@@ -139,6 +140,8 @@ export interface SimEvent {
   coord?: HexCoord;
   text: string;
   amount?: number;
+  /** Attribution for the existing bounded recent-event list, not a cargo history. */
+  transport?: { vehicleId: string; cargo: ResourceKind; units: number };
 }
 
 export interface EconomyMetrics {
