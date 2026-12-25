@@ -25,6 +25,7 @@ import { canVehicleEnterTile, edgeTraversalCost, findRoadRoute } from './pathfin
 import type {
   BuildableRoadSurface,
   City,
+  CargoLot,
   CivTechId,
   ConstructionProject,
   HexTile,
@@ -37,6 +38,7 @@ import type {
   VehicleKind,
   VehicleOrder,
 } from './types.js';
+import { lotUnits, newCargoLot, withdrawLots, sortLots } from './cargoLots.js';
 import { cargoCapacity, nominalCapacity } from './capacity.js';
 import { advanceStamina, enduranceSpeeds } from './endurance.js';
 import { DEFAULT_MAP_RADIUS, generateWorld } from './worldgen.js';
@@ -90,6 +92,9 @@ export class GameSimulation {
         totalUpkeepSpent: 0,
       },
       recentEvents: [],
+      stationCargoLots: {},
+      cargoHistory: [],
+      nextCargoLotId: 1,
     };
   }
 
@@ -479,6 +484,7 @@ export class GameSimulation {
       routeIndex: 0,
       cargoKind: null,
       cargoAmount: 0,
+      cargoLots: [],
       cargoOrigin: null,
       order: null,
       state: 'idle',
@@ -527,7 +533,7 @@ export class GameSimulation {
       // A loaded vehicle can redirect mail, but must not launder it back
       // to the city where the actual load was collected.
       if (vehicle.cargoAmount > 0) {
-        const actualError = this.mailDestinationError(vehicle.cargoOrigin ?? vehicle.order?.origin ?? order.origin, order.destination);
+        const actualError = this.mailDestinationError(vehicle.cargoLots[0]?.source ?? vehicle.cargoOrigin ?? vehicle.order?.origin ?? order.origin, order.destination);
         if (actualError) return { ok: false, reason: actualError };
       }
     } else if (!originTile || (originTile.building !== 'station' &&
@@ -558,6 +564,7 @@ export class GameSimulation {
     } else {
       vehicle.cargoKind = null;
       vehicle.cargoAmount = 0;
+      vehicle.cargoLots = [];
       vehicle.cargoOrigin = null;
       this.routeVehicleTo(vehicle, vehicle.order.origin, 'to_origin', true);
     }
@@ -796,7 +803,7 @@ export class GameSimulation {
         }
         const dest = this.getTile(v.pos);
         const invalid = v.cargoKind === 'mail'
-          ? this.mailDestinationError(v.cargoOrigin ?? v.order.origin, v.pos)
+          ? this.mailDestinationError(v.cargoLots[0]?.source ?? v.cargoOrigin ?? v.order.origin, v.pos)
           : !this.getCityAt(v.pos) && dest?.building !== 'station'
             ? 'Destination is no longer a city or station' : null;
         if (invalid) { this.blockVehicle(v, invalid); continue; }
@@ -875,34 +882,45 @@ export class GameSimulation {
     }
   }
 
+  /** Scalar stock remains the public/UI aggregate. Existing station scalar
+   * stock without history is explicitly represented as unknown, never a made-up source. */
+  private stationLots(tile:HexTile,cargo:ResourceKind):CargoLot[] {
+    const record=this.state.stationCargoLots[hexKey(tile)] ??= {};
+    const lots=record[cargo] ??= [];
+    const existing=lotUnits(lots), actual=Math.floor(tile.stockpile[cargo]);
+    if(existing>actual) throw Error('Station lot inventory exceeds stock: '+hexKey(tile));
+    if(actual>existing) lots.push(newCargoLot(this.state,cargo,actual-existing,null,null,null,true));
+    return lots;
+  }
+
   private tryLoadCargo(vehicle: Vehicle, origin: HexCoord, cargo: ResourceKind): number {
     const cap = this.getCargoCapacity(vehicle.kind,cargo).units;
     const tile = this.getTile(origin);
-    if (!tile) return 0;
-
-    let taken = Math.max(0,Math.min(cap, Math.floor(tile.stockpile[cargo])));
-    tile.stockpile[cargo] -= taken;
-
-    // Stations can also pull cargo from adjacent resource producer tiles (never from other stations)
-    if (taken < cap && tile.building === 'station') {
+    if (!tile || vehicle.cargoAmount>0) return 0;
+    const lots:CargoLot[]=[];
+    let taken = Math.max(0,Math.min(cap,Math.floor(tile.stockpile[cargo])));
+    if(taken>0){
+      if(tile.building==='station') {
+        lots.push(...withdrawLots(this.state,this.stationLots(tile,cargo),taken).map(l=>({...l,stationUsed:true})));
+      } else {
+        lots.push(newCargoLot(this.state,cargo,taken,origin,tile.cityId,this.state.elapsedSeconds,false));
+      }
+      tile.stockpile[cargo]-=taken;
+    }
+    // Adjacent producer pulls create a lot at each producer with original pickup time.
+    if (taken < cap && tile.building === 'station' && cargo!=='mail') {
       for (const n of hexNeighbors(origin)) {
-        if (taken >= cap) break;
-        const nt = this.getTile(n);
-        if (
-          !nt ||
-          (nt.building !== 'farm' && nt.building !== 'lumber_camp' && nt.building !== 'quarry')
-        ) {
-          continue;
-        }
-        const avail = Math.floor(nt.stockpile[cargo]);
-        if (avail > 0) {
-          const pull = Math.min(cap - taken, avail);
-          nt.stockpile[cargo] -= pull;
-          taken += pull;
+        if(taken>=cap) break;
+        const nt=this.getTile(n);
+        if(!nt||!['farm','lumber_camp','quarry'].includes(nt.building))continue;
+        const pull=Math.max(0,Math.min(cap-taken,Math.floor(nt.stockpile[cargo])));
+        if(pull>0){
+          nt.stockpile[cargo]-=pull;taken+=pull;
+          lots.push(newCargoLot(this.state,cargo,pull,n,nt.cityId,this.state.elapsedSeconds,true));
         }
       }
     }
-
+    vehicle.cargoLots=lots;
     return taken;
   }
 
@@ -929,6 +947,11 @@ export class GameSimulation {
       if (units <= 0) return false;
     }
 
+    // A legacy loaded scalar (no save UI exists) can be explicitly migrated.
+    if(!vehicle.cargoLots?.length) vehicle.cargoLots=[newCargoLot(this.state,cargo,vehicle.cargoAmount,null,null,null,false)];
+    if(lotUnits(vehicle.cargoLots)!==vehicle.cargoAmount) throw Error('Vehicle cargo mismatch: '+vehicle.id);
+    const acceptedLots=withdrawLots(this.state,vehicle.cargoLots,units);
+    if(lotUnits(acceptedLots)!==units)throw Error('Accepted cargo mismatch');
     let urgencyBonus = 1.0;
     if (destCity) {
       if (cargo === 'food' && destCity.foodLastSurplus < SIM_CONFIG.URGENT_FOOD_THRESHOLD) {
@@ -959,6 +982,9 @@ export class GameSimulation {
           stationBonus
       );
 
+      this.state.cargoHistory.push({vehicleId:vehicle.id,destination:{...vehicle.order.destination},
+        deliveredAt:this.state.elapsedSeconds,lots:acceptedLots.map(l=>({...l,stationUsed:l.stationUsed||destTile?.building==='station'})),units,payout});
+      if(this.state.cargoHistory.length>SIM_CONFIG.MAX_CARGO_DELIVERY_HISTORY)this.state.cargoHistory.shift();
       this.state.playerMoney += payout;
       vehicle.totalEarned += payout;
       vehicle.tripsCompleted += 1;
@@ -993,6 +1019,8 @@ export class GameSimulation {
       );
     } else if (destTile) {
       // Staged at a relay station stockpile (bounded by verified freeSpace); paid when delivered to a city
+      const staged=this.stationLots(destTile,cargo);
+      staged.push(...acceptedLots.map(l=>({...l,stationUsed:true})));sortLots(staged);
       destTile.stockpile[cargo] += units;
       if (units === vehicle.cargoAmount) vehicle.tripsCompleted += 1;
       this.pushEvent(

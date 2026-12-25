@@ -160,6 +160,7 @@ export const SIM_CONFIG = {
   PROSPERITY_PER_RESILIENCE: 12,
   PROSPERITY_PER_CIV_TECH: 25,
   MAX_RECENT_EVENTS: 40,
+  MAX_CARGO_DELIVERY_HISTORY: 1000,
 } as const;
 
 export interface RoadDef {

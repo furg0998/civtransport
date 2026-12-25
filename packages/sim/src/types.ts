@@ -85,6 +85,28 @@ export interface VehicleOrder {
   repeat: boolean;
 }
 
+/** Live holder is determined by the containing vehicle or station inventory. */
+export interface CargoLot {
+  id: string;
+  parentId: string | null;
+  cargo: ResourceKind;
+  units: number;
+  source: HexCoord | null;
+  sourceCityId: string | null;
+  pickedUpAt: number | null;
+  stationUsed: boolean;
+  /** Older scalar station inventory has explicitly unknown provenance. */
+  legacyUnknown: boolean;
+}
+export interface CargoDelivery {
+  vehicleId: string;
+  destination: HexCoord;
+  deliveredAt: number;
+  lots: CargoLot[];
+  units: number;
+  payout: number;
+}
+
 export interface Vehicle {
   id: string;
   kind: VehicleKind;
@@ -99,6 +121,7 @@ export interface Vehicle {
   routeIndex: number;
   cargoKind: ResourceKind | null;
   cargoAmount: number;
+  cargoLots: CargoLot[];
   cargoOrigin: HexCoord | null;
   order: VehicleOrder | null;
   state: VehicleState;
@@ -172,4 +195,7 @@ export interface SimState {
   playerTechsUnlocked: PlayerTechId[];
   metrics: EconomyMetrics;
   recentEvents: SimEvent[];
+  stationCargoLots: Record<string,Partial<Record<ResourceKind,CargoLot[]>>>;
+  cargoHistory: CargoDelivery[];
+  nextCargoLotId: number;
 }

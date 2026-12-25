@@ -7,3 +7,4 @@ export * from './engine.js';
 export * from './terrainAccess.js';
 export * from './endurance.js';
 export * from './capacity.js';
+export * from './cargoLots.js';
