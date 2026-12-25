@@ -37,6 +37,7 @@ import type {
   VehicleKind,
   VehicleOrder,
 } from './types.js';
+import { cargoCapacity, nominalCapacity } from './capacity.js';
 import { advanceStamina, enduranceSpeeds } from './endurance.js';
 import { DEFAULT_MAP_RADIUS, generateWorld } from './worldgen.js';
 
@@ -53,6 +54,8 @@ export interface RoadRoutePreview extends ActionResult {
   tiles: Map<string, HexTile>;
 }
 
+export interface SimulationOptions { neutralWeights?: boolean }
+
 export class GameSimulation {
   public state: SimState;
   private stepAccumulator = 0;
@@ -61,7 +64,7 @@ export class GameSimulation {
   private nextProjectId = 1;
   private nextEventId = 1;
 
-  constructor(seed = 42, radius = DEFAULT_MAP_RADIUS) {
+  constructor(seed = 42, radius = DEFAULT_MAP_RADIUS, public readonly options: SimulationOptions = {}) {
     const world = generateWorld(seed, radius);
     this.state = {
       seed,
@@ -121,15 +124,12 @@ export class GameSimulation {
     return this.state.playerTechsUnlocked.includes(id);
   }
 
+  /** Nominal space, not a cargo-specific load limit. */
   public getVehicleCapacity(kind: VehicleKind): number {
-    let cap = VEHICLE_DEFS[kind].capacity;
-    if ((kind === 'donkey' || kind === 'horse') && this.hasPlayerTech('pack_saddles')) {
-      cap = Math.round(cap * SIM_CONFIG.PACK_SADDLES_CAPACITY_MULT);
-    }
-    if (kind === 'horse_cart' && this.hasPlayerTech('reinforced_axles')) {
-      cap = Math.round(cap * SIM_CONFIG.REINFORCED_AXLES_CAPACITY_MULT);
-    }
-    return cap;
+    return nominalCapacity(kind,this.state.playerTechsUnlocked);
+  }
+  public getCargoCapacity(kind: VehicleKind,cargo: ResourceKind) {
+    return cargoCapacity(kind,cargo,this.state.playerTechsUnlocked,this.options.neutralWeights);
   }
 
   private resolveTargetSurface(
@@ -510,6 +510,7 @@ export class GameSimulation {
   public assignOrder(vehicleId: string, order: VehicleOrder): ActionResult {
     const vehicle = this.state.vehicles.find((v) => v.id === vehicleId);
     if (!vehicle) return { ok: false, reason: 'Vehicle not found' };
+    if (this.getCargoCapacity(vehicle.kind,order.cargo).units === 0) return {ok:false,reason:'This transporter cannot carry one unit of this cargo'};
     if (hexEquals(order.origin, order.destination)) {
       return { ok: false, reason: 'Origin and destination must be different tiles' };
     }
@@ -875,11 +876,11 @@ export class GameSimulation {
   }
 
   private tryLoadCargo(vehicle: Vehicle, origin: HexCoord, cargo: ResourceKind): number {
-    const cap = this.getVehicleCapacity(vehicle.kind);
+    const cap = this.getCargoCapacity(vehicle.kind,cargo).units;
     const tile = this.getTile(origin);
     if (!tile) return 0;
 
-    let taken = Math.min(cap, Math.floor(tile.stockpile[cargo]));
+    let taken = Math.max(0,Math.min(cap, Math.floor(tile.stockpile[cargo])));
     tile.stockpile[cargo] -= taken;
 
     // Stations can also pull cargo from adjacent resource producer tiles (never from other stations)

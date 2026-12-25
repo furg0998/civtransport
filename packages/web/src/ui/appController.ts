@@ -1,5 +1,6 @@
 import {
   CARGO_DEFS,
+  canVehicleEnterTile,
   DIRECTION_NAMES,
   mountainTopology,
   canAddRoadEdge,
@@ -87,6 +88,7 @@ export class AppController {
   private hoveredHex: HexCoord | null = null;
   private selectedHex: HexCoord | null = null;
   private selectedVehicleId: string | null = null;
+  private purchaseCargo: ResourceKind = 'food';
   private menuSubtab: 'main' | 'buy_vehicle' = 'main';
   private showTechDrawer = false;
 
@@ -932,17 +934,18 @@ export class AppController {
       const cards = (Object.keys(VEHICLE_DEFS) as VehicleKind[])
         .map((k) => {
           const d = VEHICLE_DEFS[k];
-          const cap = this.sim.getVehicleCapacity(k);
-          const disabled = this.sim.state.playerMoney < d.cost ? 'disabled' : '';
+          const cap = this.sim.getCargoCapacity(k,this.purchaseCargo);
+          const disabled = this.sim.state.playerMoney < d.cost || !canVehicleEnterTile(tile,k) ? 'disabled' : '';
           return `
             <button class="submenu-card" data-buy-vehicle="${k}" ${disabled}>
               <span class="name">${d.label}</span>
-              <span class="meta">$${d.cost} • Cap ${cap} • Spd ${(d.speedHexPerSec * SIM_CONFIG.VEHICLE_SPEED_SCALE).toFixed(2)}</span>
+              <span class="meta">$${d.cost} • ${cap.units} ${CARGO_DEFS[this.purchaseCargo].label}/trip · ${cap.weightLimited?'Weight limited':'Full capacity'} • Spd ${(d.speedHexPerSec * SIM_CONFIG.VEHICLE_SPEED_SCALE).toFixed(2)}</span>
             </button>
           `;
         })
         .join('');
       bodyHtml = `
+        <label>Compare cargo <select data-purchase-cargo>${Object.keys(CARGO_DEFS).map(c=>`<option value="${c}" ${c===this.purchaseCargo?'selected':''}>${CARGO_DEFS[c as ResourceKind].label}</option>`).join('')}</select></label>
         <div class="submenu-grid">${cards}</div>
         <button class="action-btn" style="margin-top:6px" data-ctx="back">← Back</button>
       `;
@@ -1052,12 +1055,16 @@ export class AppController {
       this.refreshUI();
     });
     this.menuEl.querySelector('[data-ctx="open_buy_vehicle"]')?.addEventListener('click', () => {
+      this.purchaseCargo = tile.building==='quarry'?'stone':tile.building==='lumber_camp'?'wood':tile.building==='city_hall'?'mail':'food';
       this.menuSubtab = 'buy_vehicle';
       this.renderContextMenu();
     });
     this.menuEl.querySelector('[data-ctx="back"]')?.addEventListener('click', () => {
       this.menuSubtab = 'main';
       this.renderContextMenu();
+    });
+    this.menuEl.querySelector<HTMLSelectElement>('[data-purchase-cargo]')?.addEventListener('change',e=>{
+      this.purchaseCargo=(e.target as HTMLSelectElement).value as ResourceKind;this.renderContextMenu();
     });
     this.menuEl.querySelectorAll('[data-buy-vehicle]').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -1191,10 +1198,11 @@ export class AppController {
         </div>
       `;
     } else if (this.mode === 'pick_destination') {
+      const selected=this.sim.state.vehicles.find(v=>v.id===this.selectedVehicleId);
       const cargoBtns = (['food', 'wood', 'stone', 'mail'] as ResourceKind[])
         .map(
           (c) =>
-            `<button class="hud-btn ${this.orderCargo === c ? 'active' : ''}" data-cargo="${c}">${CARGO_DEFS[c].label}</button>`
+            `<button class="hud-btn ${this.orderCargo === c ? 'active' : ''}" data-cargo="${c}">${CARGO_DEFS[c].label}${selected?' · '+this.sim.getCargoCapacity(selected.kind,c).units:''}</button>`
         )
         .join('');
       const repeatLabel = this.orderRepeat ? 'Repeat: On' : 'Repeat: One-time';
@@ -1280,7 +1288,8 @@ export class AppController {
       el.classList.toggle('selected', selected);
       el.setAttribute('aria-pressed', String(selected));
       const pill = el.querySelector('.cargo-pill')!;
-      const label = `${v.state === 'blocked' ? 'Blocked' : v.order ? CARGO_DEFS[v.order.cargo].label : 'Idle'} • $${v.totalEarned}`;
+      const cargo=v.cargoKind??v.order?.cargo;
+      const label = `${v.state === 'blocked' ? 'Blocked · ' : ''}${cargo ? v.cargoAmount+'/'+this.sim.getCargoCapacity(v.kind,cargo).units+' '+CARGO_DEFS[cargo].label : 'Idle'} • $${v.totalEarned.toFixed(2)}`;
       if (pill.textContent !== label) pill.textContent = label;
     });
   }

@@ -19,15 +19,17 @@ export function describeOrderLocation(sim: GameSimulation, coord: HexCoord): str
 /** Read-only contextual fields from the selected vehicle, never the global
  * draft. The signature includes repeat, blockage and actual cargo origin. */
 export function vehicleDetails(sim: GameSimulation, v: Vehicle) {
+  const cargoKind = v.cargoKind ?? v.order?.cargo;
+  const cap = cargoKind ? sim.getCargoCapacity(v.kind,cargoKind) : null;
   return {
     id: v.id, name: v.name, state: stateLabels[v.state], blockedReason: v.blockedReason,
     origin: v.order ? describeOrderLocation(sim, v.order.origin) : null,
     destination: v.order ? describeOrderLocation(sim, v.order.destination) : null,
     assignedCargo: v.order ? CARGO_DEFS[v.order.cargo].label : null,
     repeat: v.order ? (v.order.repeat ? 'Continuous' : 'One delivery') : null,
-    cargo: v.cargoKind && v.cargoAmount > 0
-      ? `${v.cargoAmount} / ${sim.getVehicleCapacity(v.kind)} ${CARGO_DEFS[v.cargoKind].label}`
-      : `Empty (capacity ${sim.getVehicleCapacity(v.kind)})`,
+    cargo: cargoKind && cap
+      ? `${v.cargoAmount} / ${cap.units} ${CARGO_DEFS[cargoKind].label} · ${cap.weightLimited?'Weight limited':'Full capacity'}`
+      : `Empty (nominal space ${sim.getVehicleCapacity(v.kind)})`,
     loadedFrom: v.cargoAmount > 0 && v.cargoOrigin && v.order &&
       (v.cargoOrigin.q !== v.order.origin.q || v.cargoOrigin.r !== v.order.origin.r)
       ? describeOrderLocation(sim, v.cargoOrigin) : null,

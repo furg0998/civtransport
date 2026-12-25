@@ -184,8 +184,8 @@ describe('current fleet unit economics and access',()=>{
       const s=orderFixture(kind==='ox_cart'?'cobble':'dirt');
       // This fixture unlocks Pack Saddles for cobble access, but the ox's
       // capacity must still be its own unmodified 45 units.
-      const before=s.state.playerMoney,v=buy(s,kind,FARM),capacity=s.getVehicleCapacity(kind);
-      expect(capacity).toBe(VEHICLE_DEFS[kind].capacity);
+      const before=s.state.playerMoney,v=buy(s,kind,FARM),capacity=s.getCargoCapacity(kind,'food').units;
+      expect(s.getVehicleCapacity(kind)).toBe(VEHICLE_DEFS[kind].capacity);
       expect(before-s.state.playerMoney).toBe(VEHICLE_DEFS[kind].cost);
       order(s,v,FARM,A,'food');
       const cash=s.state.playerMoney;

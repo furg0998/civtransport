@@ -541,3 +541,7 @@ export const ENDURANCE_PROFILES: Record<VehicleKind,{peak:number;sustainable:num
 export const TERRAIN_FATIGUE: Record<TerrainType,number> = {
   plains:1, forest:1.25, hills:2, mountain:3, marsh:2.5, river:1,
 };
+
+/** Abstract cargo weight units; independent of stamina and station storage. */
+export const CARGO_WEIGHTS: Record<ResourceKind,number> = {mail:1,food:2,wood:3,stone:4};
+export const VEHICLE_WEIGHT_LIMITS: Record<VehicleKind,number> = {runner:4,donkey:20,horse:24,horse_cart:84,ox_cart:180};

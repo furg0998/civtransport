@@ -6,3 +6,4 @@ export * from './pathfinding.js';
 export * from './engine.js';
 export * from './terrainAccess.js';
 export * from './endurance.js';
+export * from './capacity.js';
