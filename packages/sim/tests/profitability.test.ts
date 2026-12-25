@@ -1,0 +1,27 @@
+import {describe,it,expect} from 'vitest';
+import {estimateRoundTrip,cargoPayment,monthlyUpkeep,cargoCapacity} from '../src/index.js';
+describe('06e shared illustrative estimator',()=>{
+  const base={kind:'runner',cargo:'stone',distance:10,terrain:'plains',surface:'dirt',techs:[]} as const;
+  it('uses actual capacity, payment retention, roundtrip and prorated upkeep at 2,10,25',()=>{
+    for(const distance of [2,10,25]){
+      const r=estimateRoundTrip({...base,techs:[],distance})!;
+      expect(r.units).toBe(1);expect(r.revenue).toBe(cargoPayment('stone',1,distance,r.loadedSeconds).payout);
+      expect(r.cycleSeconds).toBeGreaterThan(r.loadedSeconds+r.returnSeconds);
+      expect(r.costs).toBeCloseTo(monthlyUpkeep('runner',[])*r.cycleSeconds/12,5);
+      expect(r.profitPerMinute).toBeCloseTo(r.profit/r.cycleSeconds*60);
+    }
+    expect(estimateRoundTrip({...base,cargo:'mail',techs:[]})!.units).toBe(4);
+  });
+  it('same distance hills fatigue and slower elapsed; road restrictions and technology',()=>{
+    const flat=estimateRoundTrip({...base,techs:[]})!,hill=estimateRoundTrip({...base,terrain:'hills',techs:[]})!;
+    expect(hill.distance).toBe(flat.distance);expect(hill.loadedSeconds).toBeGreaterThan(flat.loadedSeconds);
+    expect(hill.profit).toBeLessThan(flat.profit);
+    expect(estimateRoundTrip({...base,kind:'ox_cart',techs:[]})).toBeNull();
+    const ox=estimateRoundTrip({...base,kind:'ox_cart',surface:'cobble',techs:[]})!;expect(ox.units).toBe(45);
+    expect(estimateRoundTrip({...base,kind:'horse',techs:['pack_saddles']})!.units).toBe(cargoCapacity('horse','stone',['pack_saddles']).units);
+  });
+  it('negative profits retained when expenses exceed revenue',()=>{
+    const x=estimateRoundTrip({...base,techs:[],operatingCosts:{runner:{perHex:2,perSecond:1}}})!;
+    expect(x.profit).toBeLessThan(0);expect(x.profitPerMinute).toBeLessThan(0);
+  });
+});

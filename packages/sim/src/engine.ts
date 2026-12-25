@@ -736,7 +736,7 @@ export class GameSimulation {
   }
 
   /** Stable start-of-tick following limits. Front-most vehicle wins; a tie
-   * uses fleet order so departures from the same hub cannot deadlock.
+   * uses purchase ID so departures from the same hub cannot deadlock.
    * The previous approach compared already-advanced progress, allowing
    * crossing or rewinding. Snapshot limits never push a follower backwards. */
   private followingLimits(): Map<string, number> {
@@ -752,7 +752,7 @@ export class GameSimulation {
     }
     const limits = new Map<string, number>();
     for (const group of groups.values()) {
-      // Array.sort is stable: equal-progress vehicles use purchase/fleet order.
+      // Equal progress uses purchase ID, independent of fleet iteration order.
       group.sort((a,b) => b.edgeProgress - a.edgeProgress || Number(a.id.slice(2))-Number(b.id.slice(2)));
       for (let i = 1; i < group.length; i++) {
         const v = group[i], leader = group[i-1];

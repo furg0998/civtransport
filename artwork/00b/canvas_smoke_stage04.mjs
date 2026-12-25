@@ -26,10 +26,10 @@ try{
     export {WorldCanvasRenderer} from './canvasRenderer.ts';
     export {hexToWorld} from './geometry.ts';
     export {vehicleDetails} from '../ui/vehicleDetails.ts';
-    export {GameSimulation,SIM_CONFIG,VEHICLE_DEFS} from '@civtransport/sim';
+    export {GameSimulation,SIM_CONFIG,VEHICLE_DEFS,preciseMoney} from '@civtransport/sim';
     export {A,B,FARM,RELAY,MID,HOUSE,ADJACENT_STATION,orderFixture,buy,order,until} from '../../../sim/tests/orderFixtures.ts';
   `,resolveDir:dir,sourcefile:'stage04-evidence.ts',loader:'ts'},outfile:bundle,bundle:true,format:'esm',platform:'node'});
-  const {WorldCanvasRenderer,hexToWorld,vehicleDetails,GameSimulation,SIM_CONFIG,VEHICLE_DEFS,A,B,FARM,RELAY,MID,HOUSE,ADJACENT_STATION,orderFixture,buy,order,until}=await import(pathToFileURL(bundle));
+  const {WorldCanvasRenderer,hexToWorld,vehicleDetails,GameSimulation,SIM_CONFIG,VEHICLE_DEFS,preciseMoney,A,B,FARM,RELAY,MID,HOUSE,ADJACENT_STATION,orderFixture,buy,order,until}=await import(pathToFileURL(bundle));
   const deliveries=s=>s.state.recentEvents.filter(e=>e.kind==='delivery');
   const summary=(s,vs)=>({time:s.state.elapsedSeconds,playerMoney:s.state.playerMoney,metrics:structuredClone(s.state.metrics),
     cities:s.state.cities.map(({id,name,totalDeliveriesReceived,foodDeliveredThisMonth,wealth})=>({id,name,totalDeliveriesReceived,foodDeliveredThisMonth,wealth})),
@@ -60,8 +60,8 @@ try{
   await render('03-wood-selected',wood.id);
   until(sim,()=>food.tripsCompleted===1&&wood.tripsCompleted>=1);
   const completed=summary(sim,[food,wood]);assert(food.state==='idle'&&wood.order?.repeat);
-  assert.equal(completed.events.reduce((sum,e)=>sum+e.amount,0),sim.state.metrics.totalRevenue);
-  assert.equal(food.totalEarned+wood.totalEarned,sim.state.metrics.totalRevenue);
+  assert.equal(preciseMoney(completed.events.reduce((sum,e)=>sum+e.amount,0)),sim.state.metrics.totalRevenue);
+  assert.equal(preciseMoney(food.totalEarned+wood.totalEarned),sim.state.metrics.totalRevenue);
   await render('04-after-deliveries',wood.id);
 
   // Exact controlled fixture: real orders on reciprocal roads between two halls.

@@ -1,6 +1,6 @@
 import { describe,it,expect } from 'vitest';
-import { advanceStamina,enduranceSpeeds,edgeTraversalCost,TERRAIN_FATIGUE,ENDURANCE_PROFILES } from '../src/index.js';
-import { orderFixture, buy, order, until, A, B } from './orderFixtures.js';
+import { advanceStamina,enduranceSpeeds,edgeTraversalCost,TERRAIN_FATIGUE,ENDURANCE_PROFILES, hexKey } from '../src/index.js';
+import { orderFixture, buy, order, until, A, B, makeTile } from './orderFixtures.js';
 
 describe('06a endurance',()=>{
   it('peak runner beats horse on plains; runner and horse reach sustainable floor at configured distances',()=>{
@@ -23,6 +23,25 @@ describe('06a endurance',()=>{
     expect(advanceStamina('runner',0,6,0,'plains',1)).toBe(1);
     for(const kind of ['donkey','ox_cart'] as const) expect(advanceStamina(kind,1,1,20,'hills',1)).toBe(1);
     expect(ENDURANCE_PROFILES.horse_cart.endurance).toBe(20);
+  });
+  it('actual movement consumes accepted destination terrain distance, including partial hill edge',()=>{
+    const run=(terrain:'hills'|'plains')=>{
+      const s=orderFixture(),dest={q:6,r:0};
+      const tiles=Array.from({length:7},(_,q)=>({...makeTile({q,r:0},q===0||q===6?'city_hall':'none',q===0?'city-a':q===6?'city-b':null),terrain,elevation:terrain==='hills'?2:1}));
+      s.state.tiles=new Map(tiles.map(t=>[hexKey(t),t]));
+      s.state.cities[0].tiles=[A];s.state.cities[1].center=dest;s.state.cities[1].tiles=[dest];
+      tiles[0].stockpile.mail=4;
+      for(let i=1;i<tiles.length;i++)expect(s.connectHexes(tiles[i-1],tiles[i],false,'dirt').ok).toBe(true);
+      const v=buy(s,'runner',A);order(s,v,A,dest,'mail');until(s,()=>v.cargoAmount>0);
+      until(s,()=>v.edgeProgress>=.5);
+      expect(v.stamina).toBeCloseTo(1-v.edgeProgress*TERRAIN_FATIGUE[terrain]/4,7);
+      const floorAt=terrain==='hills'?2:4;
+      until(s,()=>v.pos.q===floorAt);
+      expect(v.stamina).toBeCloseTo(0,7);
+      expect(v.actualSpeed).toBeGreaterThan(0);
+      return s.state.elapsedSeconds;
+    };
+    expect(run('hills')).toBeGreaterThan(0);expect(run('plains')).toBeGreaterThan(0);
   });
   it('fixed-step order and waiting recovery are deterministic',()=>{
     const run=(partition:number,reverse:boolean)=>{

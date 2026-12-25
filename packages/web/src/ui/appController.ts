@@ -31,6 +31,7 @@ import {
 } from '../renderer/canvasRenderer.js';
 import { SpriteViewerController } from './spriteViewer.js';
 import { RoadPlanner } from './roadPlanner.js';
+import { EconomicsDialog } from './economicsDialog.js';
 import { initialOrderDraft, vehicleDetails } from './vehicleDetails.js';
 import { MapGestures, transformCamera, type CameraTransform, type Point } from './mapGestures.js';
 
@@ -80,6 +81,7 @@ export class AppController {
   private tooltipEl: HTMLElement;
   private spriteViewerHostEl: HTMLElement;
   private mapControlsEl: HTMLElement;
+  private economics: EconomicsDialog;
   private spriteViewer: SpriteViewerController | null = null;
 
   private speed = 1;
@@ -142,6 +144,7 @@ export class AppController {
     this.tooltipEl = this.root.querySelector('#hex-tooltip') as HTMLElement;
     this.spriteViewerHostEl = this.root.querySelector('#sprite-viewer-host') as HTMLElement;
 
+    this.economics = new EconomicsDialog(this.root,this.sim);
     this.renderer = new WorldCanvasRenderer(this.canvas, this.sim);
     this.renderer.resize();
     this.bindEvents();
@@ -180,7 +183,7 @@ export class AppController {
       this.renderHud();
       if (this.mode === 'build_road' && this.uiPointers.size === 0) this.renderModeBanner();
       if (this.uiPointers.size === 0) this.renderFleet();
-      if ((this.selectedHex || this.selectedVehicleId) && this.uiPointers.size === 0 && !this.menuEl.contains(activeEl)) {
+      if (!this.economics.open && (this.selectedHex || this.selectedVehicleId) && this.uiPointers.size === 0 && !this.menuEl.contains(activeEl)) {
         this.renderContextMenu();
       }
       if (this.showTechDrawer && !this.paused && this.uiPointers.size === 0 && !this.techEl.contains(activeEl)) {
@@ -231,6 +234,7 @@ export class AppController {
     window.addEventListener('resize', () => this.renderer.resize());
 
     window.addEventListener('keydown', (e) => {
+      if(this.economics.open)return; // native dialog keyboard handling; preserve current map/order mode
       const k = e.key.toLowerCase();
       if (this.spriteViewer) {
         if (k === 'escape') {
@@ -652,6 +656,7 @@ export class AppController {
           <button class="hud-btn" data-action="tech"></button>
           <button class="hud-btn hud-more" data-action="more" aria-expanded="false" aria-controls="hud-extra">More</button>
           <div class="hud-extra" id="hud-extra">
+            <button class="hud-btn" data-action="economics">Economics</button>
             <button class="hud-btn" data-action="sprites" title="Inspect all 5 transporter sprites up close">
               Sprites
             </button>
@@ -685,6 +690,7 @@ export class AppController {
         this.renderHud();
         this.renderTechDrawer();
       });
+      this.hudEl.querySelector('[data-action="economics"]')?.addEventListener('click',()=>{this.keysPressed.clear();this.economics.show(this.selectedVehicleId);});
       this.hudEl.querySelector('[data-action="sprites"]')?.addEventListener('click', () => {
         this.openSpriteViewer();
       });
@@ -939,7 +945,7 @@ export class AppController {
           return `
             <button class="submenu-card" data-buy-vehicle="${k}" ${disabled}>
               <span class="name">${d.label}</span>
-              <span class="meta">$${d.cost} • ${cap.units} ${CARGO_DEFS[this.purchaseCargo].label}/trip · ${cap.weightLimited?'Weight limited':'Full capacity'} • Spd ${(d.speedHexPerSec * SIM_CONFIG.VEHICLE_SPEED_SCALE).toFixed(2)}</span>
+              <span class="meta">$${d.cost} • ${cap.units} ${CARGO_DEFS[this.purchaseCargo].label}/trip · ${cap.weightLimited?'Weight limited':'Full capacity'} • Base speed ${(d.speedHexPerSec * SIM_CONFIG.VEHICLE_SPEED_SCALE).toFixed(2)}</span>
             </button>
           `;
         })
@@ -1136,6 +1142,7 @@ export class AppController {
           ${details.blockedReason ? `<div class="vehicle-blocked" role="status">${details.blockedReason}</div>` : ''}
         </div>
         <div class="context-actions">
+          <button class="action-btn" data-vctx="economics">Compare economics</button>
           <button class="action-btn" data-vctx="assign">
             <span>Assign Delivery Route</span>
             <span class="action-cost">Pick Origin → Dest</span>
@@ -1149,6 +1156,7 @@ export class AppController {
       this.selectedVehicleId = null;
       this.clearMenu();
     });
+    this.menuEl.querySelector('[data-vctx="economics"]')?.addEventListener('click',()=>{this.keysPressed.clear();this.economics.show(v.id);});
     this.menuEl.querySelector('[data-vctx="assign"]')?.addEventListener('click', () => {
       this.startOrderDraft(v);
     });

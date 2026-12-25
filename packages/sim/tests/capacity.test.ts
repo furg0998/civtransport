@@ -20,6 +20,15 @@ describe('06a2 carrying strength',()=>{
     const techs=['pack_saddles','reinforced_axles'] as const;
     expect(['donkey','horse','horse_cart'].map(k=>{const x=cargoCapacity(k as 'donkey','stone',techs);return [x.space,x.weightLimit,x.units];})).toEqual([[13,26,6],[16,32,8],[38,114,28]]);
   });
+  it('rejects a valid zero-unit capacity assignment without changing the vehicle',()=>{
+    const s=orderFixture(),v=buy(s,'runner',FARM),before=structuredClone(v);
+    const previous=VEHICLE_WEIGHT_LIMITS.runner;
+    try{
+      VEHICLE_WEIGHT_LIMITS.runner=0;
+      expect(s.assignOrder(v.id,{origin:FARM,destination:A,cargo:'food',repeat:false}).ok).toBe(false);
+      expect(v).toEqual(before);
+    } finally { VEHICLE_WEIGHT_LIMITS.runner=previous; }
+  });
   it('direct and station adjacent pull respect a single cargo weight budget',()=>{
     const s=orderFixture();s.getTile(FARM)!.stockpile.stone=80;
     const v=buy(s,'runner',FARM);order(s,v,FARM,A,'stone');until(s,()=>v.cargoAmount>0);

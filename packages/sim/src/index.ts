@@ -10,3 +10,4 @@ export * from './capacity.js';
 export * from './cargoLots.js';
 export * from './payments.js';
 export * from './operatingCosts.js';
+export * from './profitability.js';

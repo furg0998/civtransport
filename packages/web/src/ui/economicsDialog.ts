@@ -1,0 +1,99 @@
+import {CARGO_DEFS,CARGO_TIME_PROFILES,VEHICLE_DEFS,cargoPayment,paymentRetention,
+  estimateRoundTrip,companyFinancials,operatingTotals,type GameSimulation,type ResourceKind,
+  type VehicleKind,type BuildableRoadSurface} from '@civtransport/sim';
+
+const kinds=Object.keys(VEHICLE_DEFS) as VehicleKind[];
+const cargoKinds=['mail','food','wood','stone'] as const;
+const colors=['#e9b562','#c2cbd8','#7bddb4','#77b8f5','#d998df'];
+const distances=[2,5,10,15,20,25];
+type Series={label:string;color:string;values:(number|null)[]};
+const money=(n:number)=>'$'+n.toFixed(2);
+
+/** Pure SVG chart, table below supplies exact accessible values. */
+export function economicsChart(xs:number[],series:Series[],yLabel:string,xLabel:string):string{
+  const all=series.flatMap(s=>s.values.filter((v):v is number=>v!==null));
+  const lo=Math.min(0,...all),hi=Math.max(.01,...all),span=hi-lo;
+  const x=(v:number)=>62+(v-xs[0])/(xs[xs.length-1]-xs[0]||1)*420;
+  const y=(v:number)=>12+(hi-v)/span*142;
+  const ticks=[lo,(lo+hi)/2,hi];
+  const lines=series.map(s=>{
+    const p=s.values.map((v,i)=>v===null?null:[x(xs[i]),y(v)]);
+    if(p.some(v=>v===null))return '';
+    return '<polyline fill="none" stroke="'+s.color+'" stroke-width="2" points="'+p.map(v=>v!.join(',')).join(' ')+'"/>'+
+      p.map(v=>'<circle cx="'+v![0]+'" cy="'+v![1]+'" r="2.5" fill="'+s.color+'"/>').join('');
+  }).join('');
+  return '<svg viewBox="0 0 500 190" role="img" aria-label="'+yLabel+' versus '+xLabel+'">'+
+    ticks.map(t=>'<line x1="62" y1="'+y(t)+'" x2="482" y2="'+y(t)+'" stroke="#43505b"/><text x="57" y="'+(y(t)+4)+'" text-anchor="end">'+t.toFixed(2)+'</text>').join('')+
+    (lo<0?'<line x1="62" y1="'+y(0)+'" x2="482" y2="'+y(0)+'" stroke="#c2cbd8" stroke-dasharray="4 3"/>':'')+
+    xs.filter((_,i)=>xs.length<=8||i===0||i===xs.length-1||i%10===0).map(v=>'<text x="'+x(v)+'" y="171" text-anchor="middle">'+v+'</text>').join('')+lines+
+    '<text x="272" y="187" text-anchor="middle">'+xLabel+'</text></svg>'+
+    '<div class="econ-legend">'+series.map(s=>'<span style="color:'+s.color+'">'+s.label+(s.values.every(v=>v===null)?' (unavailable)':'')+'</span>').join('')+'</div>';
+}
+
+export function economicsSamples(sim:GameSimulation,cargo:ResourceKind,terrain:'plains'|'hills',surface:BuildableRoadSurface){
+  return kinds.map(kind=>({kind,samples:distances.map(distance=>estimateRoundTrip({kind,cargo,distance,terrain,surface,
+    techs:sim.state.playerTechsUnlocked,neutralWeights:sim.options.neutralWeights,legacyPayout:sim.options.legacyPayout,operatingCosts:sim.options.operatingCosts}))}));
+}
+
+export class EconomicsDialog {
+  readonly el:HTMLDialogElement;
+  private selectedId:string|null=null;
+  private openFrom:HTMLElement|null=null;
+  constructor(host:HTMLElement,private readonly sim:GameSimulation){
+    this.el=document.createElement('dialog');this.el.className='economics-dialog';this.el.setAttribute('aria-labelledby','econ-title');
+    this.el.innerHTML=`
+      <div class="econ-header"><h2 id="econ-title">Transport economics</h2><button class="hud-btn" data-econ-close aria-label="Close transport economics">✕</button></div>
+      <div class="econ-controls">
+        <label>Cargo<select data-econ-cargo>${cargoKinds.map(c=>`<option value="${c}">${CARGO_DEFS[c].label}</option>`).join('')}</select></label>
+        <label>Terrain<select data-econ-terrain><option value="plains">Flat plains</option><option value="hills">Hills (uniform)</option></select></label>
+        <label>Road<select data-econ-road><option value="dirt">Dirt</option><option value="trail">Trail</option><option value="cobble">Cobblestone</option></select></label>
+        <label>Average speed for payout chart<select data-econ-speed><option value=".2">0.20 hex/s</option><option value=".4" selected>0.40 hex/s</option><option value=".8">0.80 hex/s</option></select></label>
+        <label>Transporters<select data-econ-kind><option value="all">All classes</option>${kinds.map(k=>`<option value="${k}">${VEHICLE_DEFS[k].label}</option>`).join('')}</select></label>
+        <label>Table distance<select data-econ-distance>${distances.map(d=>`<option value="${d}" ${d===10?'selected':''}>${d} hexes</option>`).join('')}</select></label>
+      </div>
+      <div data-econ-results></div>`;
+    this.el.querySelector('[data-econ-close]')!.addEventListener('click',()=>this.el.close());
+    this.el.querySelectorAll('select').forEach(e=>e.addEventListener('change',()=>this.render()));
+    this.el.addEventListener('close',()=>{if(this.openFrom?.isConnected)this.openFrom.focus();});
+    host.appendChild(this.el);
+  }
+  get open(){return this.el.open;}
+  show(selectedId:string|null){
+    this.selectedId=selectedId;this.openFrom=document.activeElement as HTMLElement;
+    const v=this.sim.state.vehicles.find(v=>v.id===selectedId);
+    if(v?.cargoKind||v?.order)this.select('cargo').value=v.cargoKind??v.order!.cargo;
+    this.render();if(!this.el.open)this.el.showModal();
+  }
+  private select(name:string){return this.el.querySelector<HTMLSelectElement>('[data-econ-'+name+']')!;}
+  private render(){
+    const cargo=this.select('cargo').value as ResourceKind,terrain=this.select('terrain').value as 'plains'|'hills',
+      surface=this.select('road').value as BuildableRoadSurface,speed=Number(this.select('speed').value),
+      chosen=this.select('kind').value,distance=Number(this.select('distance').value);
+    const p=CARGO_TIME_PROFILES[cargo],keyTimes=[0,p.grace,p.grace+p.halfLife,p.grace+2*p.halfLife,p.grace+4*p.halfLife];
+    const times=[0,...Array.from({length:41},(_,i)=>p.grace+i*p.halfLife/10)];
+    const samples=economicsSamples(this.sim,cargo,terrain,surface).filter(s=>chosen==='all'||s.kind===chosen);
+    const series=(field:'revenue'|'profit'|'profitPerMinute')=>samples.map(s=>({
+      label:VEHICLE_DEFS[s.kind].label,color:colors[kinds.indexOf(s.kind)],values:s.samples.map(v=>v?.[field]??null)}));
+    const actual=companyFinancials(this.sim.state),vehicle=this.sim.state.vehicles.find(v=>v.id===this.selectedId);
+    const vf=vehicle?operatingTotals(vehicle):null;
+    this.el.querySelector('[data-econ-results]')!.innerHTML=`
+      <div class="econ-actual"><h3>Actual company ledger (snapshot)</h3>
+        <p>Revenue ${money(actual.revenue)} · Assessed running costs ${money(actual.assessed)} · Paid ${money(actual.paid)} · Unpaid ${money(actual.unpaid)} · Operating profit ${money(actual.profit)}.</p>
+        <p>Vehicle purchases ${money(actual.vehiclePurchases)} · Infrastructure ${money(actual.infrastructure)} · Research ${money(actual.research)} · Net cash change ${money(actual.netCashChange)}.</p>
+        ${vf?`<p>Selected transporter: ${money(vf.revenue)} earned · ${money(vf.assessed)} costs · ${money(vf.profit)} operating profit · ${money(vf.purchase)} purchase cost.</p>`:''}
+        <button class="hud-btn" data-econ-refresh>Refresh actual figures</button></div>
+      <div class="econ-note">Illustrative estimates, not guaranteed returns. Fully rested departure; one full load, fixed-step travel and empty return, loading/unloading and recovery. Upkeep prorated; extra time/distance costs as configured. Excludes capital purchases, demand, traffic, city urgency, stations and changes in elevation. Uniform hills use 2× fatigue per hex; payable distance is unchanged. ${surface==='cobble'&&!this.sim.hasPlayerTech('cobblestone_roads')?'Cobblestone is hypothetical until researched.':''}</div>
+      <div class="econ-charts">
+        <section><h3>Value retained (%)</h3>${economicsChart(times,[{label:CARGO_DEFS[cargo].label,color:colors[0],values:times.map(t=>100*paymentRetention(cargo,t))}],'Retention %','simulation seconds')}<p>Grace ${p.grace}s · Half-life ${p.halfLife}s · Floor ${p.floor*100}%</p><details><summary>Retention values</summary><table><thead><tr><th>Seconds</th><th>Retained %</th></tr></thead><tbody>${keyTimes.map(t=>`<tr><td>${t}</td><td>${(paymentRetention(cargo,t)*100).toFixed(2)}</td></tr>`).join('')}</tbody></table></details></section>
+        <section><h3>Gross payout per unit ($)</h3>${economicsChart(distances,[{label:CARGO_DEFS[cargo].label,color:colors[0],values:distances.map(d=>cargoPayment(cargo,1,d,d/speed).payout)}],'Gross $/unit','useful hexes')}<p>Constant average ${speed} hex/s, travel only.</p><details><summary>Payout values</summary><table><thead><tr><th>Hexes</th><th>Gross $/unit</th></tr></thead><tbody>${distances.map(d=>`<tr><td>${d}</td><td>${cargoPayment(cargo,1,d,d/speed).payout.toFixed(2)}</td></tr>`).join('')}</tbody></table></details></section>
+        <section><h3>Gross revenue per delivery ($)</h3>${economicsChart(distances,series('revenue'),'Gross $/delivery','useful hexes')}</section>
+        <section><h3>Operating profit per round trip ($)</h3>${economicsChart(distances,series('profit'),'Profit $/trip','useful hexes')}</section>
+        <section><h3>Operating profit per simulation minute ($)</h3>${economicsChart(distances,series('profitPerMinute'),'Profit $/min','useful hexes')}</section>
+      </div>
+      <h3>Estimates at ${distance} hexes</h3><div class="econ-table-wrap"><table><thead><tr><th>Transporter</th><th>Units</th><th>Loaded s</th><th>Return s</th><th>Cycle s</th><th>Gross $</th><th>Costs $</th><th>Profit $</th><th>Profit $/min</th></tr></thead><tbody>
+      ${samples.map(s=>{const v=s.samples[distances.indexOf(distance)];return '<tr><th scope="row">'+VEHICLE_DEFS[s.kind].label+'</th>'+
+        (v?[v.units,v.loadedSeconds.toFixed(1),v.returnSeconds.toFixed(1),v.cycleSeconds.toFixed(1),v.revenue.toFixed(2),v.costs.toFixed(2),v.profit.toFixed(2),v.profitPerMinute.toFixed(2)].map(n=>'<td>'+n+'</td>').join(''):'<td colspan="8">Unavailable on this road or cargo</td>')+'</tr>';}).join('')}
+      </tbody></table></div>`;
+    this.el.querySelector('[data-econ-refresh]')?.addEventListener('click',()=>this.render());
+  }
+}
