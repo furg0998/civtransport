@@ -78,3 +78,7 @@ CHROMIUM_PATH=/path/to/chromium python artwork/00b/browser_smoke_stage03.py
 The browser check uses real canvas mouse and touch input in desktop/phone-sized viewports and verifies which vehicle was selected. Manual playtest: at normal/overview zoom, watch the donkey pass through mountain paths and try tapping just beside it; road-build and route-order modes should still select hexes, not the donkey. Confirm the enlarged touch target feels appropriate around nearby tiles/vehicles. No performance guarantee is inferred from these still-frame captures; the exact outstanding Prompt 00b benchmark remains open.
 
 Stop here for owner review; do not start Prompt 04.
+
+## Owner acceptance — 2026-12-25
+
+The owner confirmed that the previously untested parts of Prompt 03 passed in their manual playtest and explicitly approved merging [PR #14](https://github.com/furg0998/civtransport/pull/14). The remaining manual mobile/pointer and visual legibility acceptance is recorded as owner-tested, not an independent automated browser run. The Chromium limitation above remains unchanged. PR #14 merged to `main` at [`3025ec2`](https://github.com/furg0998/civtransport/commit/3025ec22a18e3d68d777a86c1f6302bdd352385ee48d4fb863c4ca79d7d69a89); the tracker-only conflict was reconciled without gameplay changes. Prompt 04 remains queued pending separate start approval. The exact Prompt 00b performance benchmark remains open.
