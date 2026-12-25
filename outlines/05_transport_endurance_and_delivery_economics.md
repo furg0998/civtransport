@@ -1,5 +1,24 @@
 # Transport endurance, cargo timing and profitability
 
+## Owner-approved transporter role balance (2026-12-26)
+
+Supersedes the original capacity matrix and rough-terrain modifiers below. Preserve all earlier recovery, actual payload fatigue, legal access, cargo provenance and whole-dollar settlement rules. No payout, upkeep or purchase-rate retuning. The owner approved an experiment emphasizing economically distinct roles and a weight-class purchase UI that scales to future cargo types.
+
+| Vehicle | Nominal space | Weight budget | Light (1) | Medium (2) | Heavy (3) | Very heavy (4) | Role |
+|---|---:|---:|---:|---:|---:|---:|---|
+| Runner | 6 | 8 | 6 | 4 | 2 | 2 | Cheap local courier |
+| Donkey | 10 | 20 | 10 | 10 | 6 | 5 | Steady rough-terrain freight |
+| Pack horse | 8 | 12 | 8 | 6 | 4 | 3 | Fast plains freight |
+| Horse cart | 28 | 84 | 28 | 28 | 28 | 21 | Bulk on wider roads |
+| Ox cart | 45 | 180 | 45 | 45 | 45 | 45 | Heavy bulk on cobble |
+
+Terrain speed modifier trial: donkey hills 1.15, mountains 1.15, marsh 1.05; horse hills .7, forest .8, mountains .5, marsh .5; existing horse plains 1.1 retained. These affect edge traversal speed, not legality or terrain fatigue. Capacity technology remains proportional to rounded nominal space; upgraded pack horse space 10/weight budget 15. A fully weighted load still follows the previous fatigue rule.
+
+Purchase UI uses four reusable classes with consistent icons: Light 🪶, Medium ⚖, Heavy ⚖⚖, Very heavy ⚖⚖⚖. Production/stock details (including City Hall mail), route selection, purchase and economic cargo labels share these classes; future cargo uses an existing class rather than adding a column. Purchase cards show role, integer purchase price and rounded annual upkeep; selected vehicle also displays annual upkeep. Actual monthly billing remains cumulative from fractional rates.
+
+Economics shows purchase, annual upkeep, monthly operating profit, annual operating ROI (relative to transporter purchase), and estimated payback in game months; no payback for nonpositive net. Costs per illustrative trip remain rounded, but long-run operating rate uses raw accrued costs before display rounding to avoid assuming a recurring free upkeep cycle. Supply selector models steady production allocated to a single vehicle: choose sustainable integer loads, include idle waiting if even one unit takes longer to produce than a cycle. Not a stockpile forecast or exact simulated dispatch pattern; no competition, infrastructure costs, traffic, or city bonuses. Terrain choices include forest, marsh and hypothetical legal mountain passes; unsupported road/access combinations are unavailable. No guarantee of ROI; exhausted recovery cycles may cause small phase-related travel-time variation on long routes. Don't add new mechanics before owner playtest.
+
+
 ## Owner playtest refinement (2026-12-26)
 
 Overrides the previous empty-travel and deferred load-fatigue rules. The owner observed loaded runners tiring and walking the entire return. Empty transporters now use their **fully rested terrain/road-adjusted speed** irrespective of current stamina; empty travel still recovers stamina at the existing rate. Only loaded movement is slowed by stamina, including the existing recovery latch until full. Traffic, terrain/access, station arrival +25 percentage points, recovery rates, cargo transit age, and constant-speed donkey/ox remain unchanged.

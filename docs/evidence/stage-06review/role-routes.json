@@ -1,0 +1,744 @@
+{
+  "weightClasses": [
+    1,
+    2,
+    3,
+    4
+  ],
+  "capacity": [
+    {
+      "kind": "runner",
+      "purchase": 35,
+      "annualUpkeep": 5,
+      "units": [
+        6,
+        4,
+        2,
+        2
+      ]
+    },
+    {
+      "kind": "donkey",
+      "purchase": 75,
+      "annualUpkeep": 10,
+      "units": [
+        10,
+        10,
+        6,
+        5
+      ]
+    },
+    {
+      "kind": "horse",
+      "purchase": 130,
+      "annualUpkeep": 17,
+      "units": [
+        8,
+        6,
+        4,
+        3
+      ]
+    },
+    {
+      "kind": "horse_cart",
+      "purchase": 220,
+      "annualUpkeep": 26,
+      "units": [
+        28,
+        28,
+        28,
+        21
+      ]
+    },
+    {
+      "kind": "ox_cart",
+      "purchase": 340,
+      "annualUpkeep": 38,
+      "units": [
+        45,
+        45,
+        45,
+        45
+      ]
+    }
+  ],
+  "routes": [
+    {
+      "scenario": {
+        "name": "short mail courier",
+        "cargo": "mail",
+        "terrain": "plains",
+        "surface": "dirt",
+        "distance": 2
+      },
+      "vehicles": [
+        {
+          "kind": "runner",
+          "estimate": {
+            "units": 6,
+            "distance": 2,
+            "loadedSeconds": 3.29999999999999,
+            "returnSeconds": 2.5000000000000333,
+            "cycleSeconds": 6.4000000000000234,
+            "waitSeconds": 0,
+            "retention": 1,
+            "revenue": 18,
+            "costs": 0,
+            "profit": 18,
+            "profitPerMinute": 166.74999999999937,
+            "profitPerMonth": 33.34999999999987,
+            "annualUpkeep": 5,
+            "roiPerYear": 1143.428571428567,
+            "paybackMonths": 1.0494752623688195,
+            "finalStamina": 1
+          }
+        },
+        {
+          "kind": "donkey",
+          "estimate": {
+            "units": 10,
+            "distance": 2,
+            "loadedSeconds": 7.750000000000057,
+            "returnSeconds": 7.0500000000001,
+            "cycleSeconds": 15.800000000000157,
+            "waitSeconds": 0,
+            "retention": 0.9086642814715431,
+            "revenue": 28,
+            "costs": 1,
+            "profit": 27,
+            "profitPerMinute": 102.32911392404958,
+            "profitPerMonth": 20.465822784809916,
+            "annualUpkeep": 10,
+            "roiPerYear": 327.45316455695865,
+            "paybackMonths": 3.6646462147452135,
+            "finalStamina": 1
+          }
+        },
+        {
+          "kind": "horse",
+          "estimate": {
+            "units": 8,
+            "distance": 2,
+            "loadedSeconds": 3.324999999999992,
+            "returnSeconds": 2.600000000000037,
+            "cycleSeconds": 6.8250000000000295,
+            "waitSeconds": 0,
+            "retention": 1,
+            "revenue": 24,
+            "costs": 1,
+            "profit": 23,
+            "profitPerMinute": 203.98901098901007,
+            "profitPerMonth": 40.797802197802014,
+            "annualUpkeep": 17,
+            "roiPerYear": 376.5950972104801,
+            "paybackMonths": 3.186446156332504,
+            "finalStamina": 1
+          }
+        },
+        {
+          "kind": "horse_cart",
+          "estimate": {
+            "units": 28,
+            "distance": 2,
+            "loadedSeconds": 5.900000000000039,
+            "returnSeconds": 4.850000000000069,
+            "cycleSeconds": 12.275000000000107,
+            "waitSeconds": 0,
+            "retention": 1,
+            "revenue": 85,
+            "costs": 2,
+            "profit": 83,
+            "profitPerMinute": 404.4786150712795,
+            "profitPerMonth": 80.8957230142559,
+            "annualUpkeep": 26,
+            "roiPerYear": 441.2493982595777,
+            "paybackMonths": 2.719550450908639,
+            "finalStamina": 1
+          }
+        },
+        {
+          "kind": "ox_cart",
+          "estimate": null
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "name": "long mail courier",
+        "cargo": "mail",
+        "terrain": "plains",
+        "surface": "dirt",
+        "distance": 10
+      },
+      "vehicles": [
+        {
+          "kind": "runner",
+          "estimate": {
+            "units": 6,
+            "distance": 10,
+            "loadedSeconds": 21.849999999999792,
+            "returnSeconds": 12.499999999999293,
+            "cycleSeconds": 34.949999999999086,
+            "waitSeconds": 0,
+            "retention": 0.43028846517043573,
+            "revenue": 14,
+            "costs": 1,
+            "profit": 13,
+            "profitPerMinute": 22.034334763949126,
+            "profitPerMonth": 4.406866952789825,
+            "annualUpkeep": 5,
+            "roiPerYear": 151.09258123850827,
+            "paybackMonths": 7.942150370081582,
+            "finalStamina": 1
+          }
+        },
+        {
+          "kind": "donkey",
+          "estimate": {
+            "units": 10,
+            "distance": 10,
+            "loadedSeconds": 35.94999999999897,
+            "returnSeconds": 35.25000000000032,
+            "cycleSeconds": 72.19999999999929,
+            "waitSeconds": 0,
+            "retention": 0.21842358516863858,
+            "revenue": 12,
+            "costs": 5,
+            "profit": 7,
+            "profitPerMinute": 5.972299168975167,
+            "profitPerMonth": 1.1944598337950332,
+            "annualUpkeep": 10,
+            "roiPerYear": 19.11135734072053,
+            "paybackMonths": 62.78988868274481,
+            "finalStamina": 1
+          }
+        },
+        {
+          "kind": "horse",
+          "estimate": {
+            "units": 8,
+            "distance": 10,
+            "loadedSeconds": 14.825000000000156,
+            "returnSeconds": 12.99999999999928,
+            "cycleSeconds": 28.724999999999437,
+            "waitSeconds": 0,
+            "retention": 0.6206123004303248,
+            "revenue": 28,
+            "costs": 3,
+            "profit": 25,
+            "profitPerMinute": 51.48563968668522,
+            "profitPerMonth": 10.297127937337045,
+            "annualUpkeep": 17,
+            "roiPerYear": 95.05041172926502,
+            "paybackMonths": 12.624879557786624,
+            "finalStamina": 1
+          }
+        },
+        {
+          "kind": "horse_cart",
+          "estimate": {
+            "units": 28,
+            "distance": 10,
+            "loadedSeconds": 25.974999999999508,
+            "returnSeconds": 24.249999999998625,
+            "cycleSeconds": 51.74999999999813,
+            "waitSeconds": 0,
+            "retention": 0.3496636683620471,
+            "revenue": 55,
+            "costs": 9,
+            "profit": 46,
+            "profitPerMinute": 52.768115942031294,
+            "profitPerMonth": 10.55362318840626,
+            "annualUpkeep": 26,
+            "roiPerYear": 57.56521739130687,
+            "paybackMonths": 20.845921450150144,
+            "finalStamina": 1
+          }
+        },
+        {
+          "kind": "ox_cart",
+          "estimate": null
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "name": "long food",
+        "cargo": "food",
+        "terrain": "plains",
+        "surface": "dirt",
+        "distance": 10
+      },
+      "vehicles": [
+        {
+          "kind": "runner",
+          "estimate": {
+            "units": 4,
+            "distance": 10,
+            "loadedSeconds": 23.524999999999697,
+            "returnSeconds": 12.499999999999293,
+            "cycleSeconds": 36.62499999999899,
+            "waitSeconds": 0,
+            "retention": 0.7451866862688246,
+            "revenue": 6,
+            "costs": 1,
+            "profit": 5,
+            "profitPerMinute": 7.829351535836449,
+            "profitPerMonth": 1.5658703071672897,
+            "annualUpkeep": 5,
+            "roiPerYear": 53.68698196002136,
+            "paybackMonths": 22.351787271141337,
+            "finalStamina": 1
+          }
+        },
+        {
+          "kind": "donkey",
+          "estimate": {
+            "units": 10,
+            "distance": 10,
+            "loadedSeconds": 35.94999999999897,
+            "returnSeconds": 35.25000000000032,
+            "cycleSeconds": 72.19999999999929,
+            "waitSeconds": 0,
+            "retention": 0.5506502949001131,
+            "revenue": 11,
+            "costs": 5,
+            "profit": 6,
+            "profitPerMinute": 5.141274238227236,
+            "profitPerMonth": 1.0282548476454472,
+            "annualUpkeep": 10,
+            "roiPerYear": 16.452077562327155,
+            "paybackMonths": 72.93911637930908,
+            "finalStamina": 1
+          }
+        },
+        {
+          "kind": "horse",
+          "estimate": {
+            "units": 6,
+            "distance": 10,
+            "loadedSeconds": 15.27500000000015,
+            "returnSeconds": 12.999999999999261,
+            "cycleSeconds": 29.17499999999941,
+            "waitSeconds": 0,
+            "retention": 0.9187747817768035,
+            "revenue": 11,
+            "costs": 3,
+            "profit": 8,
+            "profitPerMinute": 15.622107969152127,
+            "profitPerMonth": 3.1244215938304256,
+            "annualUpkeep": 17,
+            "roiPerYear": 28.84081471228085,
+            "paybackMonths": 41.60770116833842,
+            "finalStamina": 1
+          }
+        },
+        {
+          "kind": "horse_cart",
+          "estimate": {
+            "units": 28,
+            "distance": 10,
+            "loadedSeconds": 26.424999999999482,
+            "returnSeconds": 24.249999999998625,
+            "cycleSeconds": 52.199999999998106,
+            "waitSeconds": 0,
+            "retention": 0.693349989654425,
+            "revenue": 40,
+            "costs": 10,
+            "profit": 30,
+            "profitPerMinute": 34.97701149425454,
+            "profitPerMonth": 6.995402298850908,
+            "annualUpkeep": 26,
+            "roiPerYear": 38.15673981191404,
+            "paybackMonths": 31.449227735785556,
+            "finalStamina": 1
+          }
+        },
+        {
+          "kind": "ox_cart",
+          "estimate": null
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "name": "hilly quarry",
+        "cargo": "stone",
+        "terrain": "hills",
+        "surface": "trail",
+        "distance": 5
+      },
+      "vehicles": [
+        {
+          "kind": "runner",
+          "estimate": {
+            "units": 2,
+            "distance": 5,
+            "loadedSeconds": 20.79999999999985,
+            "returnSeconds": 10.999999999999378,
+            "cycleSeconds": 32.39999999999923,
+            "waitSeconds": 0,
+            "retention": 1,
+            "revenue": 4,
+            "costs": 1,
+            "profit": 3,
+            "profitPerMinute": 5.407407407407583,
+            "profitPerMonth": 1.0814814814815166,
+            "annualUpkeep": 5,
+            "roiPerYear": 37.07936507936628,
+            "paybackMonths": 32.36301369862909,
+            "finalStamina": 1
+          }
+        },
+        {
+          "kind": "donkey",
+          "estimate": {
+            "units": 5,
+            "distance": 5,
+            "loadedSeconds": 27.699999999999438,
+            "returnSeconds": 26.99999999999847,
+            "cycleSeconds": 55.69999999999791,
+            "waitSeconds": 0,
+            "retention": 1,
+            "revenue": 10,
+            "costs": 4,
+            "profit": 6,
+            "profitPerMinute": 6.771992818671858,
+            "profitPerMonth": 1.3543985637343716,
+            "annualUpkeep": 10,
+            "roiPerYear": 21.670377019749946,
+            "paybackMonths": 55.37513255567008,
+            "finalStamina": 1
+          }
+        },
+        {
+          "kind": "horse",
+          "estimate": {
+            "units": 3,
+            "distance": 5,
+            "loadedSeconds": 20.84999999999983,
+            "returnSeconds": 17.99999999999898,
+            "cycleSeconds": 39.74999999999881,
+            "waitSeconds": 0,
+            "retention": 1,
+            "revenue": 6,
+            "costs": 5,
+            "profit": 1,
+            "profitPerMinute": 2.056603773585176,
+            "profitPerMonth": 0.41132075471703516,
+            "annualUpkeep": 17,
+            "roiPerYear": 3.796806966618786,
+            "paybackMonths": 316.05504587151813,
+            "finalStamina": 1
+          }
+        },
+        {
+          "kind": "horse_cart",
+          "estimate": null
+        },
+        {
+          "kind": "ox_cart",
+          "estimate": null
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "name": "mountain quarry",
+        "cargo": "stone",
+        "terrain": "mountain",
+        "surface": "trail",
+        "distance": 5
+      },
+      "vehicles": [
+        {
+          "kind": "runner",
+          "estimate": {
+            "units": 2,
+            "distance": 5,
+            "loadedSeconds": 35.224999999999035,
+            "returnSeconds": 18.62499999999894,
+            "cycleSeconds": 54.44999999999798,
+            "waitSeconds": 0,
+            "retention": 1,
+            "revenue": 4,
+            "costs": 2,
+            "profit": 2,
+            "profitPerMinute": 2.407713498622753,
+            "profitPerMonth": 0.4815426997245506,
+            "annualUpkeep": 5,
+            "roiPerYear": 16.510035419127448,
+            "paybackMonths": 72.68306636155113,
+            "finalStamina": 1
+          }
+        },
+        {
+          "kind": "donkey",
+          "estimate": {
+            "units": 5,
+            "distance": 5,
+            "loadedSeconds": 39.82499999999875,
+            "returnSeconds": 39.1250000000023,
+            "cycleSeconds": 79.95000000000105,
+            "waitSeconds": 0,
+            "retention": 1,
+            "revenue": 10,
+            "costs": 5,
+            "profit": 5,
+            "profitPerMinute": 3.5046904315196006,
+            "profitPerMonth": 0.7009380863039202,
+            "annualUpkeep": 10,
+            "roiPerYear": 11.215009380862723,
+            "paybackMonths": 106.99946466809723,
+            "finalStamina": 1
+          }
+        },
+        {
+          "kind": "horse",
+          "estimate": {
+            "units": 3,
+            "distance": 5,
+            "loadedSeconds": 44.324999999998504,
+            "returnSeconds": 36.500000000002956,
+            "cycleSeconds": 81.72500000000146,
+            "waitSeconds": 0,
+            "retention": 1,
+            "revenue": 6,
+            "costs": 10,
+            "profit": -4,
+            "profitPerMinute": -2.594983175283039,
+            "profitPerMonth": -0.5189966350566078,
+            "annualUpkeep": 17,
+            "roiPerYear": -4.790738169753302,
+            "paybackMonths": null,
+            "finalStamina": 1
+          }
+        },
+        {
+          "kind": "horse_cart",
+          "estimate": null
+        },
+        {
+          "kind": "ox_cart",
+          "estimate": null
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "name": "bulk trunk",
+        "cargo": "stone",
+        "terrain": "plains",
+        "surface": "cobble",
+        "distance": 15
+      },
+      "vehicles": [
+        {
+          "kind": "runner",
+          "estimate": {
+            "units": 2,
+            "distance": 15,
+            "loadedSeconds": 26.42499999999953,
+            "returnSeconds": 13.499999999999236,
+            "cycleSeconds": 40.52499999999877,
+            "waitSeconds": 0,
+            "retention": 1,
+            "revenue": 8,
+            "costs": 1,
+            "profit": 7,
+            "profitPerMinute": 9.844540407156435,
+            "profitPerMonth": 1.9689080814312871,
+            "annualUpkeep": 5,
+            "roiPerYear": 67.50541993478699,
+            "paybackMonths": 17.776350419851465,
+            "finalStamina": 1
+          }
+        },
+        {
+          "kind": "donkey",
+          "estimate": {
+            "units": 5,
+            "distance": 15,
+            "loadedSeconds": 38.57499999999882,
+            "returnSeconds": 37.87500000000166,
+            "cycleSeconds": 77.45000000000049,
+            "waitSeconds": 0,
+            "retention": 1,
+            "revenue": 20,
+            "costs": 5,
+            "profit": 15,
+            "profitPerMinute": 11.493867010974725,
+            "profitPerMonth": 2.2987734021949446,
+            "annualUpkeep": 10,
+            "roiPerYear": 36.780374435119114,
+            "paybackMonths": 32.62609525949253,
+            "finalStamina": 1
+          }
+        },
+        {
+          "kind": "horse",
+          "estimate": {
+            "units": 3,
+            "distance": 15,
+            "loadedSeconds": 17.37500000000003,
+            "returnSeconds": 14.249999999999194,
+            "cycleSeconds": 32.524999999999224,
+            "waitSeconds": 0,
+            "retention": 1,
+            "revenue": 12,
+            "costs": 4,
+            "profit": 8,
+            "profitPerMinute": 15.136817832437114,
+            "profitPerMonth": 3.0273635664874226,
+            "annualUpkeep": 17,
+            "roiPerYear": 27.944894459883894,
+            "paybackMonths": 42.94165439496118,
+            "finalStamina": 1
+          }
+        },
+        {
+          "kind": "horse_cart",
+          "estimate": {
+            "units": 21,
+            "distance": 15,
+            "loadedSeconds": 29.82499999999929,
+            "returnSeconds": 25.874999999998533,
+            "cycleSeconds": 57.22499999999782,
+            "waitSeconds": 0,
+            "retention": 1,
+            "revenue": 84,
+            "costs": 10,
+            "profit": 74,
+            "profitPerMinute": 77.07339449541621,
+            "profitPerMonth": 15.414678899083242,
+            "annualUpkeep": 26,
+            "roiPerYear": 84.08006672227224,
+            "paybackMonths": 14.27211046303949,
+            "finalStamina": 1
+          }
+        },
+        {
+          "kind": "ox_cart",
+          "estimate": {
+            "units": 45,
+            "distance": 15,
+            "loadedSeconds": 54.04999999999788,
+            "returnSeconds": 52.500000000009734,
+            "cycleSeconds": 108.77500000000761,
+            "waitSeconds": 0,
+            "retention": 1,
+            "revenue": 180,
+            "costs": 29,
+            "profit": 151,
+            "profitPerMinute": 83.28752011031251,
+            "profitPerMonth": 16.657504022062504,
+            "annualUpkeep": 38,
+            "roiPerYear": 58.791190666102956,
+            "paybackMonths": 20.411221245972825,
+            "finalStamina": 1
+          }
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "name": "limited mail",
+        "cargo": "mail",
+        "terrain": "plains",
+        "surface": "dirt",
+        "distance": 2,
+        "supplyPerMonth": 1
+      },
+      "vehicles": [
+        {
+          "kind": "runner",
+          "estimate": {
+            "units": 1,
+            "distance": 2,
+            "loadedSeconds": 3.049999999999991,
+            "returnSeconds": 2.500000000000029,
+            "cycleSeconds": 12,
+            "waitSeconds": 5.84999999999998,
+            "retention": 1,
+            "revenue": 3,
+            "costs": 0,
+            "profit": 3,
+            "profitPerMinute": 13,
+            "profitPerMonth": 2.6,
+            "annualUpkeep": 5,
+            "roiPerYear": 89.14285714285714,
+            "paybackMonths": 13.461538461538462,
+            "finalStamina": 1
+          }
+        },
+        {
+          "kind": "donkey",
+          "estimate": {
+            "units": 1,
+            "distance": 2,
+            "loadedSeconds": 7.750000000000057,
+            "returnSeconds": 7.0500000000001,
+            "cycleSeconds": 15.800000000000157,
+            "waitSeconds": 0,
+            "retention": 0.9086642814715431,
+            "revenue": 3,
+            "costs": 1,
+            "profit": 2,
+            "profitPerMinute": 7.392405063291026,
+            "profitPerMonth": 1.478481012658205,
+            "annualUpkeep": 10,
+            "roiPerYear": 23.655696202531278,
+            "paybackMonths": 50.727739726028176,
+            "finalStamina": 1
+          }
+        },
+        {
+          "kind": "horse",
+          "estimate": {
+            "units": 1,
+            "distance": 2,
+            "loadedSeconds": 3.2749999999999915,
+            "returnSeconds": 2.600000000000037,
+            "cycleSeconds": 12,
+            "waitSeconds": 5.224999999999971,
+            "retention": 1,
+            "revenue": 3,
+            "costs": 1,
+            "profit": 2,
+            "profitPerMinute": 8.000000000000002,
+            "profitPerMonth": 1.6000000000000003,
+            "annualUpkeep": 17,
+            "roiPerYear": 14.76923076923077,
+            "paybackMonths": 81.24999999999999,
+            "finalStamina": 1
+          }
+        },
+        {
+          "kind": "horse_cart",
+          "estimate": {
+            "units": 1,
+            "distance": 2,
+            "loadedSeconds": 5.900000000000039,
+            "returnSeconds": 4.850000000000069,
+            "cycleSeconds": 12.275000000000107,
+            "waitSeconds": 0,
+            "retention": 1,
+            "revenue": 3,
+            "costs": 2,
+            "profit": 1,
+            "profitPerMinute": 3.663951120162805,
+            "profitPerMonth": 0.732790224032561,
+            "annualUpkeep": 26,
+            "roiPerYear": 3.997037585632151,
+            "paybackMonths": 300.22234574764803,
+            "finalStamina": 1
+          }
+        },
+        {
+          "kind": "ox_cart",
+          "estimate": null
+        }
+      ]
+    }
+  ]
+}

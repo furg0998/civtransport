@@ -15,3 +15,6 @@ Cargo selection and labels use concise per-unit scale icons: Mail ⚖1, Food ⚖
 - PASS: `npm run verify` — 80 simulation + 53 web tests = 133, typecheck, production build. `npm run test:regression` — 34 + 33 = 67. Actual route test verifies empty rested speed at 20% stamina with recovery latched, stamina rises, and no further depletion until fully recovered. Actual one-unit Mail/Stone orders over same legal path verify weight factor. Unit tests cover partial loads, equal payload, hill 2×, upgraded strength, and shared chart estimates/labels.
 - PASS: `node artwork/00b/economics_evidence_stage06extensions.mjs /tmp/civ-weight-economy.json` — [updated trace](stage-06review/weight-economy.json). Seed 42 ten-year all-donkey scenario unchanged: $1511 cash, 5 cities, 156 deliveries. Two-year runner Food route: 29 trips, 58 units, $76 revenue, $10 running cost, $35 purchase, $31 net vs previous $3. No payout or upkeep rate retuning. 25-hex illustrative flat cobble horse: Mail loaded 28.825s, Stone loaded 30.45s, both empty 23.75s.
 - NOT TESTED: new browser/mobile UI and exact performance benchmark. Previous user report that performance/mobile were fine applies to earlier revision. New weight icons and balance require owner playtest.
+
+
+> Subsequent owner-approved capacity and terrain changes: [role balance evidence](stage-06-role-balance.md).
