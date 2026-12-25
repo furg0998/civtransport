@@ -1,6 +1,6 @@
 # Branch 2 — Simulation Variables, Economy, Tech Trees & Scenario Evaluation
 
-This document describes the implementation on `glensimon-testchanges`. Values are current prototype tuning, not automatically final balance decisions. The authoritative implementation is `packages/sim/src/config.ts` and `packages/sim/src/engine.ts`.
+This document describes the current prototype implementation. Values are current prototype tuning, not automatically final balance decisions. The authoritative implementation is `packages/sim/src/config.ts` and `packages/sim/src/engine.ts`.
 
 ## Simulation Pacing
 
@@ -27,7 +27,7 @@ Five vehicle classes are currently implemented:
 
 Actual movement speed is the configured vehicle speed multiplied by the global movement scale and divided by the edge traversal cost. Pack Saddles increases donkey and horse capacity. Reinforced Cart Axles currently increases Horse & Cart capacity and reduces Horse & Cart upkeep; it does not affect the Ox & Cart.
 
-On trail, dirt and bridge links, a transporter queues behind a same-direction vehicle on the same edge. Cobblestone links permit overtaking. This is a simple congestion rule, not a full traffic model.
+On trail, dirt and bridge links, a transporter queues behind a same-direction vehicle on the same edge. Following limits are calculated from a shared tick snapshot in purchase order for equal positions: a follower cannot overtake or move backwards. Cobblestone links permit overtaking. This is a simple congestion rule, not a full traffic model.
 
 ## Cargo & Delivery Economy
 
@@ -59,8 +59,8 @@ A non-city station can receive cargo into its bounded stockpile as a relay point
 
 - Each city generates mail at `population × MAIL_PER_POP` per month and accumulates it at its City Hall.
 - Mail is generated and initially stockpiled at City Halls; the UI auto-suggests Mail when a City Hall is selected as the origin.
-- The simulation requires a city destination and rejects delivery back to the origin city when the origin is itself a city tile. It does not currently explicitly require the origin building to be a City Hall, so a source-building restriction should be tested/decided rather than assumed.
-- Mail cannot be delivered to a station.
+- The simulation requires a genuine City Hall belonging to its origin city and a destination tile belonging to a different city. Loaded Mail retains its actual origin when reassigned; changing the declared source cannot bypass this rule.
+- Mail cannot be collected from or delivered to a station, including stations adjacent to or associated with city territory.
 - New settlements receive a small starter mail stockpile and then generate mail as their population grows.
 
 ## City Growth, Wealth & Resilience
@@ -110,13 +110,13 @@ A city with at least 48 population and 85 wealth can accumulate settler progress
 
 ## Prosperity & Events
 
-The simulation exposes a prosperity score based on total population, city wealth, number of cities, average food resilience and completed civilisation technologies. Recent simulation events are retained up to the configured maximum and include deliveries, construction, settlements, technology and informational events.
+The simulation exposes a prosperity score based on total population, city wealth, number of cities, average food resilience and completed civilisation technologies. Recent simulation events are retained up to the configured maximum and include deliveries, construction, settlements, technology and informational events. Prompt 04 adds vehicle ID, cargo and units to delivery and relay events for verification; this is not a persistent cargo ledger.
 
 ## Test Coverage Snapshot
 
 `packages/sim/tests/scenarios.test.ts` currently contains aggregate scenarios for no-player-input civilisation development, player-assisted growth/deliveries, transporter unit economics, technology effects and reciprocal road connectivity.
 
-Important coverage gap on this branch: the transporter-economics scenario still enumerates only the original four vehicle classes. The new Ox & Cart, Mail delivery rules, city territory restrictions, city farm projects and single-lane following behaviour need focused regression tests. Do not describe these new behaviours as fully verified until those tests exist and pass.
+The historical aggregate transporter-economics scenario still enumerates the original four vehicle classes. Prompt 04 adds focused, deterministic independent-order tests for all five classes, Mail restrictions and monthly generation, single-lane road following, relay staging, capacity upgrades and delivery-only payments. See [stage 04 evidence](evidence/stage-04-report.md). Full city territory and project behaviour remains in Prompt 05's scope.
 
 ## Prototype vs. Design Authority
 

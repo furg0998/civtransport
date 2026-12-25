@@ -36,7 +36,8 @@ A draft never mutates the live network. Unaffordable drafts can be inspected but
 ## Route Assignment
 
 - Origin selection auto-suggests Food from a Farm, Wood from a Lumber Camp, Stone from a Quarry, and Mail from a City Hall.
-- Mail is only valid for delivery to a different city; the simulation validates the rule rather than relying only on UI filtering.
+- Mail must be collected from a City Hall and delivered to a different city, never a station; the simulation validates the rule rather than relying only on UI filtering.
+- The selected vehicle shows its independent route (named origin and destination), assigned cargo and one-time/continuous setting, actual cargo and capacity, state, blocked reason, completed trips and lifetime delivery earnings. An edited order starts from that vehicle's own cargo/repeat settings; a vehicle carrying goods cannot switch cargo. A blocked assignment is displayed distinctly from a started route.
 
 ## Context Menu Stability
 
@@ -47,7 +48,6 @@ Tile and vehicle menus retain their DOM when their rendered content has not chan
 After the respective prompts are reviewed, the selected vehicle will expose stamina/actual speed and financial counters; on-demand cargo retention, distance/revenue and profit/trip or profit/time graphs will use shared simulation formulas and disclose estimate assumptions. Preserve compact contextual menus and map space. See [design extension](../outlines/05_transport_endurance_and_delivery_economics.md).
 
 Planned Prompt 06a2 exposes cargo-specific effective units per trip in the existing purchase selector, route assignment and selected vehicle/fleet views; indicate weight-limited capacity in plain text and show actual load/effective limit (e.g. 1/1 Stone). Keep raw weight/strength optional, no mandatory calculations or extra permanent panel. See [design extension](../outlines/05_transport_endurance_and_delivery_economics.md#cargo-weight-and-carrying-strength-owner-approved-direction-2026-12-25).
-
 
 ## Touch and small-screen controls
 
@@ -67,3 +67,4 @@ art. Mouse inspection retains 4 CSS pixels of padding; a touch or pen tap in
 inspect mode gets a minimum 32×32 CSS-pixel target regardless of map zoom or
 device pixel ratio. An actual-bounds hit wins over a padded-only hit, then the
 nearest centre wins. Road planning and order picking still target hexes.
+

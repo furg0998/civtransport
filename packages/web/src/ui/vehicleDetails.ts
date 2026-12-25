@@ -1,0 +1,40 @@
+import { CARGO_DEFS, type GameSimulation, type HexCoord, type Vehicle, type VehicleState } from '@civtransport/sim';
+
+const stateLabels: Record<VehicleState, string> = {
+  idle: 'Idle', to_origin: 'Travelling to pickup', loading: 'Loading / waiting for cargo',
+  to_destination: 'Delivering', unloading: 'Unloading', blocked: 'Blocked',
+};
+
+export function describeOrderLocation(sim: GameSimulation, coord: HexCoord): string {
+  const tile = sim.getTile(coord), city = sim.getCityAt(coord);
+  const location = `(${coord.q}, ${coord.r})`;
+  if (tile?.building === 'station') return `Station ${location}`;
+  if (tile?.building === 'farm') return `Farm ${location}`;
+  if (tile?.building === 'lumber_camp') return `Lumber camp ${location}`;
+  if (tile?.building === 'quarry') return `Quarry ${location}`;
+  if (city) return `${city.name} ${location}`;
+  return location;
+}
+
+/** Read-only contextual fields from the selected vehicle, never the global
+ * draft. The signature includes repeat, blockage and actual cargo origin. */
+export function vehicleDetails(sim: GameSimulation, v: Vehicle) {
+  return {
+    id: v.id, name: v.name, state: stateLabels[v.state], blockedReason: v.blockedReason,
+    origin: v.order ? describeOrderLocation(sim, v.order.origin) : null,
+    destination: v.order ? describeOrderLocation(sim, v.order.destination) : null,
+    assignedCargo: v.order ? CARGO_DEFS[v.order.cargo].label : null,
+    repeat: v.order ? (v.order.repeat ? 'Continuous' : 'One delivery') : null,
+    cargo: v.cargoKind && v.cargoAmount > 0
+      ? `${v.cargoAmount} / ${sim.getVehicleCapacity(v.kind)} ${CARGO_DEFS[v.cargoKind].label}`
+      : `Empty (capacity ${sim.getVehicleCapacity(v.kind)})`,
+    loadedFrom: v.cargoAmount > 0 && v.cargoOrigin && v.order &&
+      (v.cargoOrigin.q !== v.order.origin.q || v.cargoOrigin.r !== v.order.origin.r)
+      ? describeOrderLocation(sim, v.cargoOrigin) : null,
+    trips: v.tripsCompleted, earned: v.totalEarned,
+  };
+}
+
+export function initialOrderDraft(v: Vehicle) {
+  return { cargo: v.cargoKind ?? v.order?.cargo ?? 'food', repeat: v.order?.repeat ?? true } as const;
+}

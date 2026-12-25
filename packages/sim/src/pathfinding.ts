@@ -82,8 +82,8 @@ export function findRoadRoute(
 ): RouteResult | null {
   if (hexEquals(origin, destination)) {
     const tile = tiles.get(hexKey(origin));
-    if (!tile || !isRoadMaskAllowed(tile, tile.roadMask)) return null;
-    return { path: [origin], cost: 0 };
+    if (!tile || !canVehicleEnterTile(tile, vehicleKind)) return null;
+    return { path: [{ ...origin }], cost: 0 };
   }
 
   const startKey = hexKey(origin);
