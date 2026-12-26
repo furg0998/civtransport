@@ -198,7 +198,7 @@ export interface TileArtStats {
 }
 const defaultStats=():TileArtStats=>({assetState:'loading',atlasTiles:0,atlasRoadTiles:0,legacyTiles:0,mountainFallbacks:0,riverFallbacks:0,
   tinyDonkeys:0,transportState:'loading',buildingState:'loading',pixelBuildings:0,pixelTransporters:0,loadedTransporters:0,
-  pixelTransportersByKind:{runner:0,donkey:0,horse:0,horse_cart:0,ox_cart:0},terrainCache:'off'});
+  pixelTransportersByKind:{runner:0,donkey:0,horse:0,horse_cart:0,ox_cart:0,barge:0},terrainCache:'off'});
 
 interface CachedPlan { ready:boolean; terrain: HexTile['terrain']; mask: number; surface: RoadSurface; seed: number; elevation: number; ports: number; plan:TileRenderPlan }
 export class TileSystem {

@@ -78,3 +78,37 @@ describe('07d wharves',()=>{
     expect(sim.state.playerMoney).toBe(before-100);
   });
 });
+import { mixedHold, newCargoLot } from '../src/index.js';
+function wharfPair(){
+  const sim=new GameSimulation(42);sim.state.playerMoney=10000;
+  const banks=[...sim.state.tiles.values()].filter(t=>sim.previewWharf(t).ok);
+  let a=banks[0],b=banks[1];
+  sim.buildWharf(a);
+  for(const candidate of banks.slice(1)){
+    const edge=sim.wharfDockEdges(candidate).find(d=>new WaterRouter(sim.state.tiles).find(sim.dockWater(a)!,hexNeighbor(candidate,d),1)?.path.length!>=4);
+    if(edge!==undefined){b=candidate;sim.buildWharf(b,edge);break;}
+  }
+  expect(b.building).toBe('wharf');return {sim,a,b};
+}
+describe('07e mixed cargo barge',()=>{
+  it('enforces space and weight simultaneously',()=>{
+    expect(mixedHold([{cargo:'food',units:20},{cargo:'wood',units:20},{cargo:'stone',units:20}]).fits('mail')).toBe(0);
+    expect(mixedHold([{cargo:'stone',units:50}]).fits('food')).toBe(0);
+    expect(mixedHold([{cargo:'stone',units:49}]).fits('wood')).toBe(1);
+  });
+  it('moves two types with provenance and no intermediate payout',()=>{
+    const {sim,a,b}=wharfPair();
+    const lots=[newCargoLot(sim.state,'food',20,{q:-3,r:1},null,0,false),newCargoLot(sim.state,'wood',20,{q:-1,r:-3},null,0,false)];
+    a.stockpile.food=20;a.stockpile.wood=20;sim.state.stationCargoLots[hexKey(a)]={food:[lots[0]],wood:[lots[1]]};
+    const barge=sim.buyVehicle('barge',a).vehicle!;
+    expect(barge).toBeDefined();expect(sim.buyVehicle('barge',{q:0,r:0}).ok).toBe(false);
+    expect(sim.assignBargeOrder(barge.id,{stops:[{wharf:a,load:['food','wood'],unload:[]},{wharf:b,load:[],unload:['food','wood']}],repeat:false}).ok).toBe(true);
+    let mixed=false;
+    for(let i=0;i<4000&&barge.state!=='idle';i++){sim.step(.1);if(barge.cargoLots.length===2)mixed=true;}
+    expect(mixed).toBe(true);expect(barge.state).toBe('idle');
+    expect(b.stockpile.food).toBe(20);expect(b.stockpile.wood).toBe(20);expect(barge.cargoAmount).toBe(0);
+    expect(sim.state.metrics.totalRevenue).toBe(0);expect(sim.state.metrics.totalDeliveries).toBe(0);
+    expect(sim.state.stationCargoLots[hexKey(b)].wood![0].source).toEqual({q:-1,r:-3});
+    expect(barge.stamina).toBe(1);
+  });
+});

@@ -58,6 +58,7 @@ const VEHICLE_ICONS: Record<VehicleKind, string> = {
   horse: '🐴',
   horse_cart: '🛒',
   ox_cart: '🐂',
+  barge: '⛵',
 };
 
 const TERRAIN_ICONS: Record<string, string> = {
@@ -87,6 +88,7 @@ export class AppController {
   private economics: EconomicsDialog;
   private spriteViewer: SpriteViewerController | null = null;
 
+  private bargeCargo:ResourceKind[]=['food','wood','stone'];
   private speed = 1;
   private paused = false;
   private mode: InteractionMode = 'inspect';
@@ -393,6 +395,8 @@ export class AppController {
       if (!clickedHex) return;
       const tile = this.sim.getTile(clickedHex);
       if (!tile) return;
+      const vehicle=this.sim.state.vehicles.find(v=>v.id===this.selectedVehicleId);
+      if(vehicle?.kind==='barge'&&tile.building!=='wharf'){this.showToast('Choose a freshwater wharf');return;}
       this.orderOriginHex = clickedHex;
       // Auto-select from the source unless already carrying an existing load.
       const selected = this.sim.state.vehicles.find(v => v.id === this.selectedVehicleId);
@@ -408,7 +412,9 @@ export class AppController {
 
     if (this.mode === 'pick_destination') {
       if (!clickedHex || !this.orderOriginHex || !this.selectedVehicleId) return;
-      const res = this.sim.assignOrder(this.selectedVehicleId, {
+      const selected=this.sim.state.vehicles.find(v=>v.id===this.selectedVehicleId);
+      const res = selected?.kind==='barge'?this.sim.assignBargeOrder(selected.id,{stops:[
+        {wharf:this.orderOriginHex,load:[...this.bargeCargo],unload:[]},{wharf:clickedHex,load:[],unload:[...this.bargeCargo]}],repeat:this.orderRepeat}):this.sim.assignOrder(this.selectedVehicleId, {
         origin: this.orderOriginHex,
         destination: clickedHex,
         cargo: this.orderCargo,
@@ -957,13 +963,13 @@ export class AppController {
     const dockEdges=this.sim.wharfDockEdges(tile);
     let bodyHtml = '';
     if (this.menuSubtab === 'buy_vehicle') {
-      const cards = (Object.keys(VEHICLE_DEFS) as VehicleKind[])
+      const cards = (Object.keys(VEHICLE_DEFS) as VehicleKind[]).filter(k=>k!=='barge'||tile.building==='wharf')
         .map((k) => {
           const d = VEHICLE_DEFS[k];
           const classes = weightClassCapacities(k,this.sim.state.playerTechsUnlocked,this.sim.options.neutralWeights);
-          const role = {runner:"Local courier",donkey:"Rough paths",horse:"Fast plains freight",horse_cart:"Bulk · dirt roads+",ox_cart:"Heavy bulk · cobble"}[k];
+          const role = {runner:"Local courier",donkey:"Rough paths",horse:"Fast plains freight",horse_cart:"Bulk · dirt roads+",ox_cart:"Heavy bulk · cobble",barge:"Mixed bulk · river/lake"}[k];
           const annual = Math.round(monthlyUpkeep(k,this.sim.state.playerTechsUnlocked)*SIM_CONFIG.MONTHS_PER_YEAR);
-          const disabled = this.sim.state.playerMoney < d.cost || !canVehicleEnterTile(tile,k) ? 'disabled' : '';
+          const disabled = this.sim.state.playerMoney < d.cost || (k==='barge'?!this.sim.dockWater(tile):!canVehicleEnterTile(tile,k)) ? 'disabled' : '';
           return `
             <button class="submenu-card" data-buy-vehicle="${k}" ${disabled}>
               <span class="purchase-heading"><span class="name">${VEHICLE_ICONS[k]} ${d.label}</span><strong>$${d.cost}</strong></span>
@@ -1014,7 +1020,7 @@ export class AppController {
             hasRoadOrBuilding
               ? `<button class="action-btn" data-ctx="open_buy_vehicle">
                   <span>Place Transporter</span>
-                  <span class="action-cost">5 types →</span>
+                  <span class="action-cost">Choose →</span>
                 </button>`
               : `<div class="tile-menu-sub" style="padding:2px 4px">Connect a road here to place transporters.</div>`
           }
@@ -1237,10 +1243,10 @@ export class AppController {
       `;
     } else if (this.mode === 'pick_destination') {
       const selected=this.sim.state.vehicles.find(v=>v.id===this.selectedVehicleId);
-      const cargoBtns = (['food', 'wood', 'stone', 'mail'] as ResourceKind[])
+      const cargoBtns = (['food', 'wood', 'stone', 'mail'] as ResourceKind[]).filter(c=>selected?.kind!=='barge'||c!=='mail')
         .map(
           (c) =>
-            `<button class="hud-btn ${this.orderCargo === c ? 'active' : ''}" data-cargo="${c}" title="${cargoWeightDescription(c)}">${cargoWeightLabel(c)}${selected?' · '+this.sim.getCargoCapacity(selected.kind,c).units:''}</button>`
+            `<button class="hud-btn ${(selected?.kind==='barge'?this.bargeCargo.includes(c):this.orderCargo === c) ? 'active' : ''}" data-cargo="${c}" title="${cargoWeightDescription(c)}">${cargoWeightLabel(c)}${selected?' · '+this.sim.getCargoCapacity(selected.kind,c).units:''}</button>`
         )
         .join('');
       const repeatLabel = this.orderRepeat ? 'Repeat: On' : 'Repeat: One-time';
@@ -1280,7 +1286,10 @@ export class AppController {
     });
     this.bannerEl.querySelectorAll('[data-cargo]').forEach((btn) => {
       btn.addEventListener('click', () => {
-        this.orderCargo = (btn as HTMLElement).dataset.cargo as ResourceKind;
+        const cargo=(btn as HTMLElement).dataset.cargo as ResourceKind;
+        const selected=this.sim.state.vehicles.find(v=>v.id===this.selectedVehicleId);
+        if(selected?.kind==='barge'){this.bargeCargo=this.bargeCargo.includes(cargo)?this.bargeCargo.filter(c=>c!==cargo):[...this.bargeCargo,cargo];}
+        else this.orderCargo=cargo;
         this.renderModeBanner();
       });
     });
@@ -1327,7 +1336,7 @@ export class AppController {
       el.setAttribute('aria-pressed', String(selected));
       const pill = el.querySelector('.cargo-pill')!;
       const cargo=v.cargoKind??v.order?.cargo;
-      const label = `${v.state === 'blocked' ? 'Blocked · ' : ''}${cargo ? v.cargoAmount+'/'+this.sim.getCargoCapacity(v.kind,cargo).units+' '+cargoWeightLabel(cargo) : 'Idle'} • $${Math.round(v.totalEarned)}`;
+      const label = `${v.state === 'blocked' ? 'Blocked · ' : ''}${v.kind==='barge'?v.cargoAmount+'/60 mixed cargo':cargo ? v.cargoAmount+'/'+this.sim.getCargoCapacity(v.kind,cargo).units+' '+cargoWeightLabel(cargo) : 'Idle'} • $${Math.round(v.totalEarned)}`;
       if (pill.textContent !== label) pill.textContent = label;
     });
   }

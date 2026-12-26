@@ -21,7 +21,7 @@ export type BuildingKind =
   | 'wharf'
   | 'workshop';
 
-export type VehicleKind = 'runner' | 'donkey' | 'horse' | 'horse_cart' | 'ox_cart';
+export type VehicleKind = 'runner' | 'donkey' | 'horse' | 'horse_cart' | 'ox_cart' | 'barge';
 
 export type VehicleState =
   | 'idle'
@@ -133,7 +133,15 @@ export interface VehicleOperatingCosts {
   seconds: number;
 }
 
+export interface BargeStop {
+  wharf: HexCoord;
+  load: ResourceKind[];
+  unload: ResourceKind[];
+}
+export interface BargeOrder { stops: BargeStop[]; repeat:boolean }
 export interface Vehicle {
+  bargeOrder?: BargeOrder;
+  bargeStopIndex?: number;
   id: string;
   kind: VehicleKind;
   name: string;

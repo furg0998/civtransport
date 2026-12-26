@@ -4,7 +4,7 @@ import {CARGO_DEFS,CARGO_TIME_PROFILES,VEHICLE_DEFS,cargoPayment,paymentRetentio
 
 import {cargoWeightLabel} from './cargoLabels.js';
 
-const kinds=Object.keys(VEHICLE_DEFS) as VehicleKind[];
+const kinds=(Object.keys(VEHICLE_DEFS) as VehicleKind[]).filter(k=>k!=='barge');
 const cargoKinds=['mail','food','wood','stone'] as const;
 const colors=['#e9b562','#c2cbd8','#7bddb4','#77b8f5','#d998df'];
 const distances=[2,5,10,15,20,25];

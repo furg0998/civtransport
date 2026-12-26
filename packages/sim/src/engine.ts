@@ -24,6 +24,7 @@ import {
 import { isRoadMaskAllowed, isRoadMaskComplete, mountainConnectionReason } from './terrainAccess.js';
 import { canVehicleEnterTile, edgeTraversalCost, findRoadRoute } from './pathfinding.js';
 import type {
+  BargeOrder,
   BuildableRoadSurface,
   City,
   CargoLot,
@@ -42,8 +43,9 @@ import type {
 import { monthlyUpkeep, newOperatingCosts, operatingRates, type OperatingRateOverrides, type CostCategory } from './operatingCosts.js';
 import { cargoPayment, preciseMoney } from './payments.js';
 import { lotUnits, newCargoLot, withdrawLots, sortLots } from './cargoLots.js';
-import { cargoCapacity, nominalCapacity, cargoFatigueMultiplier } from './capacity.js';
+import { cargoCapacity, nominalCapacity, cargoFatigueMultiplier, mixedHold } from './capacity.js';
 import { restEndurance, travelEnduranceSpeed, travelEndurance, arrivalEndurance } from './endurance.js';
+import { WaterRouter, waterSpeedMultiplier } from './waterRoutes.js';
 import { nearFreshwater, navigableWater } from './hydrology.js';
 import { DEFAULT_MAP_RADIUS, generateWorld, type WorldOptions } from './worldgen.js';
 
@@ -69,9 +71,11 @@ export class GameSimulation {
   private nextVehicleId = 1;
   private nextProjectId = 1;
   private nextEventId = 1;
+  private waterRouter: WaterRouter;
 
   constructor(seed = 42, radius = DEFAULT_MAP_RADIUS, public readonly options: SimulationOptions = {}) {
     const world = generateWorld(seed, radius, options);
+    this.waterRouter=new WaterRouter(world.tiles);
     this.state = {
       seed,
       radius,
@@ -499,10 +503,12 @@ export class GameSimulation {
   ): ActionResult & { vehicle?: Vehicle } {
     const tile = this.getTile(spawnCoord);
     if (!tile) return { ok: false, reason: 'Invalid tile' };
-    if (tile.roadMask === 0 && tile.building === 'none') {
+    const dock=kind==='barge'?this.dockWater(spawnCoord):null;
+    if(kind==='barge'&&!dock)return {ok:false,reason:'Barges must be purchased at a freshwater wharf'};
+    if (kind!=='barge' && tile.roadMask === 0 && tile.building === 'none') {
       return { ok: false, reason: 'Place transporters on a road, station, or settlement' };
     }
-    if (!canVehicleEnterTile(tile, kind)) {
+    if (kind!=='barge'&&!canVehicleEnterTile(tile, kind)) {
       const reason = VEHICLE_DEFS[kind].requiresCobblestone
         ? `${VEHICLE_DEFS[kind].label} can only travel on Cobblestone Roads`
         : `${VEHICLE_DEFS[kind].label} cannot operate on dirt ${TERRAIN_DEFS[tile.terrain].label} roads (upgrade to cobblestone)`;
@@ -521,7 +527,7 @@ export class GameSimulation {
       id,
       kind,
       name: `${def.label} #${this.nextVehicleId - 1}`,
-      pos: { ...spawnCoord },
+      pos: { ...(dock??spawnCoord) },
       nextPos: null,
       stamina: 1,
       recovering: false,
@@ -565,6 +571,7 @@ export class GameSimulation {
   public assignOrder(vehicleId: string, order: VehicleOrder): ActionResult {
     const vehicle = this.state.vehicles.find((v) => v.id === vehicleId);
     if (!vehicle) return { ok: false, reason: 'Vehicle not found' };
+    if(vehicle.kind==='barge')return this.assignBargeOrder(vehicleId,{stops:[{wharf:order.origin,load:[order.cargo],unload:[]},{wharf:order.destination,load:[],unload:[order.cargo]}],repeat:order.repeat});
     if (this.getCargoCapacity(vehicle.kind,order.cargo).units === 0) return {ok:false,reason:'This transporter cannot carry one unit of this cargo'};
     if (hexEquals(order.origin, order.destination)) {
       return { ok: false, reason: 'Origin and destination must be different tiles' };
@@ -664,6 +671,10 @@ export class GameSimulation {
     destination: HexCoord,
     kind: VehicleKind
   ): HexCoord[] | null {
+    if(kind==='barge'){
+      const a=this.dockWater(origin),b=this.dockWater(destination);
+      return a&&b?this.waterRouter.find(a,b,this.bargeBaseSpeed())?.path??null:null;
+    }
     const res = findRoadRoute(
       this.state.tiles,
       origin,
@@ -840,6 +851,7 @@ export class GameSimulation {
       const rates=operatingRates(v.kind,this.options.operatingCosts);
       v.operating.seconds+=dt;
       this.chargeOperating(v,'time',dt*rates.perSecond);
+      if(v.kind==='barge'){this.stepBarge(v,dt,rates.perHex);continue;}
       const moving = !!v.order && (v.state === 'to_origin' || v.state === 'to_destination') &&
         !!v.nextPos && this.canTraverseVehicleEdge(v,this.getTile(v.pos),this.getTile(v.nextPos));
       if (!moving) Object.assign(v,restEndurance(v.kind,v,dt));
@@ -959,6 +971,84 @@ export class GameSimulation {
           if (dir !== -1) v.facingDir = dir;
         }
       }
+    }
+  }
+
+  private bargeBaseSpeed(){return VEHICLE_DEFS.barge.speedHexPerSec*SIM_CONFIG.VEHICLE_SPEED_SCALE;}
+  public bargeRouteSeconds(from:HexCoord,to:HexCoord):number|null {
+    const a=this.dockWater(from),b=this.dockWater(to);
+    return a&&b?this.waterRouter.find(a,b,this.bargeBaseSpeed())?.cost??null:null;
+  }
+  public assignBargeOrder(id:string,order:BargeOrder):ActionResult {
+    const v=this.state.vehicles.find(v=>v.id===id&&v.kind==='barge');
+    if(!v||order.stops.length!==2)return {ok:false,reason:'Choose two wharves for the barge'};
+    const stops=order.stops;const nodes=stops.map(s=>this.dockWater(s.wharf));
+    if(nodes.some(n=>!n))return {ok:false,reason:'Each stop must be a freshwater wharf'};
+    if(stops.some((s,i)=>s.load.some(c=>c==='mail'||s.unload.includes(c))||s.unload.includes('mail')|| (i>0&&hexEquals(s.wharf,stops[i-1].wharf))))
+      return {ok:false,reason:'Use distinct stops and non-Mail cargo; do not load and unload the same cargo at one stop'};
+    if(v.cargoLots.some(l=>!stops.some(s=>s.unload.includes(l.cargo))))return {ok:false,reason:'New order must unload every cargo currently aboard'};
+    for(let i=1;i<nodes.length;i++)if(!this.waterRouter.find(nodes[i-1]!,nodes[i]!,this.bargeBaseSpeed()))return {ok:false,reason:'Wharves are not connected by navigable water'};
+    const initial=v.cargoAmount>0?stops.findIndex(s=>v.cargoLots.some(l=>s.unload.includes(l.cargo))):0;
+    if(!this.waterRouter.find(v.nextPos&&v.edgeProgress>0?v.nextPos:v.pos,nodes[initial]!,this.bargeBaseSpeed()))return {ok:false,reason:'No navigable approach'};
+    v.bargeOrder={stops:stops.map(s=>({wharf:{...s.wharf},load:[...new Set(s.load)],unload:[...new Set(s.unload)]})),repeat:order.repeat};
+    v.bargeStopIndex=initial;this.routeBarge(v,true);return {ok:true};
+  }
+  private routeBarge(v:Vehicle,preserveEdge=false){
+    const stop=v.bargeOrder!.stops[v.bargeStopIndex!], target=this.dockWater(stop.wharf);
+    if(!target){this.blockVehicle(v,'Wharf is no longer navigable');return;}
+    const keep=preserveEdge&&v.nextPos&&v.edgeProgress>0;
+    const route=this.waterRouter.find(keep?v.nextPos!:v.pos,target,this.bargeBaseSpeed());
+    if(!route){this.blockVehicle(v,'No navigable water route');return;}
+    v.route=keep?[{...v.pos},...route.path]:route.path;v.routeIndex=0;
+    if(!keep){v.edgeProgress=0;v.nextPos=v.route[1]??null;}
+    v.blockedReason=null;v.state=v.nextPos?'to_destination':'unloading';v.stateTimer=this.getLoadTime(v,stop.wharf)*SIM_CONFIG.UNLOAD_TIME_FACTOR;
+  }
+  private syncBargeHold(v:Vehicle){
+    v.cargoAmount=lotUnits(v.cargoLots);v.cargoKind=v.cargoLots.length&&v.cargoLots.every(l=>l.cargo===v.cargoLots[0].cargo)?v.cargoLots[0].cargo:null;
+  }
+  private advanceBarge(v:Vehicle){
+    const o=v.bargeOrder!;
+    if(v.bargeStopIndex!+1<o.stops.length)v.bargeStopIndex!++;
+    else if(o.repeat)v.bargeStopIndex=0;
+    else {v.state='idle';v.bargeOrder=undefined;v.route=[];v.nextPos=null;v.blockedReason=null;return;}
+    this.routeBarge(v);
+  }
+  private stepBarge(v:Vehicle,dt:number,perHex:number){
+    const order=v.bargeOrder;if(!order||v.state==='idle'||v.state==='blocked')return;
+    const stop=order.stops[v.bargeStopIndex!];
+    if(v.nextPos){
+      const a=this.getTile(v.pos),b=this.getTile(v.nextPos),mul=a&&b?waterSpeedMultiplier(a,b):null;
+      if(mul===null){this.blockVehicle(v,'Water link unavailable');return;}
+      v.facingDir=directionBetween(v.pos,v.nextPos);
+      const delta=Math.min(1-v.edgeProgress,this.bargeBaseSpeed()*mul*dt);
+      v.edgeProgress+=delta;v.actualSpeed=delta/dt;v.operating.physicalHexes+=delta;this.chargeOperating(v,'distance',delta*perHex);
+      if(v.edgeProgress>=1-1e-10){v.pos={...v.nextPos};v.edgeProgress=0;v.nextPos=v.route[++v.routeIndex+1]??null;
+        if(!v.nextPos){v.state='unloading';v.stateTimer=this.getLoadTime(v,stop.wharf)*SIM_CONFIG.UNLOAD_TIME_FACTOR;}}
+      return;
+    }
+    const tile=this.getTile(stop.wharf);if(tile?.building!=='wharf'||!this.dockWater(stop.wharf)||!hexEquals(v.pos,this.dockWater(stop.wharf)!)){this.blockVehicle(v,'Not at assigned wharf');return;}
+    v.stateTimer-=dt;if(v.stateTimer>0)return;
+    if(v.state==='unloading'){
+      for(const cargo of stop.unload){
+        const selected=v.cargoLots.filter(l=>l.cargo===cargo);
+        let free=Math.max(0,SIM_CONFIG.WHARF_STORAGE-Object.values(tile.stockpile).reduce((a,b)=>a+b,0));
+        const moved=withdrawLots(this.state,selected,Math.min(free,lotUnits(selected)));
+        // withdrawLots mutates split remainders; remove whole lots from hold by identity.
+        const other=v.cargoLots.filter(l=>l.cargo!==cargo);v.cargoLots=[...other,...selected];
+        const target=this.stationLots(tile,cargo);target.push(...moved);sortLots(target);tile.stockpile[cargo]+=lotUnits(moved);
+      }
+      this.syncBargeHold(v);
+      if(v.cargoLots.some(l=>stop.unload.includes(l.cargo))){v.blockedReason='Wharf storage full';v.stateTimer=SIM_CONFIG.WAIT_RETRY_SECONDS;return;}
+      v.blockedReason=null;v.state='loading';v.stateTimer=stop.load.length?this.getLoadTime(v,stop.wharf):0;return;
+    }
+    if(v.state==='loading'){
+      for(const cargo of stop.load){
+        const cap=mixedHold(v.cargoLots).fits(cargo),amount=Math.min(cap,Math.floor(tile.stockpile[cargo]));
+        if(amount>0){v.cargoLots.push(...withdrawLots(this.state,this.stationLots(tile,cargo),amount));tile.stockpile[cargo]-=amount;}
+      }
+      this.syncBargeHold(v);
+      if(stop.load.length&&!v.cargoAmount){v.blockedReason='Waiting for cargo';v.stateTimer=SIM_CONFIG.WAIT_RETRY_SECONDS;return;}
+      v.blockedReason=null;v.tripsCompleted++;this.advanceBarge(v);
     }
   }
 

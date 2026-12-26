@@ -200,7 +200,7 @@ describe('05 prototype assumptions (not final balancing)', () => {
 
   it('all five roster entries charge configured upkeep when cash covers it',()=>{
     const s=orderFixture('cobble');
-    const vs=(Object.keys(VEHICLE_DEFS) as (keyof typeof VEHICLE_DEFS)[]).map(k=>buy(s,k,A));
+    const vs=(Object.keys(VEHICLE_DEFS) as (keyof typeof VEHICLE_DEFS)[]).filter(k=>k!=='barge').map(k=>buy(s,k,A));
     const cash=s.state.playerMoney;
     s.simulateMonths(1);
     const total=vs.reduce((acc,v)=>{

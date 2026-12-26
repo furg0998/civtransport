@@ -359,9 +359,11 @@ export class WorldCanvasRenderer {
       const dir=tb?directionBetween(v.pos,tb):v.facingDir;
       const selected=v.id===overlay.selectedVehicleId;
       if(!ta)continue;
-      const {position:pos,facing}=this.tileArt.samplePose(ta,tb,dir,v.edgeProgress,
-        this.sim.state.tiles,v.facingDir);
-      const loaded=!!v.cargoKind&&v.cargoAmount>0;
+      const a=hexToWorld(ta.q,ta.r,ta.elevation),b=tb?hexToWorld(tb.q,tb.r,tb.elevation):a;
+      const {position:pos,facing}=v.kind==='barge'?
+        {position:{x:a.x+(b.x-a.x)*v.edgeProgress,y:a.y+(b.y-a.y)*v.edgeProgress},facing:dir}:
+        this.tileArt.samplePose(ta,tb,dir,v.edgeProgress,this.sim.state.tiles,v.facingDir);
+      const loaded=v.cargoAmount>0;
       const pixelDrawn=!!pos&&this.transportArt.draw(ctx,{kind:v.kind,position:pos,direction:facing,
         loaded,phase:transportMovementPhase(v),selected});
       if(pixelDrawn){
