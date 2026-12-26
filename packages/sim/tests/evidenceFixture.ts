@@ -14,7 +14,7 @@ export const MOUNTAIN_ROUTE = [[0,0],[1,0],[2,-1],[3,-2],[4,-2],[5,-2],[5,-1],[6
   .map(([q,r]) => ({q,r}));
 
 export function evidenceFixture() {
-  const sim = new GameSimulation(42);
+  const sim = new GameSimulation(42,undefined,{geography:'legacy'});
   sim.state.playerMoney = 100000; // Evidence-only budget; normal construction and purchases still charge.
   for (let i = 1; i < MOUNTAIN_ROUTE.length; i++) {
     const result = sim.connectHexes(MOUNTAIN_ROUTE[i-1], MOUNTAIN_ROUTE[i], false, 'trail');

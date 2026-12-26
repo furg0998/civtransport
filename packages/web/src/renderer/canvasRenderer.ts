@@ -24,6 +24,7 @@ import {
   sortTilesForPainter,
   type Point2D,
 } from './geometry.js';
+import { drawWaterGeometry } from './waterArt.js';
 import { drawHexBase, drawHexFeatureAndBuilding, drawHexRoads, drawPixelBuildingLabels } from './terrainArt.js';
 import { drawVehicleSprite, getVehicleHitBounds } from './sprites.js';
 import { pickVehicleInWorld } from './vehiclePicking.js';
@@ -262,7 +263,7 @@ export class WorldCanvasRenderer {
       if (plan.template) {
         this.tileArt.drawGround(ctx,tile,this.sim.state.tiles);
         this.tileArt.drawTile(ctx,tile,plan);
-      } else drawHexBase(ctx,tile,timeSec,this.sim.state.tiles);
+      } else {drawHexBase(ctx,tile,timeSec,this.sim.state.tiles);if(tile.water)drawWaterGeometry(ctx,tile);}
     }
 
     // Pass 2: legacy roads and atlas elevation-seam connections.

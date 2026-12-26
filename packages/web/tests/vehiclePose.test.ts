@@ -14,7 +14,7 @@ const tile=(q:number,r:number,elevation:number,roadMask:number):HexTile=>({
 const distance=(a:Point2D,b:Point2D)=>Math.hypot(a.x-b.x,a.y-b.y);
 
 function setup(){
-  const s=new GameSimulation(42);
+  const s=new GameSimulation(42,undefined,{geography:'legacy'});
   s.state.playerMoney=100000;
   const route=[[0,0],[1,0],[2,-1],[3,-2],[4,-2],[5,-2],[5,-1],[6,-1],[7,-1],[8,-1]].map(([q,r])=>({q,r}));
   for(let i=1;i<route.length;i++)expect(s.connectHexes(route[i-1],route[i]).ok).toBe(true);

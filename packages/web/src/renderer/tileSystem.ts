@@ -2,6 +2,7 @@ import {
   hasEdge, hexKey, hexNeighbor, isRoadMaskAllowed, listEdges, mountainTopology, oppositeDir,
   type HexTile, type RoadSurface, type TerrainType, type VehicleKind,
 } from '@civtransport/sim';
+import { drawWaterGeometry } from './waterArt.js';
 import catalog from '../../../../artwork/00b/manifest.json';
 import {
   ELEVATION_PX, legacyRoadArm, getRoadHub,
@@ -77,6 +78,7 @@ function legacyPlan(tile: HexTile, reason: TileRenderPlan['fallbackReason']): Ti
 
 /** Same neighbour convention as the simulation and original river renderer. */
 export function riverPortMask(tile: HexTile, tiles: Map<string, HexTile>): number {
+  if(tile.water) return tile.water.mask;
   const ports: number[] = [];
   const offMap: number[] = [];
   for (let d = 0; d < 6; d++) {
@@ -130,7 +132,10 @@ export function samplePolyline(points: Point2D[], t: number): Point2D {
 /** Deterministic artwork selection. Surface upgrades never select a different base. */
 export function resolveTilePlan(tile: HexTile, tiles: Map<string, HexTile>, ports = tile.terrain === 'river' ? riverPortMask(tile,tiles) : 0): TileRenderPlan {
   let template: TileArt | undefined;
-  if (tile.terrain === 'mountain') {
+  if(tile.water && tile.terrain==='river') {
+    // Use a land base underneath the topology-specific channel painter; road arms retain the river hub.
+    template=terrainById.get('plains_meadow');
+  } else if (tile.terrain === 'mountain') {
     if (!isRoadMaskAllowed(tile,tile.roadMask)) return legacyPlan(tile,'mountain-mask');
     template=terrainById.get(mountainTopology(tile)!.id);
   }
@@ -150,6 +155,7 @@ export function resolveTilePlan(tile: HexTile, tiles: Map<string, HexTile>, port
     if (tile.terrain!=='mountain' && template.arms.length) plan.hub=toLocal(template.arms[0].centerline[0]);
     return plan;
   }
+  if(tile.water?.kind==='river')return {...legacyPlan(tile,'river-ports'),template,fallbackReason:undefined};
   const grade=tile.roadSurface;
   if (grade==='none') return legacyPlan(tile,'surface');
   if (dirs.length===2) {
@@ -244,7 +250,14 @@ export class TileSystem {
     if (!plan.template)return;
     const center=hexToWorld(tile.q,tile.r,tile.elevation);
     this.drawFrame(ctx,plan.template.base,center.x,center.y);
+    if(tile.water)drawWaterGeometry(ctx,tile);
     for (const overlay of plan.roadOverlays)this.drawFrame(ctx,overlay,center.x,center.y);
+    if(tile.water?.kind==='river'&&tile.roadMask){
+      const ports=listEdges(tile.roadMask);
+      ctx.save();ctx.strokeStyle='#634526';ctx.lineWidth=6;ctx.beginPath();
+      for(const d of ports){const e=hexEdgeMidpoint(center.x,center.y,d);ctx.moveTo(center.x,center.y);ctx.lineTo(e.x,e.y);}
+      ctx.stroke();ctx.strokeStyle='#d0ab72';ctx.lineWidth=3;ctx.stroke();ctx.restore();
+    }
   }
   /** Solid quiet underlay masks fractional-pixel seams; skirts only at downhill/map edges. */
   public drawGround(ctx:CanvasRenderingContext2D,tile:HexTile,tiles:Map<string,HexTile>):void {

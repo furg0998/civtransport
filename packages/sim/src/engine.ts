@@ -43,7 +43,7 @@ import { cargoPayment, preciseMoney } from './payments.js';
 import { lotUnits, newCargoLot, withdrawLots, sortLots } from './cargoLots.js';
 import { cargoCapacity, nominalCapacity, cargoFatigueMultiplier } from './capacity.js';
 import { restEndurance, travelEnduranceSpeed, travelEndurance, arrivalEndurance } from './endurance.js';
-import { DEFAULT_MAP_RADIUS, generateWorld } from './worldgen.js';
+import { DEFAULT_MAP_RADIUS, generateWorld, type WorldOptions } from './worldgen.js';
 
 export interface ActionResult {
   ok: boolean;
@@ -58,7 +58,7 @@ export interface RoadRoutePreview extends ActionResult {
   tiles: Map<string, HexTile>;
 }
 
-export interface SimulationOptions { neutralWeights?: boolean; legacyPayout?: boolean; operatingCosts?: OperatingRateOverrides }
+export interface SimulationOptions extends WorldOptions { neutralWeights?: boolean; legacyPayout?: boolean; operatingCosts?: OperatingRateOverrides }
 
 export class GameSimulation {
   public state: SimState;
@@ -69,7 +69,7 @@ export class GameSimulation {
   private nextEventId = 1;
 
   constructor(seed = 42, radius = DEFAULT_MAP_RADIUS, public readonly options: SimulationOptions = {}) {
-    const world = generateWorld(seed, radius);
+    const world = generateWorld(seed, radius, options);
     this.state = {
       seed,
       radius,

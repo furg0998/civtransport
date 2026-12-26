@@ -1,0 +1,36 @@
+import { listEdges, type HexTile } from '@civtransport/sim';
+import { hexCorners, hexEdgeMidpoint, hexToWorld } from './geometry.js';
+
+/** Small palette, stepped highlights and exact canonical ports. Static layer is cached with terrain. */
+export function drawWaterGeometry(ctx:CanvasRenderingContext2D,tile:HexTile) {
+  const w=tile.water;if(!w)return;
+  const p=hexToWorld(tile.q,tile.r,tile.elevation), base=hexToWorld(tile.q,tile.r,0);
+  const colors=w.freshwater?['#507d83','#397e9e','#58abc0']:['#3c6a83','#326e96','#68b2c8'];
+  ctx.save();
+  const poly=(points:{x:number;y:number}[],color:string)=>{
+    ctx.fillStyle=color;ctx.beginPath();points.forEach((a,i)=>i?ctx.lineTo(a.x,a.y):ctx.moveTo(a.x,a.y));ctx.closePath();ctx.fill();
+  };
+  if(w.kind==='river'){
+    for(const d of listEdges(w.mask)){
+      const e=hexEdgeMidpoint(base.x,base.y,d);
+      ctx.lineCap='round';ctx.strokeStyle=colors[0];ctx.lineWidth=17;ctx.beginPath();ctx.moveTo(base.x,base.y);ctx.lineTo(e.x,e.y);ctx.stroke();
+      ctx.strokeStyle=colors[1];ctx.lineWidth=11;ctx.stroke();
+    }
+    ctx.fillStyle=colors[1];ctx.fillRect(Math.round(base.x-5),Math.round(base.y-4),10,8);
+  }else if(w.kind==='shore'){
+    const corners=hexCorners(p.x,p.y);
+    for(const d of listEdges(w.mask)){
+      const a=corners[(6-d)%6],b=corners[(7-d)%6]; // edge indices in canonical clockwise geometry
+      const mid=hexEdgeMidpoint(p.x,p.y,d);
+      const c={x:p.x+(mid.x-p.x)*.57,y:p.y+(mid.y-p.y)*.57};
+      poly([a,b,c],colors[0]);
+      const inner={x:p.x+(mid.x-p.x)*.76,y:p.y+(mid.y-p.y)*.76};
+      poly([a,b,inner],colors[1]);
+    }
+  }else {
+    poly(hexCorners(base.x,base.y),colors[1]);
+    ctx.fillStyle=colors[2];ctx.fillRect(Math.round(base.x-10),Math.round(base.y-4),8,1);
+    ctx.fillRect(Math.round(base.x+3),Math.round(base.y+7),11,1);
+  }
+  ctx.restore();
+}

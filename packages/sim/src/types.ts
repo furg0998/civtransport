@@ -30,7 +30,15 @@ export type VehicleState =
   | 'unloading'
   | 'blocked';
 
+/** Hydrology is independent of terrain artwork. A shore has dry centre and wet edge sectors. */
+export interface WaterGeometry {
+  kind: 'river' | 'lake' | 'sea' | 'shore';
+  mask: number;
+  freshwater: boolean;
+  downstream?: number;
+}
 export interface HexTile {
+  water?: WaterGeometry;
   q: number;
   r: number;
   terrain: TerrainType;
