@@ -574,12 +574,13 @@ export class GameSimulation {
       !lot.legacyUnknown&&lot.pickedUpAt!==null&&this.mailDestinationError(lot.source,final)===null&&
       this.getTile(lot.source)?.cityId===lot.sourceCityId;
   }
-  private mailOrderError(order:VehicleOrder,vehicle:Vehicle):string|null {
+  private mailOrderError(order:VehicleOrder,vehicle:Vehicle,checkStock=false):string|null {
     const origin=this.getTile(order.origin),dest=this.getTile(order.destination);
     if(origin?.building==='station')return 'Mail must be collected from a City Hall, not an ordinary station';
     if(dest?.building==='station')return 'Mail must be delivered to a city, not a station';
     const relay=origin?.building==='wharf'||dest?.building==='wharf';
     if(!relay){
+      if(order.finalCity&&!hexEquals(order.finalCity,order.destination))return 'Mail is bound to another city';
       const error=this.mailDestinationError(order.origin,order.destination);if(error)return error;
       if(vehicle.cargoLots.some(l=>l.finalCity&&!hexEquals(l.finalCity,order.destination)))return 'Mail is bound to another city';
       if(vehicle.cargoAmount>0)return this.mailDestinationError(vehicle.cargoLots[0]?.source??vehicle.cargoOrigin??order.origin,order.destination);
@@ -588,6 +589,7 @@ export class GameSimulation {
     const final=order.finalCity??(dest?.building!=='wharf'?order.destination:undefined);
     if(!final||this.getTile(final)?.building!=='city_hall')return 'Select the intended final City Hall for wharf Mail';
     if(dest?.building!=='wharf'&&!hexEquals(order.destination,final))return 'Mail is bound to another city';
+    if(checkStock&&origin?.building==='wharf'&&origin.stockpile.mail>0&&!this.state.stationCargoLots[hexKey(origin)]?.mail?.some(l=>this.genuineMail(l,final)))return 'No Mail at this wharf is bound to the selected city';
     if(origin?.building!=='wharf'){
       const err=this.mailDestinationError(order.origin,final);if(err)return err;
     }
@@ -611,7 +613,7 @@ export class GameSimulation {
     }
     const originTile = this.getTile(order.origin);
     if (order.cargo === 'mail') {
-      const error=this.mailOrderError(order,vehicle);
+      const error=this.mailOrderError(order,vehicle,true);
       if(error)return {ok:false,reason:error};
     } else if (!originTile || (originTile.building !== 'station' && originTile.building !== 'wharf' &&
        !((originTile.productionRate[order.cargo] ?? 0) > 0) &&
@@ -998,6 +1000,7 @@ export class GameSimulation {
   }
 
   private bargeBaseSpeed(){return VEHICLE_DEFS.barge.speedHexPerSec*SIM_CONFIG.VEHICLE_SPEED_SCALE;}
+  public invalidateWaterRoutes():void {this.waterRouter=new WaterRouter(this.state.tiles);}
   public bargeRouteSeconds(from:HexCoord,to:HexCoord):number|null {
     const a=this.dockWater(from),b=this.dockWater(to);
     return a&&b?this.waterRouter.find(a,b,this.bargeBaseSpeed())?.cost??null:null;
@@ -1008,11 +1011,12 @@ export class GameSimulation {
     if(!v||order.stops.length<2)return {ok:false,reason:'Choose at least two wharves for the barge'};
     const stops=order.stops;const nodes=stops.map(s=>this.dockWater(s.wharf));
     if(nodes.some(n=>!n))return {ok:false,reason:'Each stop must be a freshwater wharf'};
-    if(stops.some((s,i)=>s.load.some(c=>s.unload.includes(c))|| (i>0&&hexEquals(s.wharf,stops[i-1].wharf))))
+    if(stops.some((s,i)=>[...s.load,...s.unload].some(c=>!Object.hasOwn(CARGO_DEFS,c))||s.load.some(c=>s.unload.includes(c))|| (i>0&&hexEquals(s.wharf,stops[i-1].wharf))))
       return {ok:false,reason:'Use distinct stops; do not load and unload the same cargo at one stop'};
     const mail=stops.some(s=>s.load.includes('mail')||s.unload.includes('mail'))||v.cargoLots.some(l=>l.cargo==='mail');
     if(mail&&(!order.finalCity||this.getTile(order.finalCity)?.building!=='city_hall'||v.cargoLots.some(l=>l.cargo==='mail'&&!this.genuineMail(l,order.finalCity!))))
       return {ok:false,reason:'Mail requires a genuine, matching intended final city'};
+    if(mail&&stops.some(stop=>{const t=this.getTile(stop.wharf)!;return stop.load.includes('mail')&&t.stockpile.mail>0&&!this.state.stationCargoLots[hexKey(t)]?.mail?.some(l=>this.genuineMail(l,order.finalCity!));}))return {ok:false,reason:'No Mail at a pickup wharf is bound to the selected city'};
     if(!stops.some(s=>s.load.length)&&!v.cargoAmount)return {ok:false,reason:'Select cargo to load'};
     if(stops.some((s,i)=>s.load.some(c=>!(order.repeat?stops:stops.slice(i+1)).some(t=>t.unload.includes(c)))))return {ok:false,reason:'Every load needs a later unload (or repeat cycle)'};
     if(v.cargoLots.some(l=>!stops.some(s=>s.unload.includes(l.cargo))))return {ok:false,reason:'New order must unload every cargo currently aboard'};
@@ -1058,6 +1062,8 @@ export class GameSimulation {
     const tile=this.getTile(stop.wharf);if(tile?.building!=='wharf'||!this.dockWater(stop.wharf)||!hexEquals(v.pos,this.dockWater(stop.wharf)!)){this.blockVehicle(v,'Not at assigned wharf');return;}
     v.stateTimer-=dt;if(v.stateTimer>0)return;
     if(v.state==='unloading'){
+      if(v.cargoLots.some(l=>l.cargo==='mail'&&stop.unload.includes('mail')&&(!order.finalCity||!this.genuineMail(l,order.finalCity)))){this.blockVehicle(v,'Mail destination or provenance invalid');return;}
+      const beforeUnload=v.cargoAmount;
       for(const cargo of stop.unload){
         const selected=v.cargoLots.filter(l=>l.cargo===cargo);
         let free=Math.max(0,SIM_CONFIG.WHARF_STORAGE-Object.values(tile.stockpile).reduce((a,b)=>a+b,0));
@@ -1068,6 +1074,7 @@ export class GameSimulation {
       }
       this.syncBargeHold(v);
       if(v.cargoLots.some(l=>stop.unload.includes(l.cargo))){v.blockedReason='Wharf storage full';v.stateTimer=SIM_CONFIG.WAIT_RETRY_SECONDS;return;}
+      if(beforeUnload>v.cargoAmount)v.tripsCompleted++;
       v.blockedReason=null;v.state='loading';v.stateTimer=stop.load.length?this.getLoadTime(v,stop.wharf):0;return;
     }
     if(v.state==='loading'){
@@ -1081,7 +1088,7 @@ export class GameSimulation {
       }
       this.syncBargeHold(v);
       if(stop.load.length&&!shouldDepart(order.loading,'barge',v.cargoLots,stop.load,this.state.elapsedSeconds-v.loadingStartedAt)){v.blockedReason=v.cargoAmount?'Waiting for loading target':'Waiting for cargo';v.stateTimer=SIM_CONFIG.WAIT_RETRY_SECONDS;return;}
-      v.blockedReason=null;v.tripsCompleted++;this.advanceBarge(v);
+      v.blockedReason=null;this.advanceBarge(v);
     }
   }
 

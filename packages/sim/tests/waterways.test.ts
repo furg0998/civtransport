@@ -225,3 +225,37 @@ describe('additional water acceptance fixtures',()=>{
     expect(s.state.metrics.totalUnitsDelivered.food).toBe(0);expect(s.state.metrics.totalUnitsDelivered.wood).toBe(0);
   });
 });
+describe('runtime barge policy and current traces',()=>{
+  it('waits for partial supply then departs on timeout, with both current speeds',()=>{
+    const {s,W1,W3,farm}=relayFixture();
+    const a=s.getTile(W1)!;a.stockpile.food=3;s.state.stationCargoLots[hexKey(a)]={food:[newCargoLot(s.state,'food',3,farm,null,0,false)]};
+    const boat=s.buyVehicle('barge',W1).vehicle!;
+    expect(s.assignBargeOrder(boat.id,{stops:[{wharf:W1,load:['food'],unload:[]},{wharf:W3,load:[],unload:['food']}],repeat:true,loading:{mode:'percent',percent:80,timeoutSeconds:4}}).ok).toBe(true);
+    s.step(5);expect(boat.state).toBe('loading');expect(boat.cargoAmount).toBe(3);
+    let down=0,up=0;
+    for(let i=0;i<2000;i++){s.step(.025);if(boat.nextPos){if(boat.nextPos.q>boat.pos.q)down=Math.max(down,boat.actualSpeed);else if(boat.nextPos.q<boat.pos.q)up=Math.max(up,boat.actualSpeed);}if(up>0&&down>0)break;}
+    expect(down).toBeCloseTo(1.05*.3*1.2);expect(up).toBeCloseTo(1.05*.3*.8);expect(boat.stamina).toBe(1);
+  });
+  it('rejects mismatched destination-bound Mail and forged lots at pickup',()=>{
+    const {s,A,B,W1,W3}=relayFixture();
+    const tile=s.getTile(W1)!;tile.stockpile.mail=4;
+    const lot=newCargoLot(s.state,'mail',4,A,'a',0,false);lot.finalCity=B;s.state.stationCargoLots[hexKey(tile)]={mail:[lot]};
+    const boat=s.buyVehicle('barge',W1).vehicle!;
+    const stops=[{wharf:W1,load:['mail' as const],unload:[]},{wharf:W3,load:[],unload:['mail' as const]}];
+    expect(s.assignBargeOrder(boat.id,{stops,repeat:false,finalCity:A}).ok).toBe(false);
+    const snapshot=structuredClone(lot);lot.sourceCityId='forged';
+    expect(s.assignBargeOrder(boat.id,{stops,repeat:false,finalCity:B}).ok).toBe(false);
+    Object.assign(lot,snapshot);
+    expect(s.assignBargeOrder(boat.id,{stops,repeat:false,finalCity:B}).ok).toBe(true);
+    expect(tile.stockpile.mail).toBe(4);
+  });
+});
+it('founds actual eligible settlements when growth preconditions are met',()=>{
+  for(const seed of [41,42,43]){
+    const sim=new GameSimulation(seed);const capital=sim.state.cities[0];
+    capital.population=60;capital.housingCapacity=120;capital.wealth=500;capital.settlerProgress=100;
+    sim.step(12);
+    expect(sim.state.cities.length).toBeGreaterThan(1);
+    expect(sim.state.cities.every(c=>nearFreshwater(sim.state.tiles,c.center))).toBe(true);
+  }
+});
