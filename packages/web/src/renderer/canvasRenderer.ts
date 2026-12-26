@@ -24,7 +24,7 @@ import {
   sortTilesForPainter,
   type Point2D,
 } from './geometry.js';
-import { drawWaterGeometry } from './waterArt.js';
+import { drawWaterGeometry, drawWaterRipples } from './waterArt.js';
 import { drawHexBase, drawHexFeatureAndBuilding, drawHexRoads, drawPixelBuildingLabels } from './terrainArt.js';
 import { drawVehicleSprite, getVehicleHitBounds } from './sprites.js';
 import { pickVehicleInWorld } from './vehiclePicking.js';
@@ -275,6 +275,7 @@ export class WorldCanvasRenderer {
 
     }
 
+    for(const tile of visibleTiles)drawWaterRipples(ctx,tile,timeSec);
     // Pass 2.5: Route preview & active vehicle route highlight
     if (overlay.routePreview && overlay.routePreview.length >= 2) {
       this.drawRouteHighlight(ctx, overlay.routePreview, '#ffd85e');

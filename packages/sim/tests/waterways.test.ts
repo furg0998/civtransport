@@ -49,3 +49,17 @@ describe('07b bank crossings',()=>{
     expect(sim.connectHexes(river,hexNeighbor(river,0)).ok).toBe(false);
   });
 });
+import { WaterRouter,waterSpeedMultiplier } from '../src/index.js';
+describe('07c independent water navigation',()=>{
+  it('measures directed travel times and rejects land and sea',()=>{
+    const {tiles}=generateWorld(42,15);const r=[...tiles.values()].find(t=>t.water?.kind==='river'&&tiles.get(hexKey(hexNeighbor(t,t.water.downstream!)))?.water?.kind==='river')!;
+    const next=tiles.get(hexKey(hexNeighbor(r,r.water!.downstream!)))!;
+    const router=new WaterRouter(tiles);
+    expect(waterSpeedMultiplier(r,next)).toBe(1.2);expect(waterSpeedMultiplier(next,r)).toBe(.8);
+    expect(router.find(r,next,1)!.cost).toBeCloseTo(1/1.2);expect(router.find(next,r,1)!.cost).toBeCloseTo(1/.8);
+    expect(router.find(r,{q:0,r:0},1)).toBeNull();
+    const lake=[...tiles.values()].find(t=>t.water?.kind==='lake'&&[0,1,2,3,4,5].some(d=>tiles.get(hexKey(hexNeighbor(t,d)))?.water?.kind==='lake'))!;
+    const other=[0,1,2,3,4,5].map(d=>tiles.get(hexKey(hexNeighbor(lake,d)))).find(t=>t?.water?.kind==='lake')!;
+    expect(router.find(lake,other,1)!.cost).toBe(1);
+  });
+});

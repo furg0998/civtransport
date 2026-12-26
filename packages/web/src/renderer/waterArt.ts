@@ -34,3 +34,17 @@ export function drawWaterGeometry(ctx:CanvasRenderingContext2D,tile:HexTile) {
   }
   ctx.restore();
 }
+
+/** Quantized ripple frames move toward the outlet along every incoming/outgoing arm. */
+export function drawWaterRipples(ctx:CanvasRenderingContext2D,tile:HexTile,time:number) {
+  if(tile.water?.kind!=='river')return;
+  const p=hexToWorld(tile.q,tile.r,0);
+  ctx.fillStyle='#80c9d2';
+  for(const d of listEdges(tile.water.mask)){
+    const edge=hexEdgeMidpoint(p.x,p.y,d),out=d===tile.water.downstream;
+    const frame=(Math.floor(time*9)+tile.decorSeed%4)%12;
+    const f=out?frame/12:1-frame/12;
+    const x=Math.round(p.x+(edge.x-p.x)*f),y=Math.round(p.y+(edge.y-p.y)*f);
+    ctx.fillRect(x-2,y,5,1);ctx.fillRect(x-1,y+1,3,1);
+  }
+}
