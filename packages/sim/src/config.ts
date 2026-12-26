@@ -32,6 +32,8 @@ export const SIM_CONFIG = {
   /** Global scale on monthly vehicle upkeep. */
   UPKEEP_SCALE: 1.0,
   STATION_BUILD_COST: 65,
+  WHARF_BUILD_COST: 100,
+  WHARF_STORAGE: 120,
   DIRT_UPGRADE_COST: 16,
   COBBLE_UPGRADE_COST: 30,
   MIN_ROAD_SEGMENT_COST: 8,

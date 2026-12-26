@@ -10,6 +10,7 @@ const stateLabels: Record<VehicleState, string> = {
 export function describeOrderLocation(sim: GameSimulation, coord: HexCoord): string {
   const tile = sim.getTile(coord), city = sim.getCityAt(coord);
   const location = `(${coord.q}, ${coord.r})`;
+  if(tile?.building==='wharf')return `Wharf ${location}`;
   if (tile?.building === 'station') return `Station ${location}`;
   if (tile?.building === 'farm') return `Farm ${location}`;
   if (tile?.building === 'lumber_camp') return `Lumber camp ${location}`;

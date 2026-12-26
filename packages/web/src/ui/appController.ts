@@ -903,7 +903,10 @@ export class AppController {
           ${tile.building==='city_hall'?`<div class="stat-row"><span>Produces</span><strong title="${cargoWeightDescription('mail')}">${cargoWeightLabel('mail')} · ${cargoWeightClass('mail').label}</strong></div><div class="stat-row"><span>Mail stock</span><strong>${Math.floor(tile.stockpile.mail)}</strong></div>`: ''}
         </div>
       `;
-    } else if (tile.building === 'farm' || tile.building === 'lumber_camp' || tile.building === 'quarry') {
+    } else if(tile.building==='wharf'){
+      const stock=Object.values(tile.stockpile).reduce((a,b)=>a+b,0);
+      statsHtml=`<div class="tile-stats"><div class="stat-row"><span>Wharf storage</span><strong>${stock}/${SIM_CONFIG.WHARF_STORAGE}</strong></div>${(['food','wood','stone','mail'] as ResourceKind[]).map(c=>`<div class="stat-row"><span>${cargoWeightLabel(c)}</span><strong>${Math.floor(tile.stockpile[c])}</strong></div>`).join('')}</div>`;
+    } else if (tile.building === 'farm'  || tile.building === 'lumber_camp' || tile.building === 'quarry') {
       const kind: ResourceKind =
         tile.building === 'farm' ? 'food' : tile.building === 'lumber_camp' ? 'wood' : 'stone';
       statsHtml = `
@@ -951,6 +954,7 @@ export class AppController {
     const canBuildStation =
       tile.building === 'none' && tile.terrain !== 'river' && tile.terrain !== 'mountain';
 
+    const dockEdges=this.sim.wharfDockEdges(tile);
     let bodyHtml = '';
     if (this.menuSubtab === 'buy_vehicle') {
       const cards = (Object.keys(VEHICLE_DEFS) as VehicleKind[])
@@ -981,6 +985,7 @@ export class AppController {
             <span>Build Road from here</span>
             <span class="action-cost">Tap or click adjacent</span>
           </button>
+          ${tile.building==='none'&&dockEdges.length?dockEdges.map(d=>`<button class="action-btn" data-wharf-edge="${d}" ${this.sim.previewWharf(tile,d).ok?'':'disabled'}><span>Build Wharf · ${DIRECTION_NAMES[d]}</span><span class="action-cost">$${SIM_CONFIG.WHARF_BUILD_COST}</span></button>`).join(''):''}
           ${
             canBuildStation
               ? `<button class="action-btn" data-ctx="build_station" ${this.sim.state.playerMoney < SIM_CONFIG.STATION_BUILD_COST ? 'disabled' : ''}>
@@ -1065,6 +1070,9 @@ export class AppController {
       this.hoveredHex = null;
       this.refreshUI();
     });
+    this.menuEl.querySelectorAll<HTMLElement>('[data-wharf-edge]').forEach(btn=>btn.addEventListener('click',()=>{
+      const res=this.sim.buildWharf(this.selectedHex!,Number(btn.dataset.wharfEdge));this.showToast(res.ok?'Wharf built':res.reason??'Cannot build wharf');this.refreshUI();
+    }));
     this.menuEl.querySelector('[data-ctx="build_station"]')?.addEventListener('click', () => {
       const res = this.sim.buildStation(this.selectedHex!);
       this.showToast(res.ok ? 'Transport station built!' : res.reason ?? 'Cannot build');

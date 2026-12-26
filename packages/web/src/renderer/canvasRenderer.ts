@@ -24,7 +24,7 @@ import {
   sortTilesForPainter,
   type Point2D,
 } from './geometry.js';
-import { drawWaterGeometry, drawWaterRipples } from './waterArt.js';
+import { drawWaterGeometry, drawWaterRipples, drawWharf } from './waterArt.js';
 import { drawHexBase, drawHexFeatureAndBuilding, drawHexRoads, drawPixelBuildingLabels } from './terrainArt.js';
 import { drawVehicleSprite, getVehicleHitBounds } from './sprites.js';
 import { pickVehicleInWorld } from './vehiclePicking.js';
@@ -292,6 +292,7 @@ export class WorldCanvasRenderer {
     const buildingLabels: {tile:HexTile; placement:BuildingPlacement}[]=[];
     for (let i=0; i<visibleTiles.length; i++) {
       const tile=visibleTiles[i];
+      drawWharf(ctx,tile);
       const placement=this.buildingArt.ready?this.buildingArt.placement(tile,plans[i]):null;
       drawHexFeatureAndBuilding(ctx, tile, timeSec, this.sim.state.cities, this.sim.state.tiles, !!plans[i].template, !!placement);
       if(!plans[i].template&&tile.terrain==='mountain')drawHexRoads(ctx,tile,this.tileArt.roadPaths(tile,this.sim.state.tiles));

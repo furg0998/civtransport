@@ -18,6 +18,7 @@ export type BuildingKind =
   | 'lumber_camp'
   | 'quarry'
   | 'station'
+  | 'wharf'
   | 'workshop';
 
 export type VehicleKind = 'runner' | 'donkey' | 'horse' | 'horse_cart' | 'ox_cart';
@@ -39,6 +40,7 @@ export interface WaterGeometry {
 }
 export interface HexTile {
   water?: WaterGeometry;
+  dockEdge?: number;
   q: number;
   r: number;
   terrain: TerrainType;

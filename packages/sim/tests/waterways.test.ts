@@ -63,3 +63,18 @@ describe('07c independent water navigation',()=>{
     expect(router.find(lake,other,1)!.cost).toBe(1);
   });
 });
+describe('07d wharves',()=>{
+  it('charges once and registers a separate dock node',()=>{
+    const sim=new GameSimulation(42);sim.state.playerMoney=1000;
+    const bank=[...sim.state.tiles.values()].find(t=>sim.previewWharf(t).ok)!;
+    expect(bank).toBeDefined();const before=sim.state.playerMoney;
+    expect(sim.buildWharf(bank).ok).toBe(true);
+    expect(sim.state.playerMoney).toBe(before-100);
+    expect(sim.dockWater(bank)).not.toBeNull();
+    expect(bank.roadMask).toBe(0);expect(sim.getCityAt(bank)).toBeUndefined();
+    expect(sim.buildWharf(bank).ok).toBe(false);
+    expect(sim.buildWharf({q:0,r:0}).ok).toBe(false);
+    expect(sim.connectHexes(bank,sim.dockWater(bank)!).ok).toBe(false);
+    expect(sim.state.playerMoney).toBe(before-100);
+  });
+});

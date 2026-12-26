@@ -48,3 +48,16 @@ export function drawWaterRipples(ctx:CanvasRenderingContext2D,tile:HexTile,time:
     ctx.fillRect(x-2,y,5,1);ctx.fillRect(x-1,y+1,3,1);
   }
 }
+
+/** Original compact wooden dock, with planks facing the actual water edge. */
+export function drawWharf(ctx:CanvasRenderingContext2D,tile:HexTile) {
+  if(tile.building!=='wharf'||tile.dockEdge===undefined)return;
+  const p=hexToWorld(tile.q,tile.r,tile.elevation);
+  const e=hexEdgeMidpoint(p.x,p.y,tile.dockEdge);
+  const dx=e.x-p.x,dy=e.y-p.y,n=Math.hypot(dx,dy);
+  ctx.save();ctx.translate(p.x,p.y);ctx.rotate(Math.atan2(dy,dx));
+  ctx.fillStyle='#513b29';ctx.fillRect(5,-6,n+5,12);ctx.fillStyle='#c99353';ctx.fillRect(7,-4,n+1,8);
+  ctx.fillStyle='#83552e';for(let i=8;i<n+6;i+=4)ctx.fillRect(i,-4,1,8);
+  ctx.fillStyle='#432d20';ctx.fillRect(n+3,-6,3,3);ctx.fillRect(n+3,3,3,3);
+  ctx.restore();
+}
