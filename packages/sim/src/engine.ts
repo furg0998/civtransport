@@ -25,6 +25,7 @@ import { canVehicleEnterTile, edgeTraversalCost, findRoadRoute } from './pathfin
 import type {
   BuildableRoadSurface,
   City,
+  CargoLot,
   CivTechId,
   ConstructionProject,
   HexTile,
@@ -37,6 +38,11 @@ import type {
   VehicleKind,
   VehicleOrder,
 } from './types.js';
+import { monthlyUpkeep, newOperatingCosts, operatingRates, type OperatingRateOverrides, type CostCategory } from './operatingCosts.js';
+import { cargoPayment, preciseMoney } from './payments.js';
+import { lotUnits, newCargoLot, withdrawLots, sortLots } from './cargoLots.js';
+import { cargoCapacity, nominalCapacity, cargoFatigueMultiplier } from './capacity.js';
+import { restEndurance, travelEnduranceSpeed, travelEndurance, arrivalEndurance } from './endurance.js';
 import { DEFAULT_MAP_RADIUS, generateWorld } from './worldgen.js';
 
 export interface ActionResult {
@@ -52,6 +58,8 @@ export interface RoadRoutePreview extends ActionResult {
   tiles: Map<string, HexTile>;
 }
 
+export interface SimulationOptions { neutralWeights?: boolean; legacyPayout?: boolean; operatingCosts?: OperatingRateOverrides }
+
 export class GameSimulation {
   public state: SimState;
   private stepAccumulator = 0;
@@ -60,7 +68,7 @@ export class GameSimulation {
   private nextProjectId = 1;
   private nextEventId = 1;
 
-  constructor(seed = 42, radius = DEFAULT_MAP_RADIUS) {
+  constructor(seed = 42, radius = DEFAULT_MAP_RADIUS, public readonly options: SimulationOptions = {}) {
     const world = generateWorld(seed, radius);
     this.state = {
       seed,
@@ -84,8 +92,15 @@ export class GameSimulation {
         totalInfrastructureSpent: 0,
         totalVehicleSpent: 0,
         totalUpkeepSpent: 0,
+        totalOperatingAssessed: 0,
+        totalOperatingPaid: 0,
+        totalOperatingUnpaid: 0,
+        totalResearchSpent: 0,
       },
       recentEvents: [],
+      stationCargoLots: {},
+      cargoHistory: [],
+      nextCargoLotId: 1,
     };
   }
 
@@ -120,15 +135,12 @@ export class GameSimulation {
     return this.state.playerTechsUnlocked.includes(id);
   }
 
+  /** Nominal space, not a cargo-specific load limit. */
   public getVehicleCapacity(kind: VehicleKind): number {
-    let cap = VEHICLE_DEFS[kind].capacity;
-    if ((kind === 'donkey' || kind === 'horse') && this.hasPlayerTech('pack_saddles')) {
-      cap = Math.round(cap * SIM_CONFIG.PACK_SADDLES_CAPACITY_MULT);
-    }
-    if (kind === 'horse_cart' && this.hasPlayerTech('reinforced_axles')) {
-      cap = Math.round(cap * SIM_CONFIG.REINFORCED_AXLES_CAPACITY_MULT);
-    }
-    return cap;
+    return nominalCapacity(kind,this.state.playerTechsUnlocked);
+  }
+  public getCargoCapacity(kind: VehicleKind,cargo: ResourceKind) {
+    return cargoCapacity(kind,cargo,this.state.playerTechsUnlocked,this.options.neutralWeights);
   }
 
   private resolveTargetSurface(
@@ -470,12 +482,16 @@ export class GameSimulation {
       name: `${def.label} #${this.nextVehicleId - 1}`,
       pos: { ...spawnCoord },
       nextPos: null,
+      stamina: 1,
+      recovering: false,
+      actualSpeed: 0,
       edgeProgress: 0,
       facingDir: 0,
       route: [],
       routeIndex: 0,
       cargoKind: null,
       cargoAmount: 0,
+      cargoLots: [],
       cargoOrigin: null,
       order: null,
       state: 'idle',
@@ -484,6 +500,7 @@ export class GameSimulation {
       tripsCompleted: 0,
       totalEarned: 0,
       totalUpkeepPaid: 0,
+      operating: newOperatingCosts(),
       purchaseCost: def.cost,
     };
     this.state.vehicles.push(vehicle);
@@ -507,6 +524,7 @@ export class GameSimulation {
   public assignOrder(vehicleId: string, order: VehicleOrder): ActionResult {
     const vehicle = this.state.vehicles.find((v) => v.id === vehicleId);
     if (!vehicle) return { ok: false, reason: 'Vehicle not found' };
+    if (this.getCargoCapacity(vehicle.kind,order.cargo).units === 0) return {ok:false,reason:'This transporter cannot carry one unit of this cargo'};
     if (hexEquals(order.origin, order.destination)) {
       return { ok: false, reason: 'Origin and destination must be different tiles' };
     }
@@ -523,7 +541,7 @@ export class GameSimulation {
       // A loaded vehicle can redirect mail, but must not launder it back
       // to the city where the actual load was collected.
       if (vehicle.cargoAmount > 0) {
-        const actualError = this.mailDestinationError(vehicle.cargoOrigin ?? vehicle.order?.origin ?? order.origin, order.destination);
+        const actualError = this.mailDestinationError(vehicle.cargoLots[0]?.source ?? vehicle.cargoOrigin ?? vehicle.order?.origin ?? order.origin, order.destination);
         if (actualError) return { ok: false, reason: actualError };
       }
     } else if (!originTile || (originTile.building !== 'station' &&
@@ -554,6 +572,7 @@ export class GameSimulation {
     } else {
       vehicle.cargoKind = null;
       vehicle.cargoAmount = 0;
+      vehicle.cargoLots = [];
       vehicle.cargoOrigin = null;
       this.routeVehicleTo(vehicle, vehicle.order.origin, 'to_origin', true);
     }
@@ -577,6 +596,7 @@ export class GameSimulation {
       return { ok: false, reason: `Need $${def.cost}`, cost: def.cost };
     }
     this.state.playerMoney -= def.cost;
+    this.state.metrics.totalResearchSpent += def.cost;
     this.state.playerTechsUnlocked.push(techId);
     this.pushEvent('tech', `Unlocked Transport Tech: ${def.name}`);
     this.repathBlockedVehicles();
@@ -592,6 +612,7 @@ export class GameSimulation {
       return { ok: false, reason: `Need $${cost} to sponsor research`, cost };
     }
     this.state.playerMoney -= cost;
+    this.state.metrics.totalResearchSpent += cost;
     this.state.civResearchPoints += SIM_CONFIG.SPONSOR_CIV_TECH_POINTS;
     this.checkCivTechCompletion();
     return { ok: true, cost };
@@ -716,7 +737,7 @@ export class GameSimulation {
   }
 
   /** Stable start-of-tick following limits. Front-most vehicle wins; a tie
-   * uses fleet order so departures from the same hub cannot deadlock.
+   * uses purchase ID so departures from the same hub cannot deadlock.
    * The previous approach compared already-advanced progress, allowing
    * crossing or rewinding. Snapshot limits never push a follower backwards. */
   private followingLimits(): Map<string, number> {
@@ -732,8 +753,8 @@ export class GameSimulation {
     }
     const limits = new Map<string, number>();
     for (const group of groups.values()) {
-      // Array.sort is stable: equal-progress vehicles use purchase/fleet order.
-      group.sort((a,b) => b.edgeProgress - a.edgeProgress);
+      // Equal progress uses purchase ID, independent of fleet iteration order.
+      group.sort((a,b) => b.edgeProgress - a.edgeProgress || Number(a.id.slice(2))-Number(b.id.slice(2)));
       for (let i = 1; i < group.length; i++) {
         const v = group[i], leader = group[i-1];
         limits.set(v.id, Math.max(v.edgeProgress, leader.edgeProgress - SIM_CONFIG.MIN_FOLLOW_GAP));
@@ -751,9 +772,36 @@ export class GameSimulation {
     return t;
   }
 
+  /** Aggregate ledger; per-tick expenses do not create unbounded events. */
+  private chargeOperating(v:Vehicle,category:CostCategory,raw:number):void {
+    if(raw<=0)return;
+    const a=v.operating[category], m=this.state.metrics;
+    a.rawAssessed+=raw;
+    const assessed=preciseMoney((this.options.legacyPayout?preciseMoney(a.rawAssessed):Math.round(a.rawAssessed+1e-9))-a.assessed);
+    if(assessed<=0)return;
+    const paid=preciseMoney(Math.max(0,Math.min(this.state.playerMoney,assessed)));
+    const unpaid=preciseMoney(assessed-paid);
+    this.state.playerMoney=preciseMoney(Math.max(0,this.state.playerMoney-paid));
+    a.assessed=preciseMoney(a.assessed+assessed);a.paid=preciseMoney(a.paid+paid);a.unpaid=preciseMoney(a.unpaid+unpaid);
+    m.totalOperatingAssessed=preciseMoney(m.totalOperatingAssessed+assessed);
+    m.totalOperatingPaid=preciseMoney(m.totalOperatingPaid+paid);
+    m.totalOperatingUnpaid=preciseMoney(m.totalOperatingUnpaid+unpaid);
+    if(category==='upkeep'){
+      v.totalUpkeepPaid=a.paid;
+      m.totalUpkeepSpent=preciseMoney(m.totalUpkeepSpent+paid);
+    }
+  }
+
   private stepVehicles(dt: number): void {
     const limits = this.followingLimits();
-    for (const v of this.state.vehicles) {
+    for (const v of [...this.state.vehicles].sort((a,b)=>Number(a.id.slice(2))-Number(b.id.slice(2)))) {
+      v.actualSpeed = 0;
+      const rates=operatingRates(v.kind,this.options.operatingCosts);
+      v.operating.seconds+=dt;
+      this.chargeOperating(v,'time',dt*rates.perSecond);
+      const moving = !!v.order && (v.state === 'to_origin' || v.state === 'to_destination') &&
+        !!v.nextPos && this.canTraverseVehicleEdge(v,this.getTile(v.pos),this.getTile(v.nextPos));
+      if (!moving) Object.assign(v,restEndurance(v.kind,v,dt));
       if (!v.order || v.state === 'idle' || v.state === 'blocked') continue;
 
       if (v.state === 'loading') {
@@ -788,7 +836,7 @@ export class GameSimulation {
         }
         const dest = this.getTile(v.pos);
         const invalid = v.cargoKind === 'mail'
-          ? this.mailDestinationError(v.cargoOrigin ?? v.order.origin, v.pos)
+          ? this.mailDestinationError(v.cargoLots[0]?.source ?? v.cargoOrigin ?? v.order.origin, v.pos)
           : !this.getCityAt(v.pos) && dest?.building !== 'station'
             ? 'Destination is no longer a city or station' : null;
         if (invalid) { this.blockVehicle(v, invalid); continue; }
@@ -832,10 +880,18 @@ export class GameSimulation {
       const edgeCost = edgeTraversalCost(
         fromTile, toTile, v.kind, this.state.playerTechsUnlocked
       );
-      const speed =
-        (VEHICLE_DEFS[v.kind].speedHexPerSec * SIM_CONFIG.VEHICLE_SPEED_SCALE) /
-        Math.max(SIM_CONFIG.MIN_EDGE_COST, edgeCost);
-      v.edgeProgress = Math.min(v.edgeProgress + speed * dt, limits.get(v.id) ?? Infinity);
+      const speed = travelEnduranceSpeed(v.kind,v,v.cargoAmount>0,edgeCost);
+      const proposed = Math.min(1,v.edgeProgress + speed*dt);
+      const accepted = Math.max(v.edgeProgress,Math.min(proposed,limits.get(v.id) ?? Infinity));
+      const delta = accepted-v.edgeProgress;
+      v.edgeProgress = accepted;
+      v.actualSpeed = delta/dt;
+      v.operating.physicalHexes+=delta;
+      this.chargeOperating(v,'distance',delta*rates.perHex);
+      const loadFatigue=v.cargoKind && v.cargoAmount>0
+        ? cargoFatigueMultiplier(v.kind,v.cargoKind,v.cargoAmount,this.state.playerTechsUnlocked,this.options.neutralWeights)
+        : 0;
+      Object.assign(v,travelEndurance(v.kind,v,v.cargoAmount>0,dt,delta,toTile.terrain,edgeCost,accepted < proposed-1e-12,loadFatigue));
 
       if (v.edgeProgress >= 1) {
         v.pos = { ...v.nextPos };
@@ -851,6 +907,7 @@ export class GameSimulation {
           if (!hexEquals(v.pos, target)) {
             this.routeVehicleTo(v, target, movingState);
           } else {
+            Object.assign(v,arrivalEndurance(v.kind,v));
             v.state = movingState === 'to_origin' ? 'loading' : 'unloading';
             v.stateTimer = this.getLoadTime(v, target) *
               (movingState === 'to_origin' ? 1 : SIM_CONFIG.UNLOAD_TIME_FACTOR);
@@ -864,34 +921,45 @@ export class GameSimulation {
     }
   }
 
+  /** Scalar stock remains the public/UI aggregate. Existing station scalar
+   * stock without history is explicitly represented as unknown, never a made-up source. */
+  private stationLots(tile:HexTile,cargo:ResourceKind):CargoLot[] {
+    const record=this.state.stationCargoLots[hexKey(tile)] ??= {};
+    const lots=record[cargo] ??= [];
+    const existing=lotUnits(lots), actual=Math.floor(tile.stockpile[cargo]);
+    if(existing>actual) throw Error('Station lot inventory exceeds stock: '+hexKey(tile));
+    if(actual>existing) lots.push(newCargoLot(this.state,cargo,actual-existing,null,null,null,true));
+    return lots;
+  }
+
   private tryLoadCargo(vehicle: Vehicle, origin: HexCoord, cargo: ResourceKind): number {
-    const cap = this.getVehicleCapacity(vehicle.kind);
+    const cap = this.getCargoCapacity(vehicle.kind,cargo).units;
     const tile = this.getTile(origin);
-    if (!tile) return 0;
-
-    let taken = Math.min(cap, Math.floor(tile.stockpile[cargo]));
-    tile.stockpile[cargo] -= taken;
-
-    // Stations can also pull cargo from adjacent resource producer tiles (never from other stations)
-    if (taken < cap && tile.building === 'station') {
+    if (!tile || vehicle.cargoAmount>0) return 0;
+    const lots:CargoLot[]=[];
+    let taken = Math.max(0,Math.min(cap,Math.floor(tile.stockpile[cargo])));
+    if(taken>0){
+      if(tile.building==='station') {
+        lots.push(...withdrawLots(this.state,this.stationLots(tile,cargo),taken).map(l=>({...l,stationUsed:true})));
+      } else {
+        lots.push(newCargoLot(this.state,cargo,taken,origin,tile.cityId,this.state.elapsedSeconds,false));
+      }
+      tile.stockpile[cargo]-=taken;
+    }
+    // Adjacent producer pulls create a lot at each producer with original pickup time.
+    if (taken < cap && tile.building === 'station' && cargo!=='mail') {
       for (const n of hexNeighbors(origin)) {
-        if (taken >= cap) break;
-        const nt = this.getTile(n);
-        if (
-          !nt ||
-          (nt.building !== 'farm' && nt.building !== 'lumber_camp' && nt.building !== 'quarry')
-        ) {
-          continue;
-        }
-        const avail = Math.floor(nt.stockpile[cargo]);
-        if (avail > 0) {
-          const pull = Math.min(cap - taken, avail);
-          nt.stockpile[cargo] -= pull;
-          taken += pull;
+        if(taken>=cap) break;
+        const nt=this.getTile(n);
+        if(!nt||!['farm','lumber_camp','quarry'].includes(nt.building))continue;
+        const pull=Math.max(0,Math.min(cap-taken,Math.floor(nt.stockpile[cargo])));
+        if(pull>0){
+          nt.stockpile[cargo]-=pull;taken+=pull;
+          lots.push(newCargoLot(this.state,cargo,pull,n,nt.cityId,this.state.elapsedSeconds,true));
         }
       }
     }
-
+    vehicle.cargoLots=lots;
     return taken;
   }
 
@@ -918,6 +986,11 @@ export class GameSimulation {
       if (units <= 0) return false;
     }
 
+    // A legacy loaded scalar (no save UI exists) can be explicitly migrated.
+    if(!vehicle.cargoLots?.length) vehicle.cargoLots=[newCargoLot(this.state,cargo,vehicle.cargoAmount,null,null,null,false)];
+    if(lotUnits(vehicle.cargoLots)!==vehicle.cargoAmount) throw Error('Vehicle cargo mismatch: '+vehicle.id);
+    const acceptedLots=withdrawLots(this.state,vehicle.cargoLots,units);
+    if(lotUnits(acceptedLots)!==units)throw Error('Accepted cargo mismatch');
     let urgencyBonus = 1.0;
     if (destCity) {
       if (cargo === 'food' && destCity.foodLastSurplus < SIM_CONFIG.URGENT_FOOD_THRESHOLD) {
@@ -941,19 +1014,29 @@ export class GameSimulation {
 
     // Apply delivery to destination city, or stage cargo at a relay station (payout only on city delivery)
     if (destCity) {
-      const payout = Math.round(
-        units * (cargoDef.basePayPerUnit + dist * cargoDef.distancePayPerUnitPerHex) *
-          SIM_CONFIG.DELIVERY_PAYOUT_SCALE *
-          urgencyBonus *
-          stationBonus
-      );
-
-      this.state.playerMoney += payout;
-      vehicle.totalEarned += payout;
+      const legacyPayout = Math.round(units * (cargoDef.basePayPerUnit + dist * cargoDef.distancePayPerUnitPerHex) *
+          SIM_CONFIG.DELIVERY_PAYOUT_SCALE * urgencyBonus * stationBonus);
+      const settlement=acceptedLots.map(l=>{
+        const usefulDistance=Math.max(1,hexDistance(l.source??actualOrigin,vehicle.order!.destination));
+        // Legacy scalar stock has unknown age. Retain neutral time multiplier,
+        // use explicit legacy source fallback; history never claims a known age.
+        const elapsed=l.pickedUpAt===null?null:Math.max(0,this.state.elapsedSeconds-l.pickedUpAt);
+        const bonus=this.hasPlayerTech('waystation_network')&&(l.stationUsed||destTile?.building==='station')
+          ? SIM_CONFIG.WAYSTATION_PAYOUT_MULT:1;
+        const pay=cargoPayment(cargo,l.units,usefulDistance,elapsed??0,urgencyBonus,bonus,elapsed===null);
+        return {lotId:l.id,distance:usefulDistance,elapsed,retention:pay.retention,stationBonus:bonus,payout:pay.payout};
+      });
+      const payout=this.options.legacyPayout?legacyPayout:Math.round(settlement.reduce((sum,l)=>sum+l.payout,0));
+      this.state.cargoHistory.push({vehicleId:vehicle.id,destination:{...vehicle.order.destination},
+        deliveredAt:this.state.elapsedSeconds,lots:acceptedLots.map(l=>({...l,stationUsed:l.stationUsed||destTile?.building==='station'})),units,payout,
+        settlement:this.options.legacyPayout?undefined:settlement});
+      if(this.state.cargoHistory.length>SIM_CONFIG.MAX_CARGO_DELIVERY_HISTORY)this.state.cargoHistory.shift();
+      this.state.playerMoney = preciseMoney(this.state.playerMoney+payout);
+      vehicle.totalEarned = preciseMoney(vehicle.totalEarned+payout);
       vehicle.tripsCompleted += 1;
       this.state.metrics.totalDeliveries += 1;
       this.state.metrics.totalUnitsDelivered[cargo] += units;
-      this.state.metrics.totalRevenue += payout;
+      this.state.metrics.totalRevenue = preciseMoney(this.state.metrics.totalRevenue+payout);
 
       destCity.totalDeliveriesReceived += units;
       // Prototype destination-only contribution; outline 03 value/split are provisional.
@@ -975,13 +1058,15 @@ export class GameSimulation {
 
       this.pushEvent(
         'delivery',
-        `+$${payout} (${units} ${cargoDef.label})`,
+        `+$${payout.toFixed(0)} (${units} ${cargoDef.label})`,
         vehicle.order.destination,
         payout,
         { vehicleId: vehicle.id, cargo, units }
       );
     } else if (destTile) {
       // Staged at a relay station stockpile (bounded by verified freeSpace); paid when delivered to a city
+      const staged=this.stationLots(destTile,cargo);
+      staged.push(...acceptedLots.map(l=>({...l,stationUsed:true})));sortLots(staged);
       destTile.stockpile[cargo] += units;
       if (units === vehicle.cargoAmount) vehicle.tripsCompleted += 1;
       this.pushEvent(
@@ -1035,15 +1120,8 @@ export class GameSimulation {
     }
 
     // 2. Vehicle monthly upkeep
-    const cartUpkeepMult = this.hasPlayerTech('reinforced_axles')
-      ? SIM_CONFIG.REINFORCED_AXLES_CART_UPKEEP_MULT
-      : 1.0;
-    for (const v of this.state.vehicles) {
-      let upkeep = VEHICLE_DEFS[v.kind].upkeepPerMonth * SIM_CONFIG.UPKEEP_SCALE;
-      if (v.kind === 'horse_cart') upkeep *= cartUpkeepMult;
-      this.state.playerMoney = Math.max(0, this.state.playerMoney - upkeep);
-      v.totalUpkeepPaid += upkeep;
-      this.state.metrics.totalUpkeepSpent += upkeep;
+    for (const v of [...this.state.vehicles].sort((a,b)=>Number(a.id.slice(2))-Number(b.id.slice(2)))) {
+      this.chargeOperating(v,'upkeep',monthlyUpkeep(v.kind,this.state.playerTechsUnlocked));
     }
 
     // 3. City simulation

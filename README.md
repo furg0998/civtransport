@@ -4,12 +4,21 @@ Playable tech demo and design documentation for a transport-network management g
 
 ## Running the Tech Demo
 
+From a clean checkout, with Node.js 22+ and npm:
+
 ```bash
-npm install
-npm test          # Run headless Vitest economic & civ-growth scenario suite
-npm run dev       # Start interactive browser demo at http://localhost:5173
-npm run build     # Typecheck and build @civtransport/sim and @civtransport/web
+npm ci                 # Install from the committed workspace lockfile
+npm run dev            # Start interactive browser demo at http://localhost:5173
+npm run test:sim        # All focused headless simulation tests
+npm run test:regression # Road, route, vehicle and input regression subset
+npm test               # Entire simulation AND web test suite
+npm run typecheck       # Check both workspaces independently of the build
+npm run build           # Compile simulation and bundle the web app
+npm run verify          # Typecheck, full tests, then build (fails on first error)
 ```
+
+For fixed-seed screenshot/trace capture, optional browser checks and the
+reusable independent-review checklist, see [Regression and evidence guide](docs/evidence/README.md).
 
 ## Documents
 

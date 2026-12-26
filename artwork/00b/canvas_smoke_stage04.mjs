@@ -26,10 +26,10 @@ try{
     export {WorldCanvasRenderer} from './canvasRenderer.ts';
     export {hexToWorld} from './geometry.ts';
     export {vehicleDetails} from '../ui/vehicleDetails.ts';
-    export {GameSimulation,SIM_CONFIG,VEHICLE_DEFS} from '@civtransport/sim';
+    export {GameSimulation,SIM_CONFIG,VEHICLE_DEFS,preciseMoney} from '@civtransport/sim';
     export {A,B,FARM,RELAY,MID,HOUSE,ADJACENT_STATION,orderFixture,buy,order,until} from '../../../sim/tests/orderFixtures.ts';
   `,resolveDir:dir,sourcefile:'stage04-evidence.ts',loader:'ts'},outfile:bundle,bundle:true,format:'esm',platform:'node'});
-  const {WorldCanvasRenderer,hexToWorld,vehicleDetails,GameSimulation,SIM_CONFIG,VEHICLE_DEFS,A,B,FARM,RELAY,MID,HOUSE,ADJACENT_STATION,orderFixture,buy,order,until}=await import(pathToFileURL(bundle));
+  const {WorldCanvasRenderer,hexToWorld,vehicleDetails,GameSimulation,SIM_CONFIG,VEHICLE_DEFS,preciseMoney,A,B,FARM,RELAY,MID,HOUSE,ADJACENT_STATION,orderFixture,buy,order,until}=await import(pathToFileURL(bundle));
   const deliveries=s=>s.state.recentEvents.filter(e=>e.kind==='delivery');
   const summary=(s,vs)=>({time:s.state.elapsedSeconds,playerMoney:s.state.playerMoney,metrics:structuredClone(s.state.metrics),
     cities:s.state.cities.map(({id,name,totalDeliveriesReceived,foodDeliveredThisMonth,wealth})=>({id,name,totalDeliveriesReceived,foodDeliveredThisMonth,wealth})),
@@ -46,8 +46,8 @@ try{
   r.resize();r.camera={x:-55,y:-30,zoom:3.2};
   for(let i=0;i<100&&!r.tileArt.ready;i++)await new Promise(r=>setTimeout(r,30));
   assert(r.tileArt.ready&&r.transportArt.ready&&r.buildingArt.ready);
-  const render=async(name,selected=null)=>{
-    r.render(sim.state.elapsedSeconds,0,{...overlay,selectedVehicleId:selected});
+  const render=async(name,selected=null,showTransportBars=false)=>{
+    r.render(sim.state.elapsedSeconds,0,{...overlay,selectedVehicleId:selected,showTransportBars});
     assert.equal(r.stats.art.pixelTransporters,2);
     await writeFile(resolve(out,name+'.jpg'),canvas.toBuffer('image/jpeg',83));
   };
@@ -56,12 +56,13 @@ try{
   assert(food.cargoKind==='food'&&wood.cargoKind==='wood');
   assert.equal(sim.state.metrics.totalRevenue,0);
   await render('01-concurrent');
+  await render('05-transport-bars',null,true);
   await render('02-food-selected',food.id);
   await render('03-wood-selected',wood.id);
   until(sim,()=>food.tripsCompleted===1&&wood.tripsCompleted>=1);
   const completed=summary(sim,[food,wood]);assert(food.state==='idle'&&wood.order?.repeat);
-  assert.equal(completed.events.reduce((sum,e)=>sum+e.amount,0),sim.state.metrics.totalRevenue);
-  assert.equal(food.totalEarned+wood.totalEarned,sim.state.metrics.totalRevenue);
+  assert.equal(preciseMoney(completed.events.reduce((sum,e)=>sum+e.amount,0)),sim.state.metrics.totalRevenue);
+  assert.equal(preciseMoney(food.totalEarned+wood.totalEarned),sim.state.metrics.totalRevenue);
   await render('04-after-deliveries',wood.id);
 
   // Exact controlled fixture: real orders on reciprocal roads between two halls.

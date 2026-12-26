@@ -10,7 +10,12 @@
     "dev": "npm run dev --workspace=@civtransport/web",
     "build": "npm run build --workspace=@civtransport/sim && npm run build --workspace=@civtransport/web",
     "test": "npm run test --workspace=@civtransport/sim && npm run test --workspace=@civtransport/web",
-    "typecheck": "npm run typecheck --workspace=@civtransport/sim && npm run typecheck --workspace=@civtransport/web"
+    "typecheck": "npm run typecheck --workspace=@civtransport/sim && npm run typecheck --workspace=@civtransport/web",
+    "test:sim": "npm run test --workspace=@civtransport/sim",
+    "test:regression": "npm run test --workspace=@civtransport/sim -- tests/roadRoute.test.ts tests/terrainAccess.test.ts tests/independentOrders.test.ts tests/evidenceFixture.test.ts && npm run test --workspace=@civtransport/web -- tests/roadGeometry.test.ts tests/roadPlanner.test.ts tests/vehiclePose.test.ts tests/mapGestures.test.ts tests/vehicleDetails.test.ts",
+    "verify": "npm run typecheck && npm test && npm run build",
+    "evidence:canvas": "node scripts/capture-evidence.mjs canvas",
+    "evidence:browser": "node scripts/capture-evidence.mjs browser"
   },
   "devDependencies": {
     "typescript": "^5.7.3",

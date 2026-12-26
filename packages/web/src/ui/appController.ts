@@ -1,5 +1,8 @@
 import {
   CARGO_DEFS,
+  cargoTransitStatus,
+  monthlyUpkeep,
+  canVehicleEnterTile,
   DIRECTION_NAMES,
   mountainTopology,
   canAddRoadEdge,
@@ -30,6 +33,8 @@ import {
 } from '../renderer/canvasRenderer.js';
 import { SpriteViewerController } from './spriteViewer.js';
 import { RoadPlanner } from './roadPlanner.js';
+import { cargoWeightLabel, cargoWeightDescription, cargoWeightClass, WEIGHT_CLASSES, weightClassCapacities } from './cargoLabels.js';
+import { EconomicsDialog } from './economicsDialog.js';
 import { initialOrderDraft, vehicleDetails } from './vehicleDetails.js';
 import { MapGestures, transformCamera, type CameraTransform, type Point } from './mapGestures.js';
 
@@ -79,12 +84,15 @@ export class AppController {
   private tooltipEl: HTMLElement;
   private spriteViewerHostEl: HTMLElement;
   private mapControlsEl: HTMLElement;
+  private economics: EconomicsDialog;
   private spriteViewer: SpriteViewerController | null = null;
 
   private speed = 1;
   private paused = false;
   private mode: InteractionMode = 'inspect';
   private hoveredHex: HexCoord | null = null;
+  private hoveredVehicleId:string|null=null;
+  private showTransportBars=false;
   private selectedHex: HexCoord | null = null;
   private selectedVehicleId: string | null = null;
   private menuSubtab: 'main' | 'buy_vehicle' = 'main';
@@ -140,6 +148,7 @@ export class AppController {
     this.tooltipEl = this.root.querySelector('#hex-tooltip') as HTMLElement;
     this.spriteViewerHostEl = this.root.querySelector('#sprite-viewer-host') as HTMLElement;
 
+    this.economics = new EconomicsDialog(this.root,this.sim);
     this.renderer = new WorldCanvasRenderer(this.canvas, this.sim);
     this.renderer.resize();
     this.bindEvents();
@@ -178,7 +187,7 @@ export class AppController {
       this.renderHud();
       if (this.mode === 'build_road' && this.uiPointers.size === 0) this.renderModeBanner();
       if (this.uiPointers.size === 0) this.renderFleet();
-      if ((this.selectedHex || this.selectedVehicleId) && this.uiPointers.size === 0 && !this.menuEl.contains(activeEl)) {
+      if (!this.economics.open && (this.selectedHex || this.selectedVehicleId) && this.uiPointers.size === 0 && !this.menuEl.contains(activeEl)) {
         this.renderContextMenu();
       }
       if (this.showTechDrawer && !this.paused && this.uiPointers.size === 0 && !this.techEl.contains(activeEl)) {
@@ -210,6 +219,8 @@ export class AppController {
 
     return {
       hoveredHex: this.hoveredHex,
+      hoveredVehicleId:this.hoveredVehicleId,
+      showTransportBars:this.showTransportBars,
       selectedHex: this.selectedHex,
       selectedVehicleId: this.selectedVehicleId,
       roadDraft,
@@ -229,6 +240,7 @@ export class AppController {
     window.addEventListener('resize', () => this.renderer.resize());
 
     window.addEventListener('keydown', (e) => {
+      if(this.economics.open)return; // native dialog keyboard handling; preserve current map/order mode
       const k = e.key.toLowerCase();
       if (this.spriteViewer) {
         if (k === 'escape') {
@@ -303,6 +315,7 @@ export class AppController {
       if (e.pointerType !== 'mouse' || this.spriteViewer) return;
       const point = this.canvasPoint(e);
       this.hoveredHex = this.renderer.pickHexAtScreen(point.x, point.y);
+      this.hoveredVehicleId=this.renderer.pickVehicleAtScreen(point.x,point.y);
       this.renderTooltip(e.clientX, e.clientY);
     });
 
@@ -355,6 +368,7 @@ export class AppController {
 
   private clearHover(): void {
     this.hoveredHex = null;
+    this.hoveredVehicleId=null;
     this.tooltipEl.style.display = 'none';
   }
 
@@ -504,10 +518,12 @@ export class AppController {
       chip('⏱️', labelize(vehicle.state));
       chip(
         vehicle.cargoKind && vehicle.cargoAmount > 0 ? CARGO_ICONS[vehicle.cargoKind] : '📦',
-        vehicle.cargoKind && vehicle.cargoAmount > 0 ? `${vehicle.cargoAmount}` : 'Empty'
+        vehicle.cargoKind && vehicle.cargoAmount > 0 ? `${vehicle.cargoAmount} · ${cargoWeightClass(vehicle.cargoKind).icon} ${cargoWeightClass(vehicle.cargoKind).label}` : 'Empty'
       );
       chip('🔁', `${vehicle.tripsCompleted}`);
-      chip('💰', `$${vehicle.totalEarned}`);
+      chip('💰', `$${Math.round(vehicle.totalEarned)}`);
+      chip('⚡', `${Math.round(vehicle.stamina*100)}%${vehicle.recovering?' ↻':''}`);
+      if(vehicle.cargoAmount>0){const t=cargoTransitStatus(vehicle.cargoLots,this.sim.state.elapsedSeconds);chip('⏳',t.oldestSeconds===null?'Age unknown':`${Math.floor(t.oldestSeconds)}s · ${Math.round(t.retention!*100)}% value`);}
       if (vehicle.order) {
         hints.push(`${CARGO_ICONS[vehicle.order.cargo]} route — click to manage`);
       } else {
@@ -532,7 +548,7 @@ export class AppController {
         chip('🌾', `${city.foodLastSurplus >= 0 ? '+' : ''}${city.foodLastSurplus.toFixed(1)}/mo`);
         chip('💰', `${Math.round(city.wealth)}`);
         if (tile.building === 'city_hall') {
-          chip('✉️', `${Math.floor(tile.stockpile.mail)}`);
+          chip('✉️', `${Math.floor(tile.stockpile.mail)} · ${cargoWeightClass('mail').icon} Light`);
         }
         const proj = city.activeProject;
         if (proj) {
@@ -548,6 +564,7 @@ export class AppController {
           tile.building === 'farm' ? 'food' : tile.building === 'lumber_camp' ? 'wood' : 'stone';
         title = `${CARGO_ICONS[kind]} ${labelize(tile.building)}`;
         chip('⚙️', `+${tile.productionRate[kind]}/mo`);
+        chip(cargoWeightClass(kind).icon,cargoWeightClass(kind).label);
         chip('📦', `${Math.floor(tile.stockpile[kind])}/${SIM_CONFIG.MAX_TILE_STOCKPILE}`);
       } else {
         title = tile.building !== 'none' ? labelize(tile.building) : tDef.label;
@@ -650,6 +667,8 @@ export class AppController {
           <button class="hud-btn" data-action="tech"></button>
           <button class="hud-btn hud-more" data-action="more" aria-expanded="false" aria-controls="hud-extra">More</button>
           <div class="hud-extra" id="hud-extra">
+            <button class="hud-btn" data-action="economics">Economics</button>
+            <button class="hud-btn" data-action="transport-bars" title="Green: stamina; blue: recovering; gold/red: cargo value remaining" aria-pressed="false">⚡ ⏳ Bars</button>
             <button class="hud-btn" data-action="sprites" title="Inspect all 5 transporter sprites up close">
               Sprites
             </button>
@@ -683,6 +702,8 @@ export class AppController {
         this.renderHud();
         this.renderTechDrawer();
       });
+      this.hudEl.querySelector('[data-action="economics"]')?.addEventListener('click',()=>{this.keysPressed.clear();this.economics.show(this.selectedVehicleId);});
+      this.hudEl.querySelector('[data-action="transport-bars"]')?.addEventListener('click',()=>{this.showTransportBars=!this.showTransportBars;this.renderHud();});
       this.hudEl.querySelector('[data-action="sprites"]')?.addEventListener('click', () => {
         this.openSpriteViewer();
       });
@@ -731,6 +752,8 @@ export class AppController {
       if (techBtn.textContent !== label) techBtn.textContent = label;
     }
 
+    const barsBtn=this.hudEl.querySelector('[data-action="transport-bars"]');
+    barsBtn?.classList.toggle('active',this.showTransportBars);barsBtn?.setAttribute('aria-pressed',String(this.showTransportBars));
     const tipsBtn = this.hudEl.querySelector('[data-action="tooltips"]');
     if (tipsBtn) tipsBtn.classList.toggle('active', this.tooltipsEnabled);
   }
@@ -858,7 +881,7 @@ export class AppController {
     const worldPos = hexToWorld(tile.q, tile.r, tile.elevation);
     const screenPos = this.renderer.worldToScreen(worldPos.x, worldPos.y);
     const left = Math.min(window.innerWidth - 280, Math.max(12, screenPos.x + 56));
-    const top = Math.min(window.innerHeight - 320, Math.max(66, screenPos.y - 60));
+    const top = Math.max(66,Math.min(window.innerHeight - (this.menuSubtab==='buy_vehicle'?500:320), Math.max(66, screenPos.y - 60)));
 
     const terrainDef = TERRAIN_DEFS[tile.terrain];
     const city = this.sim.getCityAt(this.selectedHex);
@@ -877,6 +900,7 @@ export class AppController {
           <div class="stat-row"><span>Food Resilience</span><strong>${city.foodResilienceMonths.toFixed(1)} / ${city.foodResilienceCap} mo</strong></div>
           <div class="stat-row"><span>City Wealth</span><strong>${Math.round(city.wealth)}</strong></div>
           <div class="stat-row"><span>Project</span><strong>${projText}</strong></div>
+          ${tile.building==='city_hall'?`<div class="stat-row"><span>Produces</span><strong title="${cargoWeightDescription('mail')}">${cargoWeightLabel('mail')} · ${cargoWeightClass('mail').label}</strong></div><div class="stat-row"><span>Mail stock</span><strong>${Math.floor(tile.stockpile.mail)}</strong></div>`: ''}
         </div>
       `;
     } else if (tile.building === 'farm' || tile.building === 'lumber_camp' || tile.building === 'quarry') {
@@ -884,7 +908,7 @@ export class AppController {
         tile.building === 'farm' ? 'food' : tile.building === 'lumber_camp' ? 'wood' : 'stone';
       statsHtml = `
         <div class="tile-stats">
-          <div class="stat-row"><span>Produces</span><strong>${CARGO_DEFS[kind].label} (${tile.productionRate[kind]}/mo)</strong></div>
+          <div class="stat-row"><span>Produces</span><strong>${cargoWeightLabel(kind)} · ${cargoWeightClass(kind).label} (${tile.productionRate[kind]}/mo)</strong></div>
           <div class="stat-row"><span>Stockpile</span><strong>${Math.floor(tile.stockpile[kind])} / ${SIM_CONFIG.MAX_TILE_STOCKPILE}</strong></div>
         </div>
       `;
@@ -932,18 +956,22 @@ export class AppController {
       const cards = (Object.keys(VEHICLE_DEFS) as VehicleKind[])
         .map((k) => {
           const d = VEHICLE_DEFS[k];
-          const cap = this.sim.getVehicleCapacity(k);
-          const disabled = this.sim.state.playerMoney < d.cost ? 'disabled' : '';
+          const classes = weightClassCapacities(k,this.sim.state.playerTechsUnlocked,this.sim.options.neutralWeights);
+          const role = {runner:"Local courier",donkey:"Rough paths",horse:"Fast plains freight",horse_cart:"Bulk · dirt roads+",ox_cart:"Heavy bulk · cobble"}[k];
+          const annual = Math.round(monthlyUpkeep(k,this.sim.state.playerTechsUnlocked)*SIM_CONFIG.MONTHS_PER_YEAR);
+          const disabled = this.sim.state.playerMoney < d.cost || !canVehicleEnterTile(tile,k) ? 'disabled' : '';
           return `
             <button class="submenu-card" data-buy-vehicle="${k}" ${disabled}>
-              <span class="name">${d.label}</span>
-              <span class="meta">$${d.cost} • Cap ${cap} • Spd ${(d.speedHexPerSec * SIM_CONFIG.VEHICLE_SPEED_SCALE).toFixed(2)}</span>
+              <span class="purchase-heading"><span class="name">${VEHICLE_ICONS[k]} ${d.label}</span><strong>$${d.cost}</strong></span>
+              <span class="meta">${role} · $${annual}/yr upkeep</span>
+              <span class="weight-capacities">${classes.map(c=>`<span title="${c.label}: ${c.units} units" aria-label="${c.label}: ${c.units} units"><span class="weight-icon" aria-hidden="true">${c.icon}</span><strong>${c.units}</strong></span>`).join('')}</span>
             </button>
           `;
         })
         .join('');
       bodyHtml = `
-        <div class="submenu-grid">${cards}</div>
+        <div class="weight-legend" aria-label="Capacity by cargo weight class">${WEIGHT_CLASSES.map(c=>`<span><span class="weight-icon" aria-hidden="true">${c.icon}</span> ${c.label}</span>`).join('')}</div>
+        <div class="submenu-grid purchase-grid">${cards}</div>
         <button class="action-btn" style="margin-top:6px" data-ctx="back">← Back</button>
       `;
     } else {
@@ -1004,6 +1032,7 @@ export class AppController {
       if (el) {
         el.style.left = `${left}px`;
         el.style.top = `${top}px`;
+        el.style.setProperty('--menu-top',`${top}px`);
         return;
       }
     }
@@ -1011,7 +1040,7 @@ export class AppController {
     const previousScroll = this.menuEl.querySelector('.tile-menu')?.scrollTop ?? 0;
 
     this.menuEl.innerHTML = `
-      <div class="tile-menu" style="left:${left}px; top:${top}px">
+      <div class="tile-menu ${this.menuSubtab==='buy_vehicle'?'purchase-menu':''}" style="left:${left}px; top:${top}px; --menu-top:${top}px">
         <div class="tile-menu-header">
           <div>
             <div class="tile-menu-title">${title}</div>
@@ -1019,7 +1048,7 @@ export class AppController {
           </div>
           <button class="close-btn" data-ctx="close" aria-label="Close tile details">✕</button>
         </div>
-        ${statsHtml}
+        ${this.menuSubtab==='buy_vehicle'?'':statsHtml}
         ${bodyHtml}
       </div>
     `;
@@ -1109,7 +1138,7 @@ export class AppController {
         <div class="tile-menu-header">
           <div>
             <div class="tile-menu-title">${v.name}</div>
-            <div class="tile-menu-sub">State: ${details.state}</div>
+            <div class="tile-menu-sub">${details.state}${v.recovering?' · ↻ Recovering':''}</div>
           </div>
           <button class="close-btn" data-vctx="close" aria-label="Close transporter details">✕</button>
         </div>
@@ -1120,10 +1149,18 @@ export class AppController {
           <div class="stat-row"><span>Order</span><strong>${details.assignedCargo} · ${details.repeat}</strong></div>` : '<div class="stat-row"><span>Order</span><strong>No route assigned</strong></div>'}
           <div class="stat-row"><span>Cargo</span><strong>${details.cargo}</strong></div>
           ${details.loadedFrom ? `<div class="stat-row"><span>Loaded from</span><strong>${details.loadedFrom}</strong></div>` : ''}
-          <div class="stat-row"><span>Trips / Earned</span><strong>${details.trips} / $${details.earned}</strong></div>
+          <div class="stat-row"><span title="Stamina / speed">⚡ / ➜</span><strong>${details.stamina}% / ${details.speed} hex/s</strong></div>
+          ${details.transit?'<div class="stat-row"><span title="Oldest cargo transit time / value retained">⏳ / 💎</span><strong>'+details.transit+'</strong></div>':''}
+          <div class="stat-row"><span title="Trips / earned">🔁 / 💰</span><strong>${details.trips} / $${Math.round(details.earned)}</strong></div>
+          <div class="stat-row"><span>Upkeep / yr</span><strong>$${Math.round(monthlyUpkeep(v.kind,this.sim.state.playerTechsUnlocked)*SIM_CONFIG.MONTHS_PER_YEAR)}</strong></div>
+          <div class="stat-row"><span title="Running costs">− Costs</span><strong>$${Math.round(details.financials.assessed)}</strong></div>
+          <div class="stat-row"><span title="Operating profit">💰 Profit</span><strong>$${Math.round(details.financials.profit)}</strong></div>
+          ${details.financials.unpaid>0?`<div class="stat-row"><span>Unpaid costs (not debt)</span><strong>$${Math.round(details.financials.unpaid)}</strong></div>`:''}
+          <div class="stat-row"><span>Purchase (capital)</span><strong>$${Math.round(details.financials.purchase)}</strong></div>
           ${details.blockedReason ? `<div class="vehicle-blocked" role="status">${details.blockedReason}</div>` : ''}
         </div>
         <div class="context-actions">
+          <button class="action-btn" data-vctx="economics">Compare economics</button>
           <button class="action-btn" data-vctx="assign">
             <span>Assign Delivery Route</span>
             <span class="action-cost">Pick Origin → Dest</span>
@@ -1137,6 +1174,7 @@ export class AppController {
       this.selectedVehicleId = null;
       this.clearMenu();
     });
+    this.menuEl.querySelector('[data-vctx="economics"]')?.addEventListener('click',()=>{this.keysPressed.clear();this.economics.show(v.id);});
     this.menuEl.querySelector('[data-vctx="assign"]')?.addEventListener('click', () => {
       this.startOrderDraft(v);
     });
@@ -1190,10 +1228,11 @@ export class AppController {
         </div>
       `;
     } else if (this.mode === 'pick_destination') {
+      const selected=this.sim.state.vehicles.find(v=>v.id===this.selectedVehicleId);
       const cargoBtns = (['food', 'wood', 'stone', 'mail'] as ResourceKind[])
         .map(
           (c) =>
-            `<button class="hud-btn ${this.orderCargo === c ? 'active' : ''}" data-cargo="${c}">${CARGO_DEFS[c].label}</button>`
+            `<button class="hud-btn ${this.orderCargo === c ? 'active' : ''}" data-cargo="${c}" title="${cargoWeightDescription(c)}">${cargoWeightLabel(c)}${selected?' · '+this.sim.getCargoCapacity(selected.kind,c).units:''}</button>`
         )
         .join('');
       const repeatLabel = this.orderRepeat ? 'Repeat: On' : 'Repeat: One-time';
@@ -1279,7 +1318,8 @@ export class AppController {
       el.classList.toggle('selected', selected);
       el.setAttribute('aria-pressed', String(selected));
       const pill = el.querySelector('.cargo-pill')!;
-      const label = `${v.state === 'blocked' ? 'Blocked' : v.order ? CARGO_DEFS[v.order.cargo].label : 'Idle'} • $${v.totalEarned}`;
+      const cargo=v.cargoKind??v.order?.cargo;
+      const label = `${v.state === 'blocked' ? 'Blocked · ' : ''}${cargo ? v.cargoAmount+'/'+this.sim.getCargoCapacity(v.kind,cargo).units+' '+cargoWeightLabel(cargo) : 'Idle'} • $${Math.round(v.totalEarned)}`;
       if (pill.textContent !== label) pill.textContent = label;
     });
   }

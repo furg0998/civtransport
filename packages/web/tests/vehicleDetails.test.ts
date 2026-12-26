@@ -1,8 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { GameSimulation } from '@civtransport/sim';
+import {cargoWeightLabel,cargoWeightDescription,weightClassCapacities} from '../src/ui/cargoLabels.js';
 import { initialOrderDraft, vehicleDetails } from '../src/ui/vehicleDetails.js';
 
 describe('selected vehicle details',()=>{
+  it('shares readable weight icons and descriptions across cargo labels',()=>{
+    expect(['mail','food','wood','stone'].map(c=>cargoWeightLabel(c as 'mail'|'food'|'wood'|'stone'))).toEqual(['Mail 🪶','Food ⚖','Wood ⚖⚖','Stone ⚖⚖⚖']);
+    expect(weightClassCapacities('runner',[]).map(c=>c.units)).toEqual([6,4,2,2]);
+    expect(weightClassCapacities('horse',['pack_saddles']).map(c=>c.units)).toEqual([10,7,5,3]);
+    expect(cargoWeightDescription('stone')).toBe('Stone: very heavy, weight 4 per unit');
+  });
   it('reads only the selected vehicle, with repeat, cargo and human-readable locations',()=>{
     const sim=new GameSimulation(42);sim.state.playerMoney=10000;
     const hall={q:0,r:0},farm={q:-3,r:1},wood={q:-1,r:-3};
@@ -14,8 +21,8 @@ describe('selected vehicle details',()=>{
     sim.step(1.1);
     const ad=vehicleDetails(sim,a),bd=vehicleDetails(sim,b);
     expect(ad.origin).toMatch(/Farm/);expect(ad.destination).toMatch(/Alderbrook/);
-    expect(ad.repeat).toBe('One delivery');expect(ad.assignedCargo).toBe('Food');
-    expect(bd.repeat).toBe('Continuous');expect(bd.assignedCargo).toBe('Wood');
+    expect(ad.repeat).toBe('One delivery');expect(ad.assignedCargo).toBe('Food ⚖');
+    expect(bd.repeat).toBe('Continuous');expect(bd.assignedCargo).toBe('Wood ⚖⚖');
     expect(ad.cargo).toMatch(/Food/);expect(bd.cargo).toMatch(/Wood/);
     expect(initialOrderDraft(a)).toEqual({cargo:'food',repeat:false});
     expect(initialOrderDraft(b)).toEqual({cargo:'wood',repeat:true});

@@ -1,4 +1,6 @@
-import { CARGO_DEFS, type GameSimulation, type HexCoord, type Vehicle, type VehicleState } from '@civtransport/sim';
+import { cargoTransitStatus, operatingTotals, type GameSimulation, type HexCoord, type Vehicle, type VehicleState } from '@civtransport/sim';
+
+import {cargoWeightLabel} from './cargoLabels.js';
 
 const stateLabels: Record<VehicleState, string> = {
   idle: 'Idle', to_origin: 'Travelling to pickup', loading: 'Loading / waiting for cargo',
@@ -19,18 +21,24 @@ export function describeOrderLocation(sim: GameSimulation, coord: HexCoord): str
 /** Read-only contextual fields from the selected vehicle, never the global
  * draft. The signature includes repeat, blockage and actual cargo origin. */
 export function vehicleDetails(sim: GameSimulation, v: Vehicle) {
+  const cargoKind = v.cargoKind ?? v.order?.cargo;
+  const cap = cargoKind ? sim.getCargoCapacity(v.kind,cargoKind) : null;
+  const t=cargoTransitStatus(v.cargoLots,sim.state.elapsedSeconds);
   return {
+    transit:v.cargoAmount>0?(t.oldestSeconds===null?'Age unknown':`${Math.floor(t.oldestSeconds)}s / ${Math.round(t.retention!*100)}%`):null,
     id: v.id, name: v.name, state: stateLabels[v.state], blockedReason: v.blockedReason,
     origin: v.order ? describeOrderLocation(sim, v.order.origin) : null,
     destination: v.order ? describeOrderLocation(sim, v.order.destination) : null,
-    assignedCargo: v.order ? CARGO_DEFS[v.order.cargo].label : null,
+    assignedCargo: v.order ? cargoWeightLabel(v.order.cargo) : null,
     repeat: v.order ? (v.order.repeat ? 'Continuous' : 'One delivery') : null,
-    cargo: v.cargoKind && v.cargoAmount > 0
-      ? `${v.cargoAmount} / ${sim.getVehicleCapacity(v.kind)} ${CARGO_DEFS[v.cargoKind].label}`
-      : `Empty (capacity ${sim.getVehicleCapacity(v.kind)})`,
+    cargo: cargoKind && cap
+      ? `${v.cargoAmount} / ${cap.units} ${cargoWeightLabel(cargoKind)} · ${cap.weightLimited?'Weight limited':'Full capacity'}`
+      : `Empty (nominal space ${sim.getVehicleCapacity(v.kind)})`,
     loadedFrom: v.cargoAmount > 0 && v.cargoOrigin && v.order &&
       (v.cargoOrigin.q !== v.order.origin.q || v.cargoOrigin.r !== v.order.origin.r)
       ? describeOrderLocation(sim, v.cargoOrigin) : null,
+    financials: operatingTotals(v),
+    stamina: Math.round(v.stamina*100), speed: v.actualSpeed.toFixed(2),
     trips: v.tripsCompleted, earned: v.totalEarned,
   };
 }

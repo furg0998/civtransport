@@ -128,12 +128,12 @@ describe('Branch 2: Simulation Variables, Economy & Tech Tree Scenarios', () => 
     expect(assisted.state.playerMoney).toBeGreaterThan(1000);
   });
 
-  it('Scenario C: Transporter unit economics (Runner, Donkey, Horse, Horse & Cart) all pay back profitably', () => {
+  it('Scenario C: neutral-weight legacy comparison (Runner, Donkey, Horse, Horse & Cart) pays back profitably', () => {
     const kinds: VehicleKind[] = ['runner', 'donkey', 'horse', 'horse_cart'];
     const results: Record<string, { trips: number; revenue: number; net: number }> = {};
 
     for (const kind of kinds) {
-      const sim = new GameSimulation(42);
+      const sim = new GameSimulation(42,DEFAULT_MAP_RADIUS,{neutralWeights:true,legacyPayout:true});
       // Connect Capital (0,0) -> Farm (-3,1) over plains
       buildPath(sim, [
         { q: 0, r: 0 },

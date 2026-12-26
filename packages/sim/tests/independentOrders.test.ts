@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { CARGO_DEFS, SIM_CONFIG, VEHICLE_DEFS, edgeTraversalCost, hexEquals, directionBetween, oppositeDir, type ResourceKind, type VehicleKind } from '../src/index.js';
-import { A,B,FARM,WOOD,MID,HOUSE,RELAY,APPROACH,ADJACENT_STATION,orderFixture,buy,order,until } from './orderFixtures.js';
+import { A,B,FARM,WOOD,MID,HOUSE,RELAY,APPROACH,ADJACENT_STATION,orderFixture as fixture,buy,order,until } from './orderFixtures.js';
 
+const orderFixture=(surface:'trail'|'dirt'|'cobble'='dirt')=>fixture(surface,{legacyPayout:true});
 const events=(s:ReturnType<typeof orderFixture>)=>s.state.recentEvents.filter(e=>e.kind==='delivery');
 const proceeds=(cargo:ResourceKind,units:number,distance=1,bonus=1)=>Math.round(units*
   (CARGO_DEFS[cargo].basePayPerUnit+distance*CARGO_DEFS[cargo].distancePayPerUnitPerHex)*
@@ -30,8 +31,8 @@ describe('individual transporter orders and accounting',()=>{
     until(s,()=>food.tripsCompleted===1&&wood.tripsCompleted===1);
     expect(s.state.monthIndex).toBe(0);
     expect(food.state).toBe('idle');expect(food.pos).toEqual(A);expect(food.order).toBeNull();
-    expect(wood.order?.repeat).toBe(true);expect(['to_origin','loading']).toContain(wood.state);
-    expect(food.cargoAmount).toBe(0);expect(wood.cargoAmount).toBe(0);
+    expect(wood.order?.repeat).toBe(true);expect(['to_origin','loading','to_destination']).toContain(wood.state);
+    expect(food.cargoAmount).toBe(0);expect(wood.cargoAmount).toBe(wood.state==='to_destination'?wUnits:0);
     expect(food.totalEarned).toBe(proceeds('food',fUnits));expect(wood.totalEarned).toBe(proceeds('wood',wUnits));
     expect(s.state.playerMoney-before).toBe(food.totalEarned+wood.totalEarned);
     expect(s.state.metrics.totalRevenue).toBe(food.totalEarned+wood.totalEarned);
@@ -48,7 +49,7 @@ describe('individual transporter orders and accounting',()=>{
     const fSnapshot=structuredClone(food);
     until(s,()=>wood.tripsCompleted===2);
     // Monthly upkeep may change, but one-time order, load, payment and position must not.
-    expect({...food,totalUpkeepPaid:0}).toEqual({...fSnapshot,totalUpkeepPaid:0});
+    expect({...food,totalUpkeepPaid:0,operating:null}).toEqual({...fSnapshot,totalUpkeepPaid:0,operating:null});
     expect(s.state.metrics.totalDeliveries).toBe(3);
     expect(events(s).filter(e=>e.transport?.vehicleId===food.id)).toHaveLength(1);
   });
@@ -172,8 +173,8 @@ describe('mail sourcing, validation and payment',()=>{
     until(s,()=>v.tripsCompleted===1);
     expect(v.pos).toEqual(B);expect(v.totalEarned).toBe(proceeds('mail',snapshot.cargoAmount,2));
     expect(s.state.playerMoney-before).toBe(v.totalEarned);
-    expect(events(s)).toHaveLength(1);expect(events(s)[0].transport).toEqual({vehicleId:v.id,cargo:'mail',units:4});
-    expect(s.state.cities[1].totalDeliveriesReceived).toBe(4);expect(s.state.cities[0].totalDeliveriesReceived).toBe(0);
+    expect(events(s)).toHaveLength(1);expect(events(s)[0].transport).toEqual({vehicleId:v.id,cargo:'mail',units:snapshot.cargoAmount});
+    expect(s.state.cities[1].totalDeliveriesReceived).toBe(snapshot.cargoAmount);expect(s.state.cities[0].totalDeliveriesReceived).toBe(0);
   });
 });
 
@@ -184,8 +185,8 @@ describe('current fleet unit economics and access',()=>{
       const s=orderFixture(kind==='ox_cart'?'cobble':'dirt');
       // This fixture unlocks Pack Saddles for cobble access, but the ox's
       // capacity must still be its own unmodified 45 units.
-      const before=s.state.playerMoney,v=buy(s,kind,FARM),capacity=s.getVehicleCapacity(kind);
-      expect(capacity).toBe(VEHICLE_DEFS[kind].capacity);
+      const before=s.state.playerMoney,v=buy(s,kind,FARM),capacity=s.getCargoCapacity(kind,'food').units;
+      expect(s.getVehicleCapacity(kind)).toBe(VEHICLE_DEFS[kind].capacity);
       expect(before-s.state.playerMoney).toBe(VEHICLE_DEFS[kind].cost);
       order(s,v,FARM,A,'food');
       const cash=s.state.playerMoney;

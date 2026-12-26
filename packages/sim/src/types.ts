@@ -85,18 +85,60 @@ export interface VehicleOrder {
   repeat: boolean;
 }
 
+/** Live holder is determined by the containing vehicle or station inventory. */
+export interface CargoLot {
+  id: string;
+  parentId: string | null;
+  cargo: ResourceKind;
+  units: number;
+  source: HexCoord | null;
+  sourceCityId: string | null;
+  pickedUpAt: number | null;
+  stationUsed: boolean;
+  /** Older scalar station inventory has explicitly unknown provenance. */
+  legacyUnknown: boolean;
+}
+export interface CargoDelivery {
+  vehicleId: string;
+  destination: HexCoord;
+  deliveredAt: number;
+  lots: CargoLot[];
+  units: number;
+  payout: number;
+  /** Per-lot settlement calculation; legacy comparator records rounded total only. */
+  settlement?: {lotId:string;distance:number;elapsed:number|null;retention:number;stationBonus:number;payout:number}[];
+}
+
+export interface CostAccount {
+  rawAssessed: number;
+  assessed: number;
+  paid: number;
+  unpaid: number;
+}
+export interface VehicleOperatingCosts {
+  upkeep: CostAccount;
+  distance: CostAccount;
+  time: CostAccount;
+  physicalHexes: number;
+  seconds: number;
+}
+
 export interface Vehicle {
   id: string;
   kind: VehicleKind;
   name: string;
   pos: HexCoord;
   nextPos: HexCoord | null;
+  stamina: number; // normalized biological endurance; constant profiles stay full
+  recovering: boolean; // latched until fully rested
+  actualSpeed: number; // accepted logical hexes per simulation second
   edgeProgress: number; // 0..1 along current edge
   facingDir: number; // 0..5
   route: HexCoord[];
   routeIndex: number;
   cargoKind: ResourceKind | null;
   cargoAmount: number;
+  cargoLots: CargoLot[];
   cargoOrigin: HexCoord | null;
   order: VehicleOrder | null;
   state: VehicleState;
@@ -104,7 +146,8 @@ export interface Vehicle {
   stateTimer: number;
   tripsCompleted: number;
   totalEarned: number;
-  totalUpkeepPaid: number;
+  totalUpkeepPaid: number; // actual cash paid (not assessed obligation)
+  operating: VehicleOperatingCosts;
   purchaseCost: number;
 }
 
@@ -150,7 +193,11 @@ export interface EconomyMetrics {
   totalRevenue: number;
   totalInfrastructureSpent: number;
   totalVehicleSpent: number;
-  totalUpkeepSpent: number;
+  totalUpkeepSpent: number; // actual cash paid
+  totalOperatingAssessed: number;
+  totalOperatingPaid: number;
+  totalOperatingUnpaid: number;
+  totalResearchSpent: number;
 }
 
 export interface SimState {
@@ -170,4 +217,7 @@ export interface SimState {
   playerTechsUnlocked: PlayerTechId[];
   metrics: EconomyMetrics;
   recentEvents: SimEvent[];
+  stationCargoLots: Record<string,Partial<Record<ResourceKind,CargoLot[]>>>;
+  cargoHistory: CargoDelivery[];
+  nextCargoLotId: number;
 }

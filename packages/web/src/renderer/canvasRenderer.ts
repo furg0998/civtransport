@@ -1,5 +1,6 @@
 import {
   CITY_COLORS,
+  cargoTransitStatus,
   mountainTopology,
   oppositeDir,
   type BuildableRoadSurface,
@@ -59,6 +60,8 @@ export interface RenderOverlayState {
   hoveredHex: HexCoord | null;
   selectedHex: HexCoord | null;
   selectedVehicleId: string | null;
+  hoveredVehicleId?: string | null;
+  showTransportBars?: boolean;
   roadDraft: {
     path: readonly HexCoord[];
     quote: RoadRoutePreview;
@@ -366,6 +369,29 @@ export class WorldCanvasRenderer {
       }
       const wpos=pixelDrawn?pos!:drawVehicleSprite(ctx,v,timeSec,selected,pos,facing);
       this.vehicleScreenPositions.set(v.id,wpos);
+    }
+
+    // Screen-sized bars drawn after all sprites so following traffic cannot
+    // paint over them. No extra DOM or pathfinding work.
+    for(const v of this.sim.state.vehicles){
+      if(!overlay.showTransportBars && v.id!==overlay.hoveredVehicleId && v.id!==overlay.selectedVehicleId)continue;
+      const pos=this.vehicleScreenPositions.get(v.id);if(!pos)continue;
+      const zoom=this.camera.zoom,bounds=this.transportArt.ready?transportHitBounds(v.kind):getVehicleHitBounds(v.kind);
+      if(Math.abs(pos.x-this.camera.x)*zoom>rect.width/2+40||Math.abs(pos.y-this.camera.y)*zoom>rect.height/2+40)continue;
+      const width=32/zoom,height=4/zoom,x=pos.x-width/2;
+      let y=pos.y-bounds.top-9/zoom;
+      const bar=(value:number|null,color:string)=>{
+        ctx.fillStyle='#152329';ctx.fillRect(x-1/zoom,y-1/zoom,width+2/zoom,height+2/zoom);
+        ctx.fillStyle='#5a6468';ctx.fillRect(x,y,width,height);
+        if(value!==null){ctx.fillStyle=color;ctx.fillRect(x,y,width*Math.max(0,Math.min(1,value)),height);}
+        y-=7/zoom;
+      };
+      // Green stamina, cyan recovery; gold cargo value remaining (red when old).
+      bar(v.stamina,v.recovering?'#69c9ff':'#8de585');
+      if(v.cargoAmount>0){
+        const t=cargoTransitStatus(v.cargoLots,this.sim.state.elapsedSeconds);
+        bar(t.retention,t.retention!==null&&t.retention<.5?'#ff8a65':'#ffd76e');
+      }
     }
 
     this.stats.art = { ...this.tileArt.stats };

@@ -160,6 +160,7 @@ export const SIM_CONFIG = {
   PROSPERITY_PER_RESILIENCE: 12,
   PROSPERITY_PER_CIV_TECH: 25,
   MAX_RECENT_EVENTS: 40,
+  MAX_CARGO_DELIVERY_HISTORY: 1000,
 } as const;
 
 export interface RoadDef {
@@ -318,7 +319,7 @@ export const VEHICLE_DEFS: Record<VehicleKind, VehicleDef> = {
     label: 'Human Runner',
     cost: 35,
     speedHexPerSec: 1.35,
-    capacity: 4,
+    capacity: 6,
     upkeepPerMonth: 0.4,
     loadTimeSeconds: 0.6,
     needsWideRoadOnRough: false,
@@ -336,7 +337,7 @@ export const VEHICLE_DEFS: Record<VehicleKind, VehicleDef> = {
     loadTimeSeconds: 1.0,
     needsWideRoadOnRough: false,
     requiresCobblestone: false,
-    terrainSpeedMod: { hills: 0.95, mountain: 0.85, marsh: 0.8 },
+    terrainSpeedMod: { hills: 1.15, mountain: 1.15, marsh: 1.05 },
     summary: 'Sure-footed workhorse. Excels on steep quarry & forest paths.',
   },
   horse: {
@@ -344,13 +345,13 @@ export const VEHICLE_DEFS: Record<VehicleKind, VehicleDef> = {
     label: 'Pack Horse',
     cost: 130,
     speedHexPerSec: 1.8,
-    capacity: 12,
+    capacity: 8,
     upkeepPerMonth: 1.4,
     loadTimeSeconds: 0.9,
     needsWideRoadOnRough: false,
     requiresCobblestone: false,
-    terrainSpeedMod: { plains: 1.1, mountain: 0.65, marsh: 0.65 },
-    summary: 'Fast long-distance carrier on open plains and hills.',
+    terrainSpeedMod: { plains: 1.1, hills: 0.7, forest: 0.8, mountain: 0.5, marsh: 0.5 },
+    summary: 'Fast long-distance courier on open plains; less suited to rough terrain.',
   },
   horse_cart: {
     kind: 'horse_cart',
@@ -529,3 +530,35 @@ export const CITY_COLORS = [
 export function getTechDef(id: CivTechId | PlayerTechId): TechDefinition | undefined {
   return [...CIV_TECHS, ...PLAYER_TECHS].find((t) => t.id === id);
 }
+
+/** Experimental biological endurance and independent destination-terrain effort. */
+export const ENDURANCE_PROFILES: Record<VehicleKind,{peak:number;sustainable:number;endurance:number;recoverySeconds:number}> = {
+  runner:{peak:2,sustainable:.7,endurance:4,recoverySeconds:6},
+  donkey:{peak:1,sustainable:1,endurance:0,recoverySeconds:0},
+  horse:{peak:1.3,sustainable:.9,endurance:15,recoverySeconds:12},
+  horse_cart:{peak:1.15,sustainable:.85,endurance:20,recoverySeconds:15},
+  ox_cart:{peak:1,sustainable:1,endurance:0,recoverySeconds:0},
+};
+export const TERRAIN_FATIGUE: Record<TerrainType,number> = {
+  plains:1, forest:1.25, hills:2, mountain:3, marsh:2.5, river:1,
+};
+
+/** Abstract cargo weight units; independent of stamina and station storage. */
+// Minimum loaded fatigue relative to a full weight budget (experimental).
+export const MIN_LOADED_FATIGUE_MULTIPLIER = .25;
+export const CARGO_WEIGHTS: Record<ResourceKind,number> = {mail:1,food:2,wood:3,stone:4};
+export const VEHICLE_WEIGHT_LIMITS: Record<VehicleKind,number> = {runner:8,donkey:20,horse:12,horse_cart:84,ox_cart:180};
+
+/** Experimental payment retention profiles in simulation seconds. */
+export const CARGO_TIME_PROFILES: Record<ResourceKind,{grace:number;halfLife:number;floor:number}> = {
+  mail:{grace:6,halfLife:12,floor:.05},
+  food:{grace:12,halfLife:24,floor:.10},
+  wood:{grace:36,halfLife:120,floor:.70},
+  stone:{grace:60,halfLife:240,floor:.85},
+};
+
+/** Optional additional expenses; default zero preserves monthly upkeep balance. */
+export const EXTRA_OPERATING_COSTS: Record<VehicleKind,{perHex:number;perSecond:number}> = {
+  runner:{perHex:0,perSecond:0},donkey:{perHex:0,perSecond:0},horse:{perHex:0,perSecond:0},
+  horse_cart:{perHex:0,perSecond:0},ox_cart:{perHex:0,perSecond:0},
+};

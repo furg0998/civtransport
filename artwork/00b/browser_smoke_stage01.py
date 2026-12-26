@@ -11,7 +11,7 @@ from pathlib import Path
 from urllib.parse import urlparse
 from playwright.async_api import async_playwright
 
-OUT=Path('docs/evidence/stage-01')
+OUT=Path(os.environ.get('CIV_STAGE01_BROWSER_OUT', 'docs/evidence/stage-01'))
 DIST=Path('packages/web/dist')
 SETUP="""() => {
   const c=__civ,s=c.sim;
