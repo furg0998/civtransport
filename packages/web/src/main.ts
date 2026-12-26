@@ -17,7 +17,7 @@ if (isSpriteViewer) {
   }
   requestAnimationFrame(frame);
 } else {
-  const sim = new GameSimulation(42);
+  const sim = new GameSimulation(42,undefined,{coastal:params.get('coastal')==='1',geography:params.get('geography')==='legacy'?'legacy':'waterways'});
   const controller = new AppController(root, sim);
   if (params.get('debug') === '1') {
     // Opt-in hook for evidence capture / perf checks (camera control, culling stats)

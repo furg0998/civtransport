@@ -17,6 +17,7 @@ import {
   TERRAIN_DEFS,
   VEHICLE_DEFS,
   type BargeStop,
+  type LoadingPolicy,
   type BuildableRoadSurface,
   type HexCoord,
   type PlayerTechId,
@@ -92,6 +93,7 @@ export class AppController {
   private bargeCargo:ResourceKind[]=['food','wood','stone'];
   private bargeStops:BargeStop[]=[];
   private orderFinalCity:HexCoord|undefined;
+  private orderLoading:LoadingPolicy={mode:'available',percent:75,timeoutSeconds:24};
   private speed = 1;
   private paused = false;
   private mode: InteractionMode = 'inspect';
@@ -429,7 +431,7 @@ export class AppController {
         destination: clickedHex,
         cargo: this.orderCargo,
         repeat: this.orderRepeat,
-        finalCity:this.orderFinalCity,
+        finalCity:this.orderFinalCity,loading:this.orderLoading,
       });
       if (res.ok) {
         const v = this.sim.state.vehicles.find(v => v.id === this.selectedVehicleId);
@@ -901,6 +903,7 @@ export class AppController {
     const top = Math.max(66,Math.min(window.innerHeight - (this.menuSubtab==='buy_vehicle'?500:320), Math.max(66, screenPos.y - 60)));
 
     const terrainDef = TERRAIN_DEFS[tile.terrain];
+    const terrainName=tile.water?.kind==='lake'?'Freshwater Lake':tile.water?.kind==='sea'?'Sea':tile.water?.kind==='shore'?terrainDef.label+' Shore':terrainDef.label;
     const city = this.sim.getCityAt(this.selectedHex);
     const hasRoadOrBuilding = tile.roadMask > 0 || tile.building !== 'none';
 
@@ -946,7 +949,7 @@ export class AppController {
           <div class="stat-row"><span>Available edges</span><strong>${topology.access.filter(d=>canAddRoadEdge(tile,d)&&!(tile.roadMask&(1<<d))).map(d=>DIRECTION_NAMES[d]).join(', ')||'None'}</strong></div>`:'';
       statsHtml = `
         <div class="tile-stats">
-          <div class="stat-row"><span>Terrain</span><strong>${terrainDef.label}</strong></div>
+          <div class="stat-row"><span>Terrain</span><strong>${terrainName}</strong></div>
           <div class="stat-row"><span>Road</span><strong>${surfaceLabel}</strong></div>
           <div class="stat-row"><span>Allowed Roads</span><strong>${allowedLabels}</strong></div>
           ${passHtml}
@@ -1043,7 +1046,7 @@ export class AppController {
       ? `${city.name} (${tile.building.replace('_', ' ')})`
       : tile.building !== 'none'
         ? tile.building.replace('_', ' ').replace(/\b\w/g, (c) => c.toUpperCase())
-        : terrainDef.label;
+        : terrainName;
 
     // Rebuild only when the rendered content changes; otherwise just keep the
     // panel anchored to the hex. Rebuilding the DOM on every refresh replays
@@ -1131,6 +1134,7 @@ export class AppController {
 
   private startOrderDraft(v: Vehicle): void {
     this.orderFinalCity=v.bargeOrder?.finalCity??v.order?.finalCity;
+    this.orderLoading={mode:'available',percent:75,timeoutSeconds:24,...(v.bargeOrder?.loading??v.order?.loading)};
     if(v.kind==='barge'){
       this.mode='barge_order';this.bargeStops=v.bargeOrder?.stops.map(s=>({wharf:{...s.wharf},load:[...s.load],unload:[...s.unload]}))??[];
       this.orderRepeat=v.bargeOrder?.repeat??true;this.refreshUI();return;
@@ -1210,6 +1214,9 @@ export class AppController {
     });
   }
 
+  private loadingControl():string {
+    return `<label>Loading <select data-loading-mode>${(['available','full','percent'] as const).map(m=>`<option value="${m}" ${this.orderLoading.mode===m?'selected':''}>${m==='available'?'Depart with available':m==='full'?'Wait until full':'Wait for percentage'}</option>`).join('')}</select></label>${this.orderLoading.mode==='percent'?`<label>Target % <input data-loading-percent type="number" min="1" max="100" value="${this.orderLoading.percent??75}"></label>`:''}${this.orderLoading.mode!=='available'?`<label>Max wait (s) <input data-loading-timeout type="number" min="1" max="600" value="${this.orderLoading.timeoutSeconds??24}"></label>`:''}`;
+  }
   private mailFinalCityControl():string {
     return `<label>Mail relay final city <select data-mail-final><option value="">Direct delivery / no Mail relay</option>${this.sim.state.cities.map(c=>`<option value="${c.id}" ${this.orderFinalCity?.q===c.center.q&&this.orderFinalCity?.r===c.center.r?'selected':''}>${c.name}</option>`).join('')}</select></label>`;
   }
@@ -1257,7 +1264,7 @@ export class AppController {
       const cargos=['food','wood','stone','mail'] as ResourceKind[];
       this.bannerEl.innerHTML=`<div class="mode-banner road-banner"><div class="road-banner-row"><strong>Barge route · select wharves on map</strong><button class="hud-btn" data-repeat="toggle">${this.orderRepeat?'Repeat':'One trip'}</button><button class="hud-btn" data-barge-undo>Remove last</button><button class="hud-btn primary" data-barge-confirm ${this.bargeStops.length<2?'disabled':''}>Assign route</button><button class="hud-btn" data-banner="done">Cancel</button></div>
       <div class="barge-stops">${this.bargeStops.map((s,i)=>`<div class="barge-stop"><strong>${i+1}. Wharf (${s.wharf.q}, ${s.wharf.r})</strong><div>Load ${cargos.map(c=>`<button class="hud-btn ${s.load.includes(c)?'active':''}" data-barge-cargo="${i}:load:${c}">${cargoWeightLabel(c)}</button>`).join('')}</div><div>Unload ${cargos.map(c=>`<button class="hud-btn ${s.unload.includes(c)?'active':''}" data-barge-cargo="${i}:unload:${c}">${cargoWeightLabel(c)}</button>`).join('')}</div></div>`).join('')}</div>
-      ${this.mailFinalCityControl()}</div>`;
+      ${this.mailFinalCityControl()}${this.loadingControl()}</div>`;
       this.bannerEl.querySelectorAll<HTMLElement>('[data-barge-cargo]').forEach(btn=>btn.addEventListener('click',()=>{
         const [i,action,c]=btn.dataset.bargeCargo!.split(':');const stop=this.bargeStops[Number(i)],cargo=c as ResourceKind,key=action as 'load'|'unload';
         const opposite=key==='load'?'unload':'load';
@@ -1267,7 +1274,7 @@ export class AppController {
       }));
       this.bannerEl.querySelector('[data-barge-undo]')?.addEventListener('click',()=>{this.bargeStops.pop();this.renderModeBanner();});
       this.bannerEl.querySelector('[data-barge-confirm]')?.addEventListener('click',()=>{
-        const result=this.sim.assignBargeOrder(this.selectedVehicleId!,{stops:this.bargeStops,repeat:this.orderRepeat,finalCity:this.orderFinalCity});
+        const result=this.sim.assignBargeOrder(this.selectedVehicleId!,{stops:this.bargeStops,repeat:this.orderRepeat,finalCity:this.orderFinalCity,loading:this.orderLoading});
         this.showToast(result.ok?'Barge route assigned':result.reason??'Cannot assign');if(result.ok)this.cancelMode();else this.refreshUI();
       });
     } else if (this.mode === 'pick_origin') {
@@ -1291,7 +1298,7 @@ export class AppController {
           <span>Step 2/2: Pick cargo, then tap or click the destination tile</span>
           <div class="order-banner-actions">
             ${cargoBtns}
-            ${this.orderCargo==='mail'?this.mailFinalCityControl():''}
+            ${this.orderCargo==='mail'?this.mailFinalCityControl():''}${this.loadingControl()}
             <button class="hud-btn ${this.orderRepeat ? 'active' : ''}" data-repeat="toggle">${repeatLabel}</button>
             <button class="hud-btn" data-banner="done">Cancel</button>
           </div>
@@ -1299,6 +1306,9 @@ export class AppController {
       `;
     }
 
+    this.bannerEl.querySelector<HTMLSelectElement>('[data-loading-mode]')?.addEventListener('change',e=>{this.orderLoading.mode=(e.currentTarget as HTMLSelectElement).value as LoadingPolicy['mode'];this.renderModeBanner();});
+    this.bannerEl.querySelector<HTMLInputElement>('[data-loading-percent]')?.addEventListener('change',e=>{this.orderLoading.percent=Math.min(100,Math.max(1,Number((e.currentTarget as HTMLInputElement).value)||75));});
+    this.bannerEl.querySelector<HTMLInputElement>('[data-loading-timeout]')?.addEventListener('change',e=>{this.orderLoading.timeoutSeconds=Math.min(600,Math.max(1,Number((e.currentTarget as HTMLInputElement).value)||24));});
     this.bannerEl.querySelector<HTMLSelectElement>('[data-mail-final]')?.addEventListener('change',e=>{
       const value=(e.currentTarget as HTMLSelectElement).value;
       this.orderFinalCity=this.sim.state.cities.find(c=>c.id===value)?.center;this.renderModeBanner();

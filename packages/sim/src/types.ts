@@ -88,7 +88,9 @@ export interface City {
   settlerProgress: number; // 0..100, founds new city at 100
 }
 
+export interface LoadingPolicy { mode:'available'|'full'|'percent'; percent?:number; timeoutSeconds?:number }
 export interface VehicleOrder {
+  loading?:LoadingPolicy;
   origin: HexCoord;
   destination: HexCoord;
   cargo: ResourceKind;
@@ -141,10 +143,11 @@ export interface BargeStop {
   load: ResourceKind[];
   unload: ResourceKind[];
 }
-export interface BargeOrder { stops: BargeStop[]; repeat:boolean; finalCity?:HexCoord }
+export interface BargeOrder { stops: BargeStop[]; repeat:boolean; finalCity?:HexCoord; loading?:LoadingPolicy }
 export interface Vehicle {
   bargeOrder?: BargeOrder;
   bargeStopIndex?: number;
+  loadingStartedAt?:number;
   id: string;
   kind: VehicleKind;
   name: string;

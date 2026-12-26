@@ -157,3 +157,71 @@ describe('07f ordered road/water/road chain and destination-bound Mail',()=>{
     expect(s.state.metrics.totalUnitsDelivered).toMatchObject({food:10,wood:6,mail:4});
   });
 });
+import {shouldDepart,estimateWaterwayTrip,companyFinancials} from '../src/index.js';
+describe('07g loading and economics',()=>{
+  it('supports full/percentage/default and timeout without departing empty',()=>{
+    const {s,farm,W1}=relayFixture();
+    s.getTile(farm)!.stockpile.food=3;
+    const v=s.buyVehicle('donkey',farm).vehicle!;
+    expect(s.assignOrder(v.id,{origin:farm,destination:W1,cargo:'food',repeat:false,loading:{mode:'full',timeoutSeconds:4}}).ok).toBe(true);
+    s.step(2);expect(v.state).toBe('loading');expect(v.cargoAmount).toBe(3);
+    s.step(5);expect(v.state).not.toBe('loading');waitIdle(s,v);expect(s.getTile(W1)!.stockpile.food).toBe(3);
+    const l=[newCargoLot(s.state,'stone',50,farm,null,0,false)];
+    expect(shouldDepart({mode:'full'},'barge',l,['stone','food'],0)).toBe(true);
+    expect(shouldDepart({mode:'percent',percent:75},'barge',[{...l[0],units:38}],['stone'],0)).toBe(true);
+    expect(shouldDepart({mode:'full',timeoutSeconds:2},'barge',[],['stone'],10)).toBe(false);
+    expect(shouldDepart(undefined,'barge',[{...l[0],units:1}],['stone'],0)).toBe(true);
+  });
+  it('estimates mixed directional water costs and exposes negative economics',()=>{
+    for(const d of [2,10,25]){
+      const down=estimateWaterwayTrip({distance:d,direction:'downstream',cargos:[{cargo:'food',units:20},{cargo:'stone',units:40}]})!;
+      const up=estimateWaterwayTrip({distance:d,direction:'upstream',cargos:[{cargo:'food',units:20},{cargo:'stone',units:40}]})!;
+      expect(down.units).toBe(60);expect(down.weight).toBe(200);
+      expect(down.outboundSeconds).toBeLessThan(up.outboundSeconds);
+      expect(down.capital).toBe(700);expect(down.profit).toBe(down.revenue-down.costs);
+    }
+    const loss=estimateWaterwayTrip({distance:25,direction:'upstream',cargos:[{cargo:'mail',supplyPerMonth:1}],feederCosts:100,feederCapital:400})!;
+    expect(loss.profit).toBeLessThan(0);expect(loss.paybackMonths).toBeNull();
+  });
+  it('preserves new-map freshwater city eligibility over 120 months',()=>{
+    for(const seed of [42,43,44]){
+      const sim=new GameSimulation(seed);sim.step(120*12);
+      for(const city of sim.state.cities)expect(nearFreshwater(sim.state.tiles,city.center)).toBe(true);
+      expect(companyFinancials(sim.state).netCashChange).toBe(0);
+    }
+  });
+});
+import {isRoadMaskAllowed,isRoadMaskComplete} from '../src/index.js';
+describe('additional water acceptance fixtures',()=>{
+  it('checks every rotated straight and bent bank sector and full-water tiles',()=>{
+    for(let rot=0;rot<6;rot++)for(const separation of [2,3,4]){
+      const d=(x:number)=>(x+rot)%6;
+      const tile=makeTile({q:0,r:0});tile.terrain='river';
+      tile.water={kind:'river',mask:(1<<d(0))|(1<<d(separation)),freshwater:true};
+      expect(isRoadMaskComplete(tile,(1<<d(1))|(1<<d(5)))).toBe(true);
+      expect(isRoadMaskComplete(tile,1<<d(1))).toBe(false);
+      expect(isRoadMaskAllowed(tile,(1<<d(0))|(1<<d(5)))).toBe(false);
+      expect(isRoadMaskAllowed(tile,(1<<d(1))|(1<<d(5))|(1<<d(0)))).toBe(false);
+      if(separation>=3)expect(isRoadMaskAllowed(tile,(1<<d(1))|(1<<d(2)))).toBe(false);
+    }
+    for(const kind of ['lake','sea'] as const){
+      const t=makeTile({q:0,r:0});t.water={kind,mask:63,freshwater:kind==='lake'};expect(isRoadMaskAllowed(t,1)).toBe(false);
+    }
+  });
+  it('partially unloads shared wharf storage, retries safely and preserves load',()=>{
+    const {s,farm,W1,W2,W3,B}=relayFixture();
+    const source=s.getTile(W1)!,dest=s.getTile(W3)!;
+    source.stockpile.food=20;source.stockpile.wood=20;
+    s.state.stationCargoLots[hexKey(source)]={food:[newCargoLot(s.state,'food',20,farm,null,0,false)],wood:[newCargoLot(s.state,'wood',20,{q:2,r:2},null,0,false)]};
+    dest.stockpile.stone=110;s.state.stationCargoLots[hexKey(dest)]={stone:[newCargoLot(s.state,'stone',110,{q:3,r:2},null,0,false)]};
+    const v=s.buyVehicle('barge',W1).vehicle!;
+    expect(s.assignBargeOrder(v.id,{stops:[{wharf:W1,load:['food','wood'],unload:[]},{wharf:W3,load:[],unload:['food','wood']}],repeat:false}).ok).toBe(true);
+    for(let i=0;i<3000&&v.blockedReason!=='Wharf storage full';i++)s.step(.1);
+    expect(v.blockedReason).toBe('Wharf storage full');expect(v.cargoAmount).toBe(30);
+    expect(Object.values(dest.stockpile).reduce((n,x)=>n+x,0)).toBe(120);
+    const feeder=s.buyVehicle('horse_cart',W3).vehicle!;
+    expect(s.assignOrder(feeder.id,{origin:W3,destination:B,cargo:'stone',repeat:true}).ok).toBe(true);
+    waitIdle(s,v);expect(v.cargoAmount).toBe(0);expect(dest.stockpile.food+dest.stockpile.wood).toBe(40);
+    expect(s.state.metrics.totalUnitsDelivered.food).toBe(0);expect(s.state.metrics.totalUnitsDelivered.wood).toBe(0);
+  });
+});

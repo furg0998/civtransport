@@ -13,10 +13,10 @@ export function drawWaterGeometry(ctx:CanvasRenderingContext2D,tile:HexTile) {
   if(w.kind==='river'){
     for(const d of listEdges(w.mask)){
       const e=hexEdgeMidpoint(base.x,base.y,d);
-      ctx.lineCap='round';ctx.strokeStyle=colors[0];ctx.lineWidth=17;ctx.beginPath();ctx.moveTo(base.x,base.y);ctx.lineTo(e.x,e.y);ctx.stroke();
+      ctx.lineCap='butt';ctx.strokeStyle=colors[0];ctx.lineWidth=17;ctx.beginPath();ctx.moveTo(base.x,base.y);ctx.lineTo(e.x,e.y);ctx.stroke();
       ctx.strokeStyle=colors[1];ctx.lineWidth=11;ctx.stroke();
     }
-    ctx.fillStyle=colors[1];ctx.fillRect(Math.round(base.x-5),Math.round(base.y-4),10,8);
+    ctx.fillStyle=colors[1];ctx.beginPath();ctx.arc(base.x,base.y,5.5,0,2*Math.PI);ctx.fill();
   }else if(w.kind==='shore'){
     const corners=hexCorners(p.x,p.y);
     for(const d of listEdges(w.mask)){

@@ -2,15 +2,17 @@ import { directionBetween, hexKey, hexNeighbor, oppositeDir,type HexCoord } from
 import { navigableWater } from './hydrology.js';
 import type { HexTile } from './types.js';
 
+export const CURRENT_MULTIPLIERS={downstream:1.2,upstream:.8,calm:1} as const;
+
 /** No land/sea shortcuts: both channel endpoints must explicitly connect. */
 export function waterSpeedMultiplier(a:HexTile,b:HexTile):number|null {
   if(!navigableWater(a)||!navigableWater(b))return null;
   const d=directionBetween(a,b);if(d<0)return null;
   const aw=a.water!,bw=b.water!;
   if(!(aw.mask&(1<<d))||!(bw.mask&(1<<oppositeDir(d))))return null;
-  if(aw.downstream===d)return 1.2;
-  if(bw.downstream===oppositeDir(d))return .8;
-  return 1;
+  if(aw.downstream===d)return CURRENT_MULTIPLIERS.downstream;
+  if(bw.downstream===oppositeDir(d))return CURRENT_MULTIPLIERS.upstream;
+  return CURRENT_MULTIPLIERS.calm;
 }
 export interface WaterRoute {path:HexCoord[];cost:number}
 /** Time-optimal Dijkstra (A* with zero heuristic). One edge is one logical hex.

@@ -282,7 +282,7 @@ export class WorldCanvasRenderer {
     } else if (overlay.selectedVehicleId) {
       const v = this.sim.state.vehicles.find((x) => x.id === overlay.selectedVehicleId);
       if (v && v.route.length >= 2) {
-        this.drawRouteHighlight(ctx, v.route, 'rgba(130, 224, 255, 0.85)');
+        this.drawRouteHighlight(ctx, v.route, 'rgba(130, 224, 255, 0.85)',v.kind==='barge');
       }
     }
 
@@ -607,7 +607,7 @@ export class WorldCanvasRenderer {
   private drawRouteHighlight(
     ctx: CanvasRenderingContext2D,
     route: HexCoord[],
-    color: string
+    color: string, water=false
   ): void {
     ctx.save();
     ctx.strokeStyle = color;
@@ -621,7 +621,7 @@ export class WorldCanvasRenderer {
       const a=this.sim.getTile(route[i-1]), b=this.sim.getTile(route[i]);
       const dir=directionBetween(route[i-1],route[i]);
       if(!a||!b||dir<0){connected=false;continue;}
-      const path=this.tileArt.edgePath(a,b,dir,this.sim.state.tiles);
+      const path=water?[hexToWorld(a.q,a.r,a.elevation),hexToWorld(b.q,b.r,b.elevation)]:this.tileArt.edgePath(a,b,dir,this.sim.state.tiles);
       path.forEach((p,j)=>j||connected?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));
       connected=true;
     }
