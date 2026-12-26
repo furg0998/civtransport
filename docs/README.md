@@ -14,6 +14,8 @@ Logical documentation for each exploration branch of the initial tech demo, desi
 ## Planned design and development
 
 - [Transport endurance, cargo timing and profitability](../outlines/05_transport_endurance_and_delivery_economics.md)
+- [Waterways, exploration and settlement design](../outlines/06_waterways_and_exploration.md)
+- [Longer-term development roadmap](../outlines/07_development_roadmap.md)
 - [Incremental Devin prompts and tracker](prompts/README.md)
 
 ## Quickstart

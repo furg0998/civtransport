@@ -135,3 +135,7 @@ player-owned industries remains unresolved.
 ## 10. Delivery revenue versus civilisation benefit (2026-12-24)
 
 See [Transport endurance, cargo timing and profitability](05_transport_endurance_and_delivery_economics.md) for the new cargo-specific distance/time payout direction, persistent lot history and operating-profit model. Revenue is earned only on final city acceptance; station staging preserves age and origin but generates neither player payment nor city contribution. For the first experiment, accepted cargo quantities still have their existing city wealth, food and construction effects independently of the time-based player payout. Spoilage and exact civilisation wealth rates/splits remain undecided. City autonomy, food-resilience rules and construction timing are unchanged.
+
+## 10. Freshwater, discovery and founding extension (2026-12-26)
+
+The [owner-directed waterways/exploration design](06_waterways_and_exploration.md) makes freshwater within two hexes a hard early-era city-centre requirement, rather than merely a location score. Independent cities send adventurer groups of five temporary residents and settlers of ten who become the new population on physical founding; no player-directed city growth or population creation from nothing. The 08a–08d prompts introduce persistent fog-of-war, endurance-limited expeditions, settlement lifecycle and validation. No gameplay implementation implied by this update.

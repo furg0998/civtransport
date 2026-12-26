@@ -1,0 +1,19 @@
+# Prompt 07c — Water connectivity, river currents and animation
+
+## Read first
+Read [waterways/exploration design](../../outlines/06_waterways_and_exploration.md), [longer-term roadmap](../../outlines/07_development_roadmap.md), [tracker](TRACKER.md), [shared rules](README.md), [evidence guide](../evidence/README.md), relevant existing source/technical docs and accepted stage reports (especially final 06 role-balance refinements). Prerequisite: 07b accepted. Only begin when this is the single NEXT (or your recorded IN_PROGRESS) row. Keep existing mechanics except the explicit scope; do not implement the next stage. Explain any conflicts first. Config defaults in the design are provisional experiments.
+
+## Scope
+Introduce a deterministic water traversal graph independent of the land graph, reusing general A* utilities only where safe. Use 07a channel edges, lake connectivity and explicit shore access candidates. Barge-compatible graph is river/lake only, no sea shortcuts. For each traversal use the same still-water base speed ×1.20 downstream / ×0.80 upstream / ×1.00 in still water; time cost = path length / effective speed. Validate on a test craft or isolated route harness; actual purchasable barge later. Cache routes by water graph revision and traversal profile. Animate pixel ripples downstream using the same flow data at bends, junctions and mouths; lake/sea visual motion can be ambient, not river current. Cache shared animation frames/visible rendering; no particle emitter per tile. Preserve grade/bridge land movement and existing art.
+
+## Acceptance criteria
+- [ ] Known fixture with upstream/downstream/lake equal-length segments yields 1.2, .8, 1.0 speed multipliers to fixed-step tolerance; for base speed v time ratios are exactly 1/1.2, 1/.8 and 1 (not ±20% travel time). Reverse routes and confluence transitions remain legal and physically continuous.
+- [ ] Disconnected waterways, adjacent-but-unconnected rivers, dry land and sea are not traversable by the barge profile; legal river bridge does not block water route or connect land and water graphs. A* picks minimum time on directed test graph (compare independent shortest-path reference), deterministic tie-break, no arbitrary routing penalties to payable distance.
+- [ ] Trace routing/replanning on network topology change only, no per-frame route search; report cache invalidation and fixed-step progress. Land travel and road costs unchanged in legacy fixture.
+- [ ] Actual consecutive-frame captures or short runtime recording show ripple movement in the correct direction on two branches, confluence and outlet; lake has no directional speed implication; screenshot alone is insufficient evidence of animation.
+- [ ] Run 00b overview protocol and pan/zoom if runnable; compare static and animated water render time on same device/map, report mean/p95 FPS/frame time and vehicle count; 30 FPS target (mean ≤25 ms, p95 ≤33.3 ms) unchanged. Do not claim a pass without valid timing.
+
+## Required evidence
+Machine-readable directed route/time table and graph, consecutive production renderer frames with timestamps, benchmark and source of caching strategy.
+
+Run focused tests, npm run test:regression and npm run verify (or separately typecheck, full npm test, build); record actual commands, exits, counts, seed, fixture and resulting commit. Use actual production renderer screenshots/trace for visual features, plus real browser/mobile interactions when available; explicitly mark blocked checks NOT TESTED. Preserve 00b benchmark caveat and 30 FPS overview target; compare relevant before/after. Write docs/evidence/stage-07c-report.md with criterion-by-criterion PASS/FAIL/NOT TESTED, assumptions, deviations, files, machine-readable artifacts and owner playtest checklist. Update only this row/log; open PR and stop, no auto-merge or advancing.
