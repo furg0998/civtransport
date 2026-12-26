@@ -112,3 +112,48 @@ describe('07e mixed cargo barge',()=>{
     expect(barge.stamina).toBe(1);
   });
 });
+import { makeTile } from './orderFixtures.js';
+import type {ResourceKind,HexCoord,Vehicle} from '../src/index.js';
+function relayFixture(){
+  const s=new GameSimulation(42,15,{geography:'legacy'});const template=s.state.cities[0];
+  s.state.tiles.clear();s.state.playerMoney=10000;
+  const add=(c:HexCoord,b:Parameters<typeof makeTile>[1]='none',id:string|null=null)=>{const t=makeTile(c,b,id);s.state.tiles.set(hexKey(t),t);return t;};
+  const A={q:-2,r:1},farm={q:-1,r:1},W1={q:0,r:1},W2={q:2,r:1},wood={q:2,r:2},W3={q:4,r:1},B={q:5,r:1};
+  const hall=add(A,'city_hall','a');hall.stockpile.mail=4;
+  add(B,'city_hall','b');add(farm,'farm').stockpile.food=10;add(wood,'lumber_camp').stockpile.wood=10;
+  for(let q=0;q<=4;q++){
+    const t=add({q,r:0});t.terrain='river';t.elevation=0;
+    t.water={kind:'river',freshwater:true,mask:(q>0?8:0)|(q<4?1:0),downstream:q<4?0:undefined};
+  }
+  for(const w of [W1,W2,W3]){add(w);expect(s.buildWharf(w,2).ok).toBe(true);}
+  for(const [a,b] of [[A,farm],[farm,W1],[wood,W2],[W3,B]])expect(s.connectHexes(a,b,true,'dirt').ok).toBe(true);
+  s.state.cities=[{...structuredClone(template),id:'a',center:A,tiles:[A],activeProject:null},{...structuredClone(template),id:'b',center:B,tiles:[B],activeProject:null}];
+  return {s,A,B,farm,wood,W1,W2,W3};
+}
+function waitIdle(s:GameSimulation,v:Vehicle){
+  for(let i=0;i<5000&&v.state!=='idle';i++)s.step(.1);
+  expect(v.state).toBe('idle');
+}
+describe('07f ordered road/water/road chain and destination-bound Mail',()=>{
+  it('stages Food, Wood and genuine Mail through three wharves and settles only at final city',()=>{
+    const {s,A,B,farm,wood,W1,W2,W3}=relayFixture();
+    const haul=(from:HexCoord,to:HexCoord,cargo:ResourceKind,finalCity?:HexCoord)=>{
+      const v=s.buyVehicle('donkey',from).vehicle!;
+      expect(s.assignOrder(v.id,{origin:from,destination:to,cargo,repeat:false,finalCity}).ok).toBe(true);waitIdle(s,v);return v;
+    };
+    haul(farm,W1,'food');haul(wood,W2,'wood');
+    const courier=s.buyVehicle('runner',A).vehicle!;
+    expect(s.assignOrder(courier.id,{origin:A,destination:W1,cargo:'mail',repeat:false}).ok).toBe(false);
+    expect(s.assignOrder(courier.id,{origin:A,destination:W1,cargo:'mail',repeat:false,finalCity:B}).ok).toBe(true);waitIdle(s,courier);
+    expect(s.state.metrics.totalRevenue).toBe(0);
+    const boat=s.buyVehicle('barge',W1).vehicle!;
+    expect(s.assignBargeOrder(boat.id,{stops:[{wharf:W1,load:['food','mail'],unload:[]},{wharf:W2,load:['wood'],unload:[]},{wharf:W3,load:[],unload:['food','wood','mail']}],repeat:false,finalCity:B}).ok).toBe(true);
+    waitIdle(s,boat);expect(s.state.metrics.totalRevenue).toBe(0);
+    expect(s.getTile(W3)!.stockpile.food).toBe(10);expect(s.getTile(W3)!.stockpile.wood).toBe(6);expect(s.getTile(W3)!.stockpile.mail).toBe(4);
+    expect(s.state.stationCargoLots[hexKey(W3)].mail![0].finalCity).toEqual(B);
+    haul(W3,B,'food');haul(W3,B,'wood');haul(W3,B,'mail',B);
+    expect(s.state.metrics.totalDeliveries).toBe(3);expect(s.state.metrics.totalRevenue).toBeGreaterThan(0);
+    expect(s.state.cargoHistory.flatMap(d=>d.lots).find(l=>l.cargo==='mail')?.source).toEqual(A);
+    expect(s.state.metrics.totalUnitsDelivered).toMatchObject({food:10,wood:6,mail:4});
+  });
+});

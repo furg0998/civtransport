@@ -93,6 +93,8 @@ export interface VehicleOrder {
   destination: HexCoord;
   cargo: ResourceKind;
   repeat: boolean;
+  /** Required for Mail staged at a wharf, never inferred from a relay. */
+  finalCity?: HexCoord;
 }
 
 /** Live holder is determined by the containing vehicle or station inventory. */
@@ -105,6 +107,7 @@ export interface CargoLot {
   sourceCityId: string | null;
   pickedUpAt: number | null;
   stationUsed: boolean;
+  finalCity?: HexCoord;
   /** Older scalar station inventory has explicitly unknown provenance. */
   legacyUnknown: boolean;
 }
@@ -138,7 +141,7 @@ export interface BargeStop {
   load: ResourceKind[];
   unload: ResourceKind[];
 }
-export interface BargeOrder { stops: BargeStop[]; repeat:boolean }
+export interface BargeOrder { stops: BargeStop[]; repeat:boolean; finalCity?:HexCoord }
 export interface Vehicle {
   bargeOrder?: BargeOrder;
   bargeStopIndex?: number;
