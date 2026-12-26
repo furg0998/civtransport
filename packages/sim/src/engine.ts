@@ -20,7 +20,7 @@ import {
   TERRAIN_DEFS,
   VEHICLE_DEFS,
 } from './config.js';
-import { isRoadMaskAllowed, mountainConnectionReason } from './terrainAccess.js';
+import { isRoadMaskAllowed, isRoadMaskComplete, mountainConnectionReason } from './terrainAccess.js';
 import { canVehicleEnterTile, edgeTraversalCost, findRoadRoute } from './pathfinding.js';
 import type {
   BuildableRoadSurface,
@@ -43,6 +43,7 @@ import { cargoPayment, preciseMoney } from './payments.js';
 import { lotUnits, newCargoLot, withdrawLots, sortLots } from './cargoLots.js';
 import { cargoCapacity, nominalCapacity, cargoFatigueMultiplier } from './capacity.js';
 import { restEndurance, travelEnduranceSpeed, travelEndurance, arrivalEndurance } from './endurance.js';
+import { nearFreshwater } from './hydrology.js';
 import { DEFAULT_MAP_RADIUS, generateWorld, type WorldOptions } from './worldgen.js';
 
 export interface ActionResult {
@@ -163,12 +164,16 @@ export class GameSimulation {
     const ta = this.getTile(from);
     const tb = this.getTile(to);
     if (!ta || !tb) return { ok: false, reason: 'Tile out of bounds' };
-    return this.checkRoadSegment(ta, tb, dir, requestedSurface);
+    const check=this.checkRoadSegment(ta,tb,dir,requestedSurface);
+    if(check.ok&&(!isRoadMaskComplete(ta,addEdge(ta.roadMask,dir))||!isRoadMaskComplete(tb,addEdge(tb.roadMask,oppositeDir(dir)))))
+      return {ok:false,reason:'Build the full river crossing in a single road draft'};
+    return check;
   }
 
   private checkRoadSegment(
     ta: HexTile, tb: HexTile, dir: number, requestedSurface?: BuildableRoadSurface
   ): ActionResult {
+    if(ta.water?.kind==='river'&&tb.water?.kind==='river')return {ok:false,reason:'Cannot build along a water channel'};
     const accessReason = mountainConnectionReason(ta, dir) ??
       mountainConnectionReason(tb, oppositeDir(dir));
     if (accessReason) return { ok: false, reason: accessReason };
@@ -256,6 +261,7 @@ export class GameSimulation {
     const ta = this.getTile(from);
     const tb = this.getTile(to);
     if (!ta || !tb) return { ok: false, reason: 'Tile out of bounds' };
+    if(ta.water?.kind==='river'&&tb.water?.kind==='river')return {ok:false,reason:'Cannot build along a water channel'};
     const accessReason = mountainConnectionReason(ta, dir) ??
       mountainConnectionReason(tb, oppositeDir(dir));
     if (accessReason) return { ok: false, reason: accessReason };
@@ -348,6 +354,8 @@ export class GameSimulation {
       cost += segmentCost;
       if (segmentCost > 0) this.applyRoadSegment(a, b, dir, false, surface);
     }
+    if([...tiles.values()].some(t=>!isRoadMaskComplete(t,t.roadMask)))
+      return {ok:false,valid:true,cost,tiles,reason:'Select the opposite bank to complete the crossing'};
     const ok = this.state.playerMoney >= cost;
     return { ok, valid: true, cost, tiles,
       reason: ok ? undefined : `Need $${cost} total (have $${Math.floor(this.state.playerMoney)})` };
@@ -388,7 +396,7 @@ export class GameSimulation {
     if (!tile || tile.roadMask === 0) {
       return { ok: false, reason: 'No road on this tile' };
     }
-    if (!isRoadMaskAllowed(tile, tile.roadMask)) {
+    if (!isRoadMaskComplete(tile, tile.roadMask)) {
       return { ok: false, reason: 'Invalid mountain pass; no road upgrade possible' };
     }
     if (tile.roadSurface === 'bridge') {
@@ -686,7 +694,7 @@ export class GameSimulation {
   private canTraverseVehicleEdge(vehicle: Vehicle, from?: HexTile, to?: HexTile): boolean {
     if (!from || !to) return false;
     const dir = directionBetween(from, to);
-    return dir >= 0 && canVehicleEnterTile(from, vehicle.kind) && canVehicleEnterTile(to, vehicle.kind)
+    return dir >= 0 && !(from.water?.kind==='river'&&to.water?.kind==='river') && canVehicleEnterTile(from, vehicle.kind) && canVehicleEnterTile(to, vehicle.kind)
       && hasEdge(from.roadMask, dir) && hasEdge(to.roadMask, oppositeDir(dir));
   }
 
@@ -1488,7 +1496,7 @@ export class GameSimulation {
           nt.cityId === null &&
           nt.roadMask === 0 &&
           (nt.terrain === 'plains' || nt.terrain === 'forest') &&
-          !this.isForeignTerritory(n, city)
+          !this.isForeignTerritory(n, city) && this.canBuildRoadSegment(ct,n).ok
         ) {
           return { from: ct, to: n };
         }
@@ -1597,6 +1605,7 @@ export class GameSimulation {
       }
       const coord = { q: tile.q, r: tile.r };
       if (this.isReservedByCityProject(coord)) continue;
+      if(this.options.geography!=='legacy' && this.state.radius>=3 && !nearFreshwater(this.state.tiles,coord))continue;
 
       // Keep comfortable spacing from existing cities
       let minDist = Infinity;

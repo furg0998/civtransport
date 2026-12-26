@@ -30,3 +30,22 @@ describe('07a hydrography',()=>{
   });
   it('supports small maps without overwriting existing placements',()=>{for(const r of [1,2,3,5,8])expect(()=>generateWorld(42,r)).not.toThrow();});
 });
+describe('07b bank crossings',()=>{
+  it('quotes a half-crossing without allowing purchase, then commits a complete crossing atomically',()=>{
+    const sim=new GameSimulation(42);sim.state.playerMoney=10000;
+    const river=[...sim.state.tiles.values()].find(t=>t.water?.kind==='river'&&t.water.mask===((1<<0)|(1<<3)))!;
+    expect(river).toBeDefined();
+    const a=hexNeighbor(river,1),b=hexNeighbor(river,4);
+    for(const c of [a,b]){const t=sim.getTile(c)!;t.water=undefined;t.terrain='plains';}
+    const before=sim.state.playerMoney;
+    expect(sim.connectHexes(a,river).ok).toBe(false);
+    const half=sim.previewRoadRoute([a,river],'trail');expect(half.ok).toBe(false);expect(half.valid).toBe(true);
+    expect(sim.state.playerMoney).toBe(before);expect(river.roadMask).toBe(0);
+    const quote=sim.previewRoadRoute([a,river,b],'trail');expect(quote.ok).toBe(true);
+    expect(sim.buildRoadRoute([a,river,b],'trail',quote.cost).ok).toBe(true);
+    expect(sim.previewRoute(a,b,'donkey')).not.toBeNull();
+    expect(sim.previewRoute(b,a,'donkey')).not.toBeNull();
+    expect(sim.state.playerMoney).toBe(before-quote.cost);
+    expect(sim.connectHexes(river,hexNeighbor(river,0)).ok).toBe(false);
+  });
+});
