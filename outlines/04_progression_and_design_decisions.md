@@ -166,3 +166,7 @@ camps rather than rival civilisations.
 ## 7. Endurance and delivery economics (2026-12-24)
 
 [Owner-directed design extension](05_transport_endurance_and_delivery_economics.md): speed, endurance, useful distance, cargo-specific urgency/time sensitivity and operating costs distinguish transport technologies. The delivery payment direction is settled qualitatively; formulas/rates and maintenance design are experimental. Stamina evolves into mechanical condition/reliability in later eras; servicing rather than passive rest restores mechanical condition. No breakdown mechanics or era unlocks are approved by this note. The original questions about contracts, waypoints and broader city economy remain open.
+
+## 8. Waterways, discovery and progression (2026-12-26)
+
+See the [owner-directed waterways and exploration extension](06_waterways_and_exploration.md) for the new requirements on branching rivers, lakes and seas, freshwater city eligibility, legal river crossings, mixed-cargo barge transport, persistent fog of war and population-funded expeditions. The [longer-term development roadmap](07_development_roadmap.md) records proposed milestones 09–17; mechanical reliability remains gated in 14a, not the next task after exploration. These future milestones are not implementation authorisation.

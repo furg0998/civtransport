@@ -45,3 +45,7 @@ Cities can independently establish houses, workshops, farms and public-road exte
 ## Planned stamina-specific terrain modifiers (not implemented)
 
 See [owner-directed terrain-weighted stamina](../outlines/05_transport_endurance_and_delivery_economics.md#terrain-weighted-stamina-owner-addition-2026-12-25). A hill counts as two plains hexes for fatigue, not for physical or payable distance. Separate configurable fatigue weights preserve existing move costs, road speeds, access rules and terrain geometry. See Prompt 06a; no gameplay or tile-art changes in this design revision.
+
+## Planned replacement for waterways and settlement (not yet implemented)
+
+The [07/08 waterways and exploration design](../outlines/06_waterways_and_exploration.md) supersedes the single river corridor assumption for future work: branch/outlet topology, full water/shore, separate water navigation, freshwater within two hexes for city centres and bank-to-bank-only crossings. See 07a and 07b for migration and tests. Current default map is already radius 15 (00b), not historical radius 8 above. The historical 08 mechanical prompt is now gated 14a.

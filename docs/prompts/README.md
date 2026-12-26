@@ -65,7 +65,19 @@ A green build is necessary but not sufficient. A visually convincing screenshot 
 | 06c | [Cargo-specific time and distance payment curves](06c-time-sensitive-delivery-payments.md) | Owner-directed extension, one bounded increment after the previous accepted stage. |
 | 06d | [Operating costs and financial reconciliation](06d-operating-cost-ledger.md) | Owner-directed extension, one bounded increment after the previous accepted stage. |
 | 06e | [Contextual cargo and profitability graphs](06e-cargo-and-profitability-graphs.md) | Owner-directed extension, one bounded increment after the previous accepted stage. |
-| 07 | River Barges & Wharves (existing placeholder; scope TBD) | Separate future transport mode; specific design requires approval. |
-| 08 | [Mechanical condition and reliability](08-mechanical-condition-and-reliability.md) | Later-era gate; not eligible until explicit owner approval and prior prerequisites. |
+| 07a | [Branching rivers, lakes and seas](07a-branching-rivers-lakes-and-seas.md) | Owner approved drafting and sequence; eligible when this documentation PR is merged. |
+| 07b | [Freshwater settlements and bridge legality](07b-freshwater-settlements-and-bridge-legality.md) | After 07a accepted |
+| 07c | [Water pathfinding and current animation](07c-water-pathfinding-and-current-animation.md) | After 07b accepted |
+| 07d | [Wharf construction and storage](07d-wharf-construction-and-storage.md) | After 07c accepted |
+| 07e | [Barge purchase, movement and mixed cargo](07e-barge-purchase-movement-and-mixed-cargo.md) | After 07d accepted |
+| 07f | [Multi-stop orders and multimodal transfers](07f-multi-stop-orders-and-multimodal-transfers.md) | After 07e accepted |
+| 07g | [Loading policy and waterway economics](07g-loading-policy-and-waterway-economics.md) | After 07f accepted |
+| 08a | [Fog of war and terrain discovery](08a-fog-of-war-and-terrain-discovery.md) | After 07g accepted |
+| 08b | [Adventurers and expedition endurance](08b-adventurers-and-expedition-endurance.md) | After 08a accepted |
+| 08c | [Settlers and independent city founding](08c-settlers-and-independent-city-founding.md) | After 08b accepted |
+| 08d | [Exploration, settlement and early-era validation](08d-exploration-settlement-and-early-era-validation.md) | After 08c accepted |
+| 14a | [Mechanical condition and reliability (gated)](14a-mechanical-condition-and-reliability.md) | Not eligible until milestone 14 and specific mechanical service approved |
 
 Only move to the next prompt after the current increment has been reviewed and accepted. The [endurance and delivery economics extension](../../outlines/05_transport_endurance_and_delivery_economics.md) is authoritative for the new qualitative direction. Its experimental values and candidate policies must be explicitly identified in each report. The tracker is the execution source of truth; do not skip the single NEXT row, and do not automatically advance to a gated/TBD stage.
+
+The [waterways and exploration extension](../../outlines/06_waterways_and_exploration.md) is the authoritative scope for 07 and 08. See the [strategic roadmap](../../outlines/07_development_roadmap.md) for milestones 09–17: not runnable prompt rows. The preserved 14a mechanical spec is gated independently, not the automatic next task after 08d.

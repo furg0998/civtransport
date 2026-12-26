@@ -37,6 +37,8 @@ reusable independent-review checklist, see [Regression and evidence guide](docs/
 - [Civilisation, Cities & Economy](outlines/03_civilisation_city_and_economy.md)
 - [Progression, Decisions & Open Questions](outlines/04_progression_and_design_decisions.md)
 - [Transport Endurance, Cargo Timing & Profitability (planned)](outlines/05_transport_endurance_and_delivery_economics.md)
+- [Waterways, Exploration & Settlement design](outlines/06_waterways_and_exploration.md)
+- [Longer-term Development Roadmap](outlines/07_development_roadmap.md)
 - [Devin Prompt Tracker](docs/prompts/TRACKER.md)
 
 ### Technical Proposal
