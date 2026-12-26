@@ -117,7 +117,7 @@ describe('Prompt 01: shared per-hex geometry',()=>{
   });
 
   it('real simulated donkey follows each road through a mountain pass, including hub and elevation transitions and delivery',()=>{
-    const sim=new GameSimulation(42),ts=system(true),m=sim.state.tiles;
+    const sim=new GameSimulation(42,undefined,{geography:'legacy'}),ts=system(true),m=sim.state.tiles;
     sim.state.playerMoney=100000;
     const route=[[0,0],[1,0],[2,-1],[3,-2],[4,-2],[5,-2],[5,-1],[6,-1],[7,-1],[8,-1]].map(([q,r])=>({q,r}));
     for(let i=1;i<route.length;i++)expect(sim.connectHexes(route[i-1],route[i]).ok).toBe(true);

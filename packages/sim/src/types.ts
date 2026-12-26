@@ -18,9 +18,10 @@ export type BuildingKind =
   | 'lumber_camp'
   | 'quarry'
   | 'station'
+  | 'wharf'
   | 'workshop';
 
-export type VehicleKind = 'runner' | 'donkey' | 'horse' | 'horse_cart' | 'ox_cart';
+export type VehicleKind = 'runner' | 'donkey' | 'horse' | 'horse_cart' | 'ox_cart' | 'barge';
 
 export type VehicleState =
   | 'idle'
@@ -30,7 +31,16 @@ export type VehicleState =
   | 'unloading'
   | 'blocked';
 
+/** Hydrology is independent of terrain artwork. A shore has dry centre and wet edge sectors. */
+export interface WaterGeometry {
+  kind: 'river' | 'lake' | 'sea' | 'shore';
+  mask: number;
+  freshwater: boolean;
+  downstream?: number;
+}
 export interface HexTile {
+  water?: WaterGeometry;
+  dockEdge?: number;
   q: number;
   r: number;
   terrain: TerrainType;
@@ -78,11 +88,15 @@ export interface City {
   settlerProgress: number; // 0..100, founds new city at 100
 }
 
+export interface LoadingPolicy { mode:'available'|'full'|'percent'; percent?:number; timeoutSeconds?:number }
 export interface VehicleOrder {
+  loading?:LoadingPolicy;
   origin: HexCoord;
   destination: HexCoord;
   cargo: ResourceKind;
   repeat: boolean;
+  /** Required for Mail staged at a wharf, never inferred from a relay. */
+  finalCity?: HexCoord;
 }
 
 /** Live holder is determined by the containing vehicle or station inventory. */
@@ -95,6 +109,7 @@ export interface CargoLot {
   sourceCityId: string | null;
   pickedUpAt: number | null;
   stationUsed: boolean;
+  finalCity?: HexCoord;
   /** Older scalar station inventory has explicitly unknown provenance. */
   legacyUnknown: boolean;
 }
@@ -123,7 +138,16 @@ export interface VehicleOperatingCosts {
   seconds: number;
 }
 
+export interface BargeStop {
+  wharf: HexCoord;
+  load: ResourceKind[];
+  unload: ResourceKind[];
+}
+export interface BargeOrder { stops: BargeStop[]; repeat:boolean; finalCity?:HexCoord; loading?:LoadingPolicy }
 export interface Vehicle {
+  bargeOrder?: BargeOrder;
+  bargeStopIndex?: number;
+  loadingStartedAt?:number;
   id: string;
   kind: VehicleKind;
   name: string;

@@ -24,6 +24,7 @@ import {
   sortTilesForPainter,
   type Point2D,
 } from './geometry.js';
+import { drawWaterGeometry, drawWaterRipples, drawWharf } from './waterArt.js';
 import { drawHexBase, drawHexFeatureAndBuilding, drawHexRoads, drawPixelBuildingLabels } from './terrainArt.js';
 import { drawVehicleSprite, getVehicleHitBounds } from './sprites.js';
 import { pickVehicleInWorld } from './vehiclePicking.js';
@@ -262,7 +263,7 @@ export class WorldCanvasRenderer {
       if (plan.template) {
         this.tileArt.drawGround(ctx,tile,this.sim.state.tiles);
         this.tileArt.drawTile(ctx,tile,plan);
-      } else drawHexBase(ctx,tile,timeSec,this.sim.state.tiles);
+      } else {drawHexBase(ctx,tile,timeSec,this.sim.state.tiles);if(tile.water)drawWaterGeometry(ctx,tile);}
     }
 
     // Pass 2: legacy roads and atlas elevation-seam connections.
@@ -274,13 +275,14 @@ export class WorldCanvasRenderer {
 
     }
 
+    for(const tile of visibleTiles)drawWaterRipples(ctx,tile,timeSec);
     // Pass 2.5: Route preview & active vehicle route highlight
     if (overlay.routePreview && overlay.routePreview.length >= 2) {
       this.drawRouteHighlight(ctx, overlay.routePreview, '#ffd85e');
     } else if (overlay.selectedVehicleId) {
       const v = this.sim.state.vehicles.find((x) => x.id === overlay.selectedVehicleId);
       if (v && v.route.length >= 2) {
-        this.drawRouteHighlight(ctx, v.route, 'rgba(130, 224, 255, 0.85)');
+        this.drawRouteHighlight(ctx, v.route, 'rgba(130, 224, 255, 0.85)',v.kind==='barge');
       }
     }
 
@@ -290,6 +292,7 @@ export class WorldCanvasRenderer {
     const buildingLabels: {tile:HexTile; placement:BuildingPlacement}[]=[];
     for (let i=0; i<visibleTiles.length; i++) {
       const tile=visibleTiles[i];
+      drawWharf(ctx,tile);
       const placement=this.buildingArt.ready?this.buildingArt.placement(tile,plans[i]):null;
       drawHexFeatureAndBuilding(ctx, tile, timeSec, this.sim.state.cities, this.sim.state.tiles, !!plans[i].template, !!placement);
       if(!plans[i].template&&tile.terrain==='mountain')drawHexRoads(ctx,tile,this.tileArt.roadPaths(tile,this.sim.state.tiles));
@@ -356,9 +359,11 @@ export class WorldCanvasRenderer {
       const dir=tb?directionBetween(v.pos,tb):v.facingDir;
       const selected=v.id===overlay.selectedVehicleId;
       if(!ta)continue;
-      const {position:pos,facing}=this.tileArt.samplePose(ta,tb,dir,v.edgeProgress,
-        this.sim.state.tiles,v.facingDir);
-      const loaded=!!v.cargoKind&&v.cargoAmount>0;
+      const a=hexToWorld(ta.q,ta.r,ta.elevation),b=tb?hexToWorld(tb.q,tb.r,tb.elevation):a;
+      const {position:pos,facing}=v.kind==='barge'?
+        {position:{x:a.x+(b.x-a.x)*v.edgeProgress,y:a.y+(b.y-a.y)*v.edgeProgress},facing:dir}:
+        this.tileArt.samplePose(ta,tb,dir,v.edgeProgress,this.sim.state.tiles,v.facingDir);
+      const loaded=v.cargoAmount>0;
       const pixelDrawn=!!pos&&this.transportArt.draw(ctx,{kind:v.kind,position:pos,direction:facing,
         loaded,phase:transportMovementPhase(v),selected});
       if(pixelDrawn){
@@ -602,7 +607,7 @@ export class WorldCanvasRenderer {
   private drawRouteHighlight(
     ctx: CanvasRenderingContext2D,
     route: HexCoord[],
-    color: string
+    color: string, water=false
   ): void {
     ctx.save();
     ctx.strokeStyle = color;
@@ -616,7 +621,7 @@ export class WorldCanvasRenderer {
       const a=this.sim.getTile(route[i-1]), b=this.sim.getTile(route[i]);
       const dir=directionBetween(route[i-1],route[i]);
       if(!a||!b||dir<0){connected=false;continue;}
-      const path=this.tileArt.edgePath(a,b,dir,this.sim.state.tiles);
+      const path=water?[hexToWorld(a.q,a.r,a.elevation),hexToWorld(b.q,b.r,b.elevation)]:this.tileArt.edgePath(a,b,dir,this.sim.state.tiles);
       path.forEach((p,j)=>j||connected?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));
       connected=true;
     }

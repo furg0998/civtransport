@@ -121,7 +121,7 @@ describe('native 00b tile catalog resolver',()=>{
     close(ts.sample(a,b,0,.5,m),join);
   });
   it('covers the existing default 721-tile map with correct river orientation and preserves sim state',()=>{
-    const sim=new GameSimulation(42);
+    const sim=new GameSimulation(42,undefined,{geography:'legacy'});
     const ts=new TileSystem(false);ts.stats.assetState='ready';
     let atlas=0,riverAtlas=0,riverLegacy=0;const initial=JSON.stringify([...sim.state.tiles]);
     for(const t of sim.state.tiles.values()){

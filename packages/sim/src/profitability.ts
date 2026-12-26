@@ -1,5 +1,6 @@
+import {CURRENT_MULTIPLIERS} from './waterRoutes.js';
 import {SIM_CONFIG,VEHICLE_DEFS,isRoadSurfaceAllowedOnTerrain} from './config.js';
-import {cargoCapacity,cargoFatigueMultiplier} from './capacity.js';
+import {mixedHold,cargoCapacity,cargoFatigueMultiplier} from './capacity.js';
 import {travelEnduranceSpeed,travelEndurance,restEndurance,arrivalEndurance} from './endurance.js';
 import {edgeTraversalCost,canVehicleEnterTile} from './pathfinding.js';
 import {mountainTopology} from './terrainAccess.js';
@@ -84,4 +85,54 @@ export function estimateRoundTrip(params:EstimateInput):RoundTripEstimate|null {
     retention:revenueResult.retention,revenue,costs,profit,profitPerMinute:net/elapsed*60,profitPerMonth,
     annualUpkeep:Math.round(upkeep*SIM_CONFIG.MONTHS_PER_YEAR),roiPerYear:profitPerMonth*SIM_CONFIG.MONTHS_PER_YEAR/purchase*100,
     paybackMonths:profitPerMonth>0?purchase/profitPerMonth:null,finalStamina:state.stamina};
+}
+
+/** Water-network estimate, not payment at the dock. Every shipment assumes a
+ * downstream final city delivery; feeder distance, time and costs are explicit.
+ * Default speed and capacity share the actual simulation configuration. */
+export interface WaterwayEstimateParams {
+  distance:number;
+  direction:'downstream'|'upstream'|'calm';
+  cargos:{cargo:ResourceKind;supplyPerMonth?:number;units?:number}[];
+  loading?:import('./types.js').LoadingPolicy;
+  feederSeconds?:number;
+  feederCosts?:number;
+  feederCapital?:number;
+  feederDistance?:number;
+  speed?:number;
+  purchase?:number;
+  upkeep?:number;
+}
+export function estimateWaterwayTrip(p:WaterwayEstimateParams){
+  if(!Number.isInteger(p.distance)||p.distance<1||!p.cargos.length)return null;
+  const speed=p.speed??VEHICLE_DEFS.barge.speedHexPerSec*SIM_CONFIG.VEHICLE_SPEED_SCALE;
+  if(!(speed>0))return null;
+  const dt=SIM_CONFIG.FIXED_STEP_SECONDS, direction=CURRENT_MULTIPLIERS[p.direction];
+  const reverse=CURRENT_MULTIPLIERS[p.direction==='downstream'?'upstream':p.direction==='upstream'?'downstream':'calm'];
+  const out=p.distance*Math.ceil(1/(speed*direction*dt))*dt;
+  const back=p.distance*Math.ceil(1/(speed*reverse*dt))*dt;
+  const dwell=Math.ceil(VEHICLE_DEFS.barge.loadTimeSeconds/dt)*dt+Math.ceil(VEHICLE_DEFS.barge.loadTimeSeconds*SIM_CONFIG.UNLOAD_TIME_FACTOR/dt)*dt*2;
+  const feederSeconds=p.feederSeconds??0,baseCycle=out+back+dwell+feederSeconds;
+  const shipment:{cargo:ResourceKind;units:number}[]=[];
+  let wait=0;
+  for(const e of p.cargos){
+    const cap=mixedHold(shipment).fits(e.cargo);
+    const available=e.supplyPerMonth===undefined?cap:Math.floor(e.supplyPerMonth*baseCycle/SIM_CONFIG.SECONDS_PER_MONTH);
+    const count=Math.min(cap,e.units??cap,available);
+    if(count>0)shipment.push({cargo:e.cargo,units:count});
+    if(p.loading&&p.loading.mode!=='available'&&e.supplyPerMonth!==undefined){
+      const target=p.loading.mode==='full'?cap:Math.ceil(cap*(p.loading.percent??75)/100);
+      wait=Math.max(wait,Math.min(p.loading.timeoutSeconds??24,Math.max(0,(target-available)*SIM_CONFIG.SECONDS_PER_MONTH/Math.max(.001,e.supplyPerMonth))));
+    }
+  }
+  if(!shipment.length)return null;
+  const hold=mixedHold(shipment),loadedSeconds=out+dwell+wait+feederSeconds;
+  const cycleSeconds=baseCycle+wait;
+  const revenue=shipment.reduce((n,l)=>n+Math.round(cargoPayment(l.cargo,l.units,p.distance+(p.feederDistance??0),loadedSeconds).payout),0);
+  const upkeep=p.upkeep??monthlyUpkeep('barge',[]);
+  const rawCost=upkeep*cycleSeconds/SIM_CONFIG.SECONDS_PER_MONTH+(p.feederCosts??0);
+  const costs=Math.round(rawCost),profit=revenue-costs,profitPerMonth=(revenue-rawCost)*SIM_CONFIG.SECONDS_PER_MONTH/cycleSeconds;
+  const capital=(p.purchase??VEHICLE_DEFS.barge.cost)+SIM_CONFIG.WHARF_BUILD_COST*2+(p.feederCapital??0);
+  return {units:hold.units,weight:hold.weight,shipment,outboundSeconds:out,returnSeconds:back,cycleSeconds,waitSeconds:wait,
+    revenue,costs,profit,profitPerMonth,capital,roiPerYear:profitPerMonth*12/capital*100,paybackMonths:profitPerMonth>0?capital/profitPerMonth:null};
 }

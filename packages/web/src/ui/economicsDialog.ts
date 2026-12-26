@@ -1,10 +1,10 @@
 import {CARGO_DEFS,CARGO_TIME_PROFILES,VEHICLE_DEFS,cargoPayment,paymentRetention,
-  estimateRoundTrip,companyFinancials,operatingTotals,type GameSimulation,type ResourceKind,
+  estimateWaterwayTrip,estimateRoundTrip,companyFinancials,operatingTotals,type GameSimulation,type ResourceKind,
   type VehicleKind,type BuildableRoadSurface,type EstimateTerrain} from '@civtransport/sim';
 
 import {cargoWeightLabel} from './cargoLabels.js';
 
-const kinds=Object.keys(VEHICLE_DEFS) as VehicleKind[];
+const kinds=(Object.keys(VEHICLE_DEFS) as VehicleKind[]).filter(k=>k!=='barge');
 const cargoKinds=['mail','food','wood','stone'] as const;
 const colors=['#e9b562','#c2cbd8','#7bddb4','#77b8f5','#d998df'];
 const distances=[2,5,10,15,20,25];
@@ -54,6 +54,8 @@ export class EconomicsDialog {
         <label>Payout speed<select data-econ-speed><option value=".2">0.20 hex/s</option><option value=".4" selected>0.40 hex/s</option><option value=".8">0.80 hex/s</option></select></label>
         <label>Transporters<select data-econ-kind><option value="all">All classes</option>${kinds.map(k=>`<option value="${k}">${VEHICLE_DEFS[k].label}</option>`).join('')}</select></label>
         <label>Distance<select data-econ-distance>${distances.map(d=>`<option value="${d}" ${d===10?'selected':''}>${d} hexes</option>`).join('')}</select></label>
+        <label>Water direction<select data-econ-current><option value="downstream">Downstream</option><option value="upstream">Upstream</option><option value="calm">Lake / calm</option></select></label>
+        <label>Water fees<select data-econ-feeder><option value="0">Wharf only (hypothetical final delivery)</option><option value="1">Two 2-hex road feeders</option></select></label>
       </div>
       <div data-econ-results></div>`;
     this.el.querySelector('[data-econ-close]')!.addEventListener('click',()=>this.el.close());
@@ -79,6 +81,13 @@ export class EconomicsDialog {
     const samples=economicsSamples(this.sim,cargo,terrain,surface,supply).filter(s=>chosen==='all'||s.kind===chosen);
     const series=(field:'revenue'|'profit'|'profitPerMinute')=>samples.map(s=>({
       label:VEHICLE_DEFS[s.kind].label,color:colors[kinds.indexOf(s.kind)],values:s.samples.map(v=>v?.[field]??null)}));
+    const current=this.select('current').value as 'downstream'|'upstream'|'calm';
+    const feeder=this.select('feeder').value==='1';
+    const land=feeder?estimateRoundTrip({kind:'horse_cart',cargo,distance:2,terrain:'plains',surface:'dirt',techs:this.sim.state.playerTechsUnlocked}):null;
+    const waterRows=[2,10,25].map(d=>{
+      const result=estimateWaterwayTrip({distance:d,direction:current,cargos:[{cargo,supplyPerMonth:supply,units:30},{cargo:cargo==='stone'?'wood':'stone',supplyPerMonth:supply,units:30}],feederSeconds:land?land.cycleSeconds*2:0,feederCosts:land?land.costs*2:0,feederDistance:land?4:0,feederCapital:land?VEHICLE_DEFS.horse_cart.cost*2:0});
+      return `<tr><th>${d}</th>${result?[result.units+' / '+result.weight,result.outboundSeconds.toFixed(1),result.returnSeconds.toFixed(1),money(result.revenue),money(result.costs),money(result.profitPerMonth),money(result.capital),Math.round(result.roiPerYear)+'%',result.paybackMonths===null?'No payback':result.paybackMonths.toFixed(1)].map(x=>`<td>${x}</td>`).join(''):'<td colspan="9">Unavailable</td>'}</tr>`;
+    }).join('');
     const actual=companyFinancials(this.sim.state),vehicle=this.sim.state.vehicles.find(v=>v.id===this.selectedId);
     const vf=vehicle?operatingTotals(vehicle):null;
     this.el.querySelector('[data-econ-results]')!.innerHTML=`
@@ -88,6 +97,10 @@ export class EconomicsDialog {
         ${vf?`<div><strong>Selected</strong> <span class="econ-metrics">${metric("💰","Earned",money(vf.revenue))}${metric("−","Costs",money(vf.assessed))}${metric("↗","Profit",money(vf.profit))}${metric("🐴","Purchase",money(vf.purchase))}</span></div>`:''}
         <button class="hud-btn" data-econ-refresh>↻ Refresh</button></div>
       <details class="econ-note"><summary>Estimate assumptions</summary>Rested start, empty return. Supply estimates use steady production and partial loads/waiting; actual stock varies. Ongoing profit uses cumulative costs, payback covers transporter purchase only (not roads). Excludes traffic, city bonuses and stations. Uniform terrain; mountain assumes a legal pass. ${surface==='cobble'&&!this.sim.hasPlayerTech('cobblestone_roads')?'Cobblestone is hypothetical until researched.':''}</details>
+      <h3>Water network comparison · ${current}</h3>
+      <p>Illustrative mixed hold (up to 30 selected cargo + 30 heavy cargo); two $100 wharves included. Final-city earnings only; wharf transfers earn $0. Feeder scenario includes two carts and illustrative trip costs/time, not road construction or queueing. Water route length and useful distance are assumed equal for these scenarios.</p>
+      ${vehicle?.bargeOrder?`<p>Assigned water legs: ${vehicle.bargeOrder.stops.slice(1).map((stop,i)=>{const t=this.sim.bargeRouteSeconds(vehicle.bargeOrder!.stops[i].wharf,stop.wharf);return t===null?'Unavailable':t.toFixed(1)+'s';}).join(' · ')}</p>`:''}
+      <div class="econ-table-wrap"><table><thead><tr><th>Hexes</th><th>Units / weight</th><th>Out s</th><th>Return s</th><th>Gross</th><th>Costs</th><th>Profit/mo</th><th>Capital</th><th>ROI/yr</th><th>Payback mo</th></tr></thead><tbody>${waterRows}</tbody></table></div>
       <h3>Investment at ${distance} hexes</h3><div class="econ-table-wrap"><table><thead><tr><th>Transporter</th><th title="Purchase price">Buy $</th><th title="Annual upkeep">Upkeep $/yr</th><th title="Net operating profit per game month">Net $/mo</th><th title="Annual operating return on purchase price">ROI / yr</th><th title="Estimated months to recover purchase price">Payback (mo)</th></tr></thead><tbody>
       ${samples.map(s=>{const v=s.samples[distances.indexOf(distance)];return '<tr><th scope="row">'+VEHICLE_DEFS[s.kind].label+'</th>'+
         (v?[VEHICLE_DEFS[s.kind].cost,v.annualUpkeep,Math.round(v.profitPerMonth),Math.round(v.roiPerYear)+'%',v.paybackMonths===null?'No payback':Math.max(1,Math.ceil(v.paybackMonths))].map(n=>'<td>'+n+'</td>').join(''):'<td colspan="5">Unavailable</td>')+'</tr>';}).join('')}

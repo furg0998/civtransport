@@ -3,7 +3,7 @@ import { GameSimulation, SIM_CONFIG as C, VEHICLE_DEFS, hexDistance, hexKey, dir
 import { A, B, buy, order, orderFixture, makeTile, until } from './orderFixtures.js';
 
 function frozenResearch() {
-  const s = new GameSimulation(42);
+  const s = new GameSimulation(42,undefined,{geography:'legacy'});
   s.state.civActiveResearch = null;
   return s;
 }
@@ -48,7 +48,7 @@ describe('05 established civilisation rules', () => {
   });
 
   it('independent development is deterministic, and does not debit or require the player', () => {
-    const a = new GameSimulation(42), b = new GameSimulation(42);
+    const a = new GameSimulation(42,undefined,{geography:'legacy'}), b = new GameSimulation(42,undefined,{geography:'legacy'});
     a.simulateMonths(144); b.simulateMonths(144, 0.3);
     expect(a.state.monthIndex).toBe(144);
     expect(a.state.cities).toEqual(b.state.cities);
@@ -200,7 +200,7 @@ describe('05 prototype assumptions (not final balancing)', () => {
 
   it('all five roster entries charge configured upkeep when cash covers it',()=>{
     const s=orderFixture('cobble');
-    const vs=(Object.keys(VEHICLE_DEFS) as (keyof typeof VEHICLE_DEFS)[]).map(k=>buy(s,k,A));
+    const vs=(Object.keys(VEHICLE_DEFS) as (keyof typeof VEHICLE_DEFS)[]).filter(k=>k!=='barge').map(k=>buy(s,k,A));
     const cash=s.state.playerMoney;
     s.simulateMonths(1);
     const total=vs.reduce((acc,v)=>{

@@ -179,7 +179,7 @@ describe('mail sourcing, validation and payment',()=>{
 });
 
 describe('current fleet unit economics and access',()=>{
-  const kinds=Object.keys(VEHICLE_DEFS) as VehicleKind[];
+  const kinds=(Object.keys(VEHICLE_DEFS) as VehicleKind[]).filter(k=>k!=='barge');
   for(const kind of kinds){
     it(`${kind}: actual capacity, purchase, one payment and city contribution`,()=>{
       const s=orderFixture(kind==='ox_cart'?'cobble':'dirt');

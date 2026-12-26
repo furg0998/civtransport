@@ -1,4 +1,4 @@
-import { cargoTransitStatus, operatingTotals, type GameSimulation, type HexCoord, type Vehicle, type VehicleState } from '@civtransport/sim';
+import { mixedHold, cargoTransitStatus, operatingTotals, type GameSimulation, type HexCoord, type Vehicle, type VehicleState } from '@civtransport/sim';
 
 import {cargoWeightLabel} from './cargoLabels.js';
 
@@ -10,6 +10,7 @@ const stateLabels: Record<VehicleState, string> = {
 export function describeOrderLocation(sim: GameSimulation, coord: HexCoord): string {
   const tile = sim.getTile(coord), city = sim.getCityAt(coord);
   const location = `(${coord.q}, ${coord.r})`;
+  if(tile?.building==='wharf')return `Wharf ${location}`;
   if (tile?.building === 'station') return `Station ${location}`;
   if (tile?.building === 'farm') return `Farm ${location}`;
   if (tile?.building === 'lumber_camp') return `Lumber camp ${location}`;
@@ -21,17 +22,19 @@ export function describeOrderLocation(sim: GameSimulation, coord: HexCoord): str
 /** Read-only contextual fields from the selected vehicle, never the global
  * draft. The signature includes repeat, blockage and actual cargo origin. */
 export function vehicleDetails(sim: GameSimulation, v: Vehicle) {
+  const hold=v.kind==='barge'?mixedHold(v.cargoLots):null;
+  const next=v.bargeOrder?.stops[v.bargeStopIndex??0];
   const cargoKind = v.cargoKind ?? v.order?.cargo;
   const cap = cargoKind ? sim.getCargoCapacity(v.kind,cargoKind) : null;
   const t=cargoTransitStatus(v.cargoLots,sim.state.elapsedSeconds);
   return {
     transit:v.cargoAmount>0?(t.oldestSeconds===null?'Age unknown':`${Math.floor(t.oldestSeconds)}s / ${Math.round(t.retention!*100)}%`):null,
     id: v.id, name: v.name, state: stateLabels[v.state], blockedReason: v.blockedReason,
-    origin: v.order ? describeOrderLocation(sim, v.order.origin) : null,
-    destination: v.order ? describeOrderLocation(sim, v.order.destination) : null,
-    assignedCargo: v.order ? cargoWeightLabel(v.order.cargo) : null,
-    repeat: v.order ? (v.order.repeat ? 'Continuous' : 'One delivery') : null,
-    cargo: cargoKind && cap
+    origin: next?describeOrderLocation(sim,v.bargeOrder!.stops[0].wharf):v.order ? describeOrderLocation(sim, v.order.origin) : null,
+    destination: next?describeOrderLocation(sim,next.wharf):v.order ? describeOrderLocation(sim, v.order.destination) : null,
+    assignedCargo: next?'Mixed cargo':v.order ? cargoWeightLabel(v.order.cargo) : null,
+    repeat: v.bargeOrder?(v.bargeOrder.repeat?'Continuous':'One trip'):v.order ? (v.order.repeat ? 'Continuous' : 'One delivery') : null,
+    cargo: hold?`${hold.units}/${hold.space} · weight ${hold.weight}/${hold.limit} · ${(['food','wood','stone','mail'] as const).map(c=>cargoWeightLabel(c)+' '+v.cargoLots.filter(l=>l.cargo===c).reduce((n,l)=>n+l.units,0)).join(' · ')}`:cargoKind && cap
       ? `${v.cargoAmount} / ${cap.units} ${cargoWeightLabel(cargoKind)} · ${cap.weightLimited?'Weight limited':'Full capacity'}`
       : `Empty (nominal space ${sim.getVehicleCapacity(v.kind)})`,
     loadedFrom: v.cargoAmount > 0 && v.cargoOrigin && v.order &&

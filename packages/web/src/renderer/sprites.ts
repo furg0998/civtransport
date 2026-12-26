@@ -27,6 +27,7 @@ const VEHICLE_HIT_BOUNDS: Record<VehicleKind, VehicleHitBounds> = {
   donkey: { halfW: 15, top: 24, bottom: 5 },
   horse: { halfW: 17, top: 25, bottom: 5 },
   horse_cart: { halfW: 26, top: 25, bottom: 5 },
+  barge: {halfW: 16, top: 13, bottom: 8},
   ox_cart: { halfW: 28, top: 26, bottom: 5 },
 };
 

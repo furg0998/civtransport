@@ -6,6 +6,7 @@ import {
   oppositeDir,
   type HexCoord,
 } from './hex.js';
+import { generateHydrology } from './hydrology.js';
 import { CITY_NAMES, SIM_CONFIG, TERRAIN_DEFS } from './config.js';
 import type { City, HexTile, ResourceKind, TerrainType } from './types.js';
 
@@ -168,7 +169,11 @@ export const FIXED_PLACEMENTS: readonly FixedPlacement[] = [
   { coord: { q: 3, r: 6 }, terrain: 'marsh', building: 'none' },
 ];
 
-export function generateWorld(seed = 42, radius = DEFAULT_MAP_RADIUS): GeneratedWorld {
+function hexNeighborsForCapital(): string[] {
+  return ['0,0','-1,0','0,-1','1,0','0,1','1,-1','-1,1'];
+}
+export interface WorldOptions { geography?: 'legacy' | 'waterways'; coastal?: boolean }
+export function generateWorld(seed = 42, radius = DEFAULT_MAP_RADIUS, options: WorldOptions = {}): GeneratedWorld {
   const rng = createRng(seed);
   const tiles = new Map<string, HexTile>();
 
@@ -221,7 +226,7 @@ export function generateWorld(seed = 42, radius = DEFAULT_MAP_RADIUS): Generated
 
   // Carve a slender continuous river corridor (one hex wide) around the east/south of centre
   const inMap = (c: HexCoord) => hexDistance(c, { q: 0, r: 0 }) <= radius;
-  const riverPath = riverCorridor().filter(inMap);
+  const riverPath = options.geography === 'legacy' ? riverCorridor().filter(inMap) : [];
   const riverKeys = new Set<string>();
   for (const rc of riverPath) {
     // Keep capital center dry
@@ -325,6 +330,10 @@ export function generateWorld(seed = 42, radius = DEFAULT_MAP_RADIUS): Generated
     settlerProgress: 0,
   };
 
+  if (options.geography !== 'legacy') {
+    generateHydrology(tiles, seed, radius, options.coastal ?? false,
+      new Set([...FIXED_PLACEMENTS.map(p=>hexKey(p.coord)), ...hexNeighborsForCapital()]));
+  }
   return {
     tiles,
     cities: [capital],

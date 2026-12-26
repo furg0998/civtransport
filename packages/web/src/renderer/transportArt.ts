@@ -28,16 +28,17 @@ export function transportFrameRect(kind:VehicleKind,direction:number,loaded:bool
 export function transportMovementPhase(v:Pick<Vehicle,'kind'|'state'|'nextPos'|'routeIndex'|'edgeProgress'>):number {
   if(!v.nextPos||(v.state!=='to_origin'&&v.state!=='to_destination'))return 0;
   const progress=Math.max(0,Math.min(1,v.edgeProgress));
-  return mod(Math.floor((v.routeIndex+progress)*data.kinds[v.kind].cyclesPerHex*data.phaseCount),data.phaseCount);
+  return mod(Math.floor((v.routeIndex+progress)*(v.kind==='barge'?1:data.kinds[v.kind].cyclesPerHex)*data.phaseCount),data.phaseCount);
 }
 export function transportPreviewPhase(kind:VehicleKind,timeSec:number,moving:boolean):number {
   if(!moving)return 0;
-  const rates:Record<VehicleKind,number>={runner:7,donkey:8,horse:10,horse_cart:8,ox_cart:6};
+  const rates:Record<VehicleKind,number>={runner:7,donkey:8,horse:10,horse_cart:8,ox_cart:6,barge:4};
   return mod(Math.floor(timeSec*rates[kind]),data.phaseCount);
 }
 
 /** Conservative union over frame/direction/load silhouettes, in scaled world pixels. */
 export function transportHitBounds(kind:VehicleKind):VehicleHitBounds {
+  if(kind==='barge')return {halfW:16,top:13,bottom:8};
   const [left,top,right,bottom]=data.kinds[kind].bounds;
   return {halfW:Math.max(-left,right)*TRANSPORT_WORLD_SCALE,top:Math.max(0,-top)*TRANSPORT_WORLD_SCALE,bottom:Math.max(0,bottom)*TRANSPORT_WORLD_SCALE};
 }
@@ -66,8 +67,19 @@ export class TransportAtlas {
   }
   public get ready():boolean{return this.state==='ready'&&this.image!==null;}
   public draw(ctx:CanvasRenderingContext2D,opts:PixelTransportOptions):boolean {
-    if(!this.ready)return false;
     const {kind,position:p,direction,loaded,phase,selected=false,scale=1}=opts;
+    if(kind==='barge'){
+      ctx.save();ctx.translate(Math.round(p.x),Math.round(p.y));ctx.scale(scale,scale);ctx.rotate(-direction*Math.PI/3);
+      if(selected){ctx.strokeStyle='#ffdf6b';ctx.beginPath();ctx.ellipse(0,0,18,9,0,0,Math.PI*2);ctx.stroke();}
+      if(phase){ctx.fillStyle='#b2e1df';ctx.fillRect(-18-phase,-4,6,1);ctx.fillRect(-18-phase,3,6,1);}
+      ctx.fillStyle='#352d25';ctx.fillRect(-12,-5,23,10);ctx.fillRect(-15,-3,29,6);
+      ctx.fillStyle='#9c673b';ctx.fillRect(-11,-4,21,8);ctx.fillRect(-13,-2,26,4);
+      ctx.fillStyle='#d2a46a';ctx.fillRect(-10,-2,19,4);
+      if(loaded){ctx.fillStyle='#685032';ctx.fillRect(-8,-4,6,6);ctx.fillRect(1,-4,6,6);ctx.fillStyle='#bc9566';ctx.fillRect(-7,-3,4,2);ctx.fillRect(2,-3,4,2);}
+      ctx.fillStyle='#48382b';ctx.fillRect(8,-7,1,7);ctx.fillStyle='#efcf8a';ctx.fillRect(9,-7,4,3);
+      ctx.restore();return true;
+    }
+    if(!this.ready)return false;
     const [sx,sy,w,h]=transportFrameRect(kind,direction,loaded,phase);
     const [dx,dy,dw,dh]=transportDestinationRect(p,scale);
     if(selected){

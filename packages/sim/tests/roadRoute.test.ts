@@ -12,7 +12,7 @@ const snapshot = (s: GameSimulation) => ({
 
 describe('Prompt 02 atomic road route', () => {
   it('quotes sequential construction on copies, then commits exactly the quote and reciprocal masks', () => {
-    const s = new GameSimulation(42), sequential = new GameSimulation(42);
+    const s = new GameSimulation(42,undefined,{geography:'legacy'}), sequential = new GameSimulation(42,undefined,{geography:'legacy'});
     expect(s.getTile(route[1])?.terrain).toBe('mountain');
     const before = snapshot(s);
     const quote = s.previewRoadRoute(route, 'trail');
@@ -33,7 +33,7 @@ describe('Prompt 02 atomic road route', () => {
   });
 
   it('blocks unaffordable whole route, even if the first link is affordable', () => {
-    const s = new GameSimulation(42);
+    const s = new GameSimulation(42,undefined,{geography:'legacy'});
     const first = s.previewRoadRoute(route.slice(0, 2), 'trail');
     s.state.playerMoney = first.cost;
     const before = snapshot(s);
@@ -46,7 +46,7 @@ describe('Prompt 02 atomic road route', () => {
   });
 
   it('does not charge for duplicate links in a draft or already connected roads', () => {
-    const s = new GameSimulation(42);
+    const s = new GameSimulation(42,undefined,{geography:'legacy'});
     const base = s.previewRoadRoute(route, 'trail');
     const repeated = [...route, route[1], route[2], route[1], route[0]];
     expect(s.previewRoadRoute(repeated, 'trail').cost).toBe(base.cost);
@@ -57,7 +57,7 @@ describe('Prompt 02 atomic road route', () => {
   });
 
   it('rejects disconnected, out-of-bounds, cliff and incompatible accumulated mountain masks without partial roads', () => {
-    const s = new GameSimulation(42), before = snapshot(s);
+    const s = new GameSimulation(42,undefined,{geography:'legacy'}), before = snapshot(s);
     const badPaths: HexCoord[][] = [
       [route[0], route[2]],
       [route[0], route[1], { q: 99, r: 99 }],
@@ -72,7 +72,7 @@ describe('Prompt 02 atomic road route', () => {
   });
 
   it('preserves public ownership and existing surface; re-quotes if city construction changes the price', () => {
-    const s = new GameSimulation(42);
+    const s = new GameSimulation(42,undefined,{geography:'legacy'});
     const quote = s.previewRoadRoute(route, 'trail');
     expect(s.connectHexes(route[0], route[1], true, 'trail').ok).toBe(true);
     const before = snapshot(s);
@@ -88,7 +88,7 @@ describe('Prompt 02 atomic road route', () => {
   });
 
   it('does not turn existing dirt into trail when extending a public road on plains', () => {
-    const s = new GameSimulation(42);
+    const s = new GameSimulation(42,undefined,{geography:'legacy'});
     const b = [...s.state.tiles.values()].find(t => t.terrain === 'plains' && t.roadMask === 0 &&
       [0, 3].every(d => {
         const n = s.getTile(hexNeighbor(t, d));
@@ -106,7 +106,7 @@ describe('Prompt 02 atomic road route', () => {
   });
 
   it('does not bypass locked cobblestone tech or new-tile terrain restriction', () => {
-    const s = new GameSimulation(42), before = snapshot(s);
+    const s = new GameSimulation(42,undefined,{geography:'legacy'}), before = snapshot(s);
     expect(s.previewRoadRoute(route, 'cobble').valid).toBe(false);
     expect(s.buildRoadRoute(route, 'cobble', 0).ok).toBe(false);
     expect(s.previewRoadRoute(route, 'dirt').valid).toBe(false);
@@ -115,7 +115,7 @@ describe('Prompt 02 atomic road route', () => {
   });
 
   it('builds automatic bridge surfaces with the same cost as single-edge construction', () => {
-    const s = new GameSimulation(42), sequential = new GameSimulation(42);
+    const s = new GameSimulation(42,undefined,{geography:'legacy'}), sequential = new GameSimulation(42,undefined,{geography:'legacy'});
     const river = [...s.state.tiles.values()].find(t => t.terrain === 'river' && t.roadMask === 0 &&
       [0, 1, 2, 3, 4, 5].some(d => {
         const n = s.getTile(hexNeighbor(t, d));

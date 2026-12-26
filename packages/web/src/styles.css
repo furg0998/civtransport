@@ -929,3 +929,8 @@ body,
   .purchase-menu { max-height:calc(100dvh - var(--menu-top,66px) - 16px); overflow-y:auto; overscroll-behavior:contain; }
   .purchase-menu .tile-menu-header { position:sticky; top:-10px; background:var(--bg-panel); z-index:1; }
 }
+
+.barge-stops{display:flex;gap:8px;overflow:auto;max-height:30vh;max-width:85vw}
+.barge-stop{flex:0 0 auto;padding:7px;border:1px solid #53686d;border-radius:5px;background:#20343a}
+.barge-stop .hud-btn{padding:4px;margin:2px;font-size:12px}
+.mode-banner select{max-width:180px;color:#f5e9d0;background:#20343a;border:1px solid #65787c;border-radius:4px;padding:4px}

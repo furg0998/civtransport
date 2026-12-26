@@ -32,6 +32,8 @@ export const SIM_CONFIG = {
   /** Global scale on monthly vehicle upkeep. */
   UPKEEP_SCALE: 1.0,
   STATION_BUILD_COST: 65,
+  WHARF_BUILD_COST: 100,
+  WHARF_STORAGE: 120,
   DIRT_UPGRADE_COST: 16,
   COBBLE_UPGRADE_COST: 30,
   MIN_ROAD_SEGMENT_COST: 8,
@@ -366,6 +368,7 @@ export const VEHICLE_DEFS: Record<VehicleKind, VehicleDef> = {
     terrainSpeedMod: { plains: 1.05, hills: 0.75, forest: 0.85 },
     summary: 'Heavy bulk hauler. Needs cobblestone to cross mountains or marsh.',
   },
+  barge: {kind:'barge',label:'River Barge',cost:500,speedHexPerSec:1.05,capacity:60,upkeepPerMonth:5,loadTimeSeconds:2.4,needsWideRoadOnRough:false,requiresCobblestone:false,terrainSpeedMod:{},summary:'Mixed bulk freight on rivers and lakes.'},
   ox_cart: {
     kind: 'ox_cart',
     label: 'Ox & Cart',
@@ -537,6 +540,7 @@ export const ENDURANCE_PROFILES: Record<VehicleKind,{peak:number;sustainable:num
   donkey:{peak:1,sustainable:1,endurance:0,recoverySeconds:0},
   horse:{peak:1.3,sustainable:.9,endurance:15,recoverySeconds:12},
   horse_cart:{peak:1.15,sustainable:.85,endurance:20,recoverySeconds:15},
+  barge:{peak:1,sustainable:1,endurance:0,recoverySeconds:0},
   ox_cart:{peak:1,sustainable:1,endurance:0,recoverySeconds:0},
 };
 export const TERRAIN_FATIGUE: Record<TerrainType,number> = {
@@ -547,7 +551,7 @@ export const TERRAIN_FATIGUE: Record<TerrainType,number> = {
 // Minimum loaded fatigue relative to a full weight budget (experimental).
 export const MIN_LOADED_FATIGUE_MULTIPLIER = .25;
 export const CARGO_WEIGHTS: Record<ResourceKind,number> = {mail:1,food:2,wood:3,stone:4};
-export const VEHICLE_WEIGHT_LIMITS: Record<VehicleKind,number> = {runner:8,donkey:20,horse:12,horse_cart:84,ox_cart:180};
+export const VEHICLE_WEIGHT_LIMITS: Record<VehicleKind,number> = {runner:8,donkey:20,horse:12,horse_cart:84,ox_cart:180,barge:200};
 
 /** Experimental payment retention profiles in simulation seconds. */
 export const CARGO_TIME_PROFILES: Record<ResourceKind,{grace:number;halfLife:number;floor:number}> = {
@@ -560,5 +564,5 @@ export const CARGO_TIME_PROFILES: Record<ResourceKind,{grace:number;halfLife:num
 /** Optional additional expenses; default zero preserves monthly upkeep balance. */
 export const EXTRA_OPERATING_COSTS: Record<VehicleKind,{perHex:number;perSecond:number}> = {
   runner:{perHex:0,perSecond:0},donkey:{perHex:0,perSecond:0},horse:{perHex:0,perSecond:0},
-  horse_cart:{perHex:0,perSecond:0},ox_cart:{perHex:0,perSecond:0},
+  horse_cart:{perHex:0,perSecond:0},ox_cart:{perHex:0,perSecond:0},barge:{perHex:0,perSecond:0},
 };
