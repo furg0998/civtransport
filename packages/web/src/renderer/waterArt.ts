@@ -54,10 +54,13 @@ export function drawWaterRipples(ctx:CanvasRenderingContext2D,tile:HexTile,time:
  * stacks proportional to fullness/mix. 12 slots at 120 units, no empty piles.
  * Every nonzero cargo kind is visible even for a very small quantity. */
 export function wharfCargoPiles(stock:Readonly<Record<ResourceKind,number>>):ResourceKind[]{
+  return stockCargoPiles(stock,SIM_CONFIG.WHARF_STORAGE);
+}
+export function stockCargoPiles(stock:Readonly<Record<ResourceKind,number>>,capacity:number):ResourceKind[]{
   const entries=WHARF_CARGOS.filter(c=>stock[c]>0);
   if(!entries.length)return [];
   const total=entries.reduce((n,c)=>n+stock[c],0);
-  const slots=Math.max(entries.length,Math.min(12,Math.ceil(12*total/SIM_CONFIG.WHARF_STORAGE)));
+  const slots=Math.max(entries.length,Math.min(12,Math.ceil(12*total/capacity)));
   const extra=slots-entries.length;
   const shares=entries.map(c=>{const exact=extra*stock[c]/total;return {cargo:c,count:1+Math.floor(exact),rem:exact-Math.floor(exact)};});
   let remaining=slots-shares.reduce((n,s)=>n+s.count,0);
@@ -109,4 +112,19 @@ export function drawWharf(ctx:CanvasRenderingContext2D,tile:HexTile) {
     return {cargo,x:Math.round(x),y:Math.round(y)};
   }).sort((a,b)=>a.y-b.y||a.x-b.x);
   for(const pile of positions)if(!atlas.draw(ctx,wharfCargoFrame(pile.cargo),pile))drawCargoPile(ctx,pile.cargo,pile.x,pile.y);
+}
+
+/** A station has a separate 80-unit stockpile for each land cargo,
+ * not the wharf's shared 120-unit capacity. Render only stored inventory,
+ * not cargo in vehicles or adjacent producers. Same native cargo sprites. */
+export function stationCargoPiles(stock:Readonly<Record<ResourceKind,number>>):ResourceKind[]{
+  return stockCargoPiles(stock,3*SIM_CONFIG.MAX_TILE_STOCKPILE);
+}
+export function drawStationStock(ctx:CanvasRenderingContext2D,tile:HexTile,position:{x:number;y:number}){
+  if(tile.building!=='station')return;
+  const atlas=getWaterwayAtlas();
+  for(const [i,cargo] of stationCargoPiles(tile.stockpile).entries()){
+    const pile={x:Math.round(position.x-12+(i%4)*8),y:Math.round(position.y+5+Math.floor(i/4)*6)};
+    if(!atlas.draw(ctx,wharfCargoFrame(cargo),pile))drawCargoPile(ctx,cargo,pile.x,pile.y);
+  }
 }

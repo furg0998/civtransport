@@ -59,7 +59,7 @@ export class GameSession {
             <fieldset class="size-fieldset">
               <legend>Map size</legend>
               <div class="size-grid">
-                ${MAP_SIZES.map(s=>`<label class="size-option"><input type="radio" name="radius" value="${s.radius}" ${s.id==='medium'?'checked':''}><span><strong>${s.label}</strong><small>${mapTileCount(s.radius).toLocaleString('en-AU')} hexes</small></span></label>`).join('')}
+                ${MAP_SIZES.map(s=>`<label class="size-option"><input type="radio" name="radius" value="${s.radius}" ${s.id==='medium'?'checked':''}><span><strong>${s.label}</strong><small>${mapTileCount(s.radius).toLocaleString('en-AU')} hexes · up to ${s.cityLimit} cities</small></span></label>`).join('')}
               </div>
             </fieldset>
             <div class="seed-field">

@@ -24,8 +24,9 @@ Keep the screen open for the miniature living world. Avoid heavy permanent sideb
      - **Upgrade to Cobblestone Road** (`$30`) on eligible dirt roads once Cobblestone Roads tech is unlocked.
      - **Place Transporter** (shown whenever the tile has a road or building) → picker for **Human Runner**, **Pack Donkey**, **Pack Horse**, **Horse & Cart**, and **Ox & Cart**; placing the vehicle begins route assignment.
 4. **Bottom Mode Banner:** Appears only during active Road Building or Route Assignment, with step hints and Cancel (`Esc`). Road planning adds a visible total, Undo and an affordability-gated Build button.
-5. **Compact Fleet Strip (bottom-left):** Appears once you own transporters, showing each vehicle's cargo and lifetime earnings; clicking selects it and highlights its route on the map.
+5. **Transporters window:** On demand from the HUD (More on narrow/touch screens); no permanent fleet strip. Filter by name, type, status and cargo, and sort name, type, status, load, trips, earnings or operating profit. Selecting a row closes the window and centres the map on the transporter with its normal context controls.
 6. **Tech Tree Drawer:** Toggled on demand from the top bar, displaying both Player Transport Techs (buyable) and Civilisation Techs (auto-researched with live progress bar + Sponsor button).
+7. **Recommended tasks window:** On demand from the HUD. Up to 16 live, ranked suggestions from known food deficits, visible construction quotas and city-to-city mail; identify available stock, source/destination, distance, existing donkey-road connectivity and active land service where relevant. Link to source and town inspection; never reveal hidden terrain, dispatch a vehicle or promise profit. Recompute only while open, at most once per second. Farm map labels use a wheat icon and stock count. Stations show per-cargo stockpile gauges and live cargo piles in the world, using the wharf cargo artwork and the station's own per-cargo limit.
 
 ## Road planning (Prompt 02)
 
@@ -54,7 +55,7 @@ Planned Prompt 06a2 exposes cargo-specific effective units per trip in the exist
 - Tap a hex or transporter to inspect it; drag the map with one finger to pan. Pinch with two fingers to zoom around the moving midpoint.
 - A drag, pinch, cancelled contact or release over an overlay must never select a hex, append a road draft or assign an order. A small amount of tap jitter is tolerated.
 - The on-screen **− / + / Home** buttons zoom out/in around the view centre and return to the initial camera view without changing the simulation.
-- On a narrow window or touch-first device, the HUD stays compact; secondary tools (Sprites, Tips and Auto-Start Demo) are under **More**. Tile and vehicle details open in a scrollable bottom panel, the fleet scrolls horizontally, and build/order controls occupy a separate bottom area with large tap targets.
+- On a narrow window or touch-first device, the HUD stays compact; secondary tools (Transporters, Tasks, Economics, Sprites, Tips and Auto-Start Demo) are under **More**. Tile and vehicle details open in a scrollable bottom panel, the on-demand fleet table scrolls horizontally, and build/order controls occupy a separate bottom area with large tap targets.
 - Road planning uses successive taps on adjacent tiles; Undo, Build and Cancel remain explicit buttons. Delivery assignment uses successive origin and destination taps with the existing cargo/repeat controls.
 - Mouse drag, hover tooltips, scroll-wheel zoom, WASD/arrow panning, Escape and right-click cancel remain available on desktop.
 

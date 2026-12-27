@@ -39,7 +39,9 @@ import { SpriteViewerController } from './spriteViewer.js';
 import { RoadPlanner } from './roadPlanner.js';
 import { cargoWeightLabel, cargoWeightDescription, cargoWeightClass, WEIGHT_CLASSES, weightClassCapacities } from './cargoLabels.js';
 import { EconomicsDialog } from './economicsDialog.js';
+import { OperationsDialog } from './operationsDialog.js';
 import { wharfDetailsHtml } from './wharfDetails.js';
+import { stationDetailsHtml } from './stationDetails.js';
 import { initialOrderDraft, vehicleDetails } from './vehicleDetails.js';
 import type { SavedView } from './gameSave.js';
 import { MapGestures, transformCamera, type CameraTransform, type Point } from './mapGestures.js';
@@ -85,13 +87,13 @@ export class AppController {
   private hudEl: HTMLElement;
   private menuEl: HTMLElement;
   private bannerEl: HTMLElement;
-  private fleetEl: HTMLElement;
   private techEl: HTMLElement;
   private toastEl: HTMLElement;
   private tooltipEl: HTMLElement;
   private spriteViewerHostEl: HTMLElement;
   private mapControlsEl: HTMLElement;
   private economics: EconomicsDialog;
+  private operations: OperationsDialog;
   private spriteViewer: SpriteViewerController | null = null;
 
   private bargeCargo:ResourceKind[]=['food','wood','stone'];
@@ -119,7 +121,6 @@ export class AppController {
   private readonly gestures = new MapGestures();
   private readonly uiPointers = new Set<number>();
   private mapPointerType = 'mouse';
-  private fleetRoster = '';
   private moreOpen = false;
   private keysPressed = new Set<string>();
   private toastTimer = 0;
@@ -143,7 +144,6 @@ export class AppController {
       </div>
       <div id="tile-menu-host"></div>
       <div id="mode-banner-host"></div>
-      <div class="fleet-strip" id="fleet-strip"></div>
       <div id="tech-drawer-host"></div>
       <div id="toast-host"></div>
       <div id="hex-tooltip" class="hex-tooltip"></div>
@@ -155,13 +155,13 @@ export class AppController {
     this.mapControlsEl = this.root.querySelector('#map-controls') as HTMLElement;
     this.menuEl = this.root.querySelector('#tile-menu-host') as HTMLElement;
     this.bannerEl = this.root.querySelector('#mode-banner-host') as HTMLElement;
-    this.fleetEl = this.root.querySelector('#fleet-strip') as HTMLElement;
     this.techEl = this.root.querySelector('#tech-drawer-host') as HTMLElement;
     this.toastEl = this.root.querySelector('#toast-host') as HTMLElement;
     this.tooltipEl = this.root.querySelector('#hex-tooltip') as HTMLElement;
     this.spriteViewerHostEl = this.root.querySelector('#sprite-viewer-host') as HTMLElement;
 
     this.economics = new EconomicsDialog(this.root,this.sim);
+    this.operations = new OperationsDialog(this.root,this.sim,id=>this.locateVehicle(id),coord=>this.locateTile(coord));
     this.renderer = new WorldCanvasRenderer(this.canvas, this.sim);
     this.renderer.resize();
     if(savedView){
@@ -180,7 +180,7 @@ export class AppController {
   }
 
   public dispose():void {
-    this.windowEvents.abort();this.releaseInput();
+    this.windowEvents.abort();this.releaseInput();this.operations.close();
     if(this.spriteViewer)this.closeSpriteViewer();
   }
 
@@ -214,13 +214,13 @@ export class AppController {
     const overlay = this.buildOverlayState();
     this.renderer.render(timeSec, dtSec, overlay);
 
+    if(this.uiPointers.size===0)this.operations.refresh(dtSec);
     this.uiRefreshAccum += dtSec;
     if (this.uiRefreshAccum >= 0.25) {
       this.uiRefreshAccum = 0;
       const activeEl = document.activeElement;
       this.renderHud();
       if (this.mode === 'build_road' && this.uiPointers.size === 0) this.renderModeBanner();
-      if (this.uiPointers.size === 0) this.renderFleet();
       if (!this.economics.open && (this.selectedHex || this.selectedVehicleId) && this.uiPointers.size === 0 && !this.menuEl.contains(activeEl)) {
         this.renderContextMenu();
       }
@@ -275,7 +275,7 @@ export class AppController {
     window.addEventListener('resize', () => this.renderer.resize(),{signal});
 
     window.addEventListener('keydown', (e) => {
-      if(this.economics.open||this.root.querySelector('dialog.game-session-dialog[open]'))return; // native dialog keyboard handling; preserve current map/order mode
+      if(this.operations.open||this.economics.open||this.root.querySelector('dialog.game-session-dialog[open]'))return; // native dialog keyboard handling; preserve current map/order mode
       const k = e.key.toLowerCase();
       if (this.spriteViewer) {
         if (k === 'escape') {
@@ -504,7 +504,7 @@ export class AppController {
   }
 
   private setMapControlsInert(inert: boolean): void {
-    for (const el of [this.hudEl, this.mapControlsEl, this.menuEl, this.bannerEl, this.fleetEl, this.techEl]) {
+    for (const el of [this.hudEl, this.mapControlsEl, this.menuEl, this.bannerEl, this.techEl]) {
       el.inert = inert;
     }
   }
@@ -632,6 +632,10 @@ export class AppController {
         chip(TERRAIN_ICONS[tile.terrain] ?? '🗺️', tDef.label);
       }
 
+      if(tile.building==='station'){
+        chip('📦',(['food','wood','stone','mail'] as const).filter(c=>tile.stockpile[c]>0).map(c=>CARGO_ICONS[c]+Math.floor(tile.stockpile[c])).join(' · ')||'Empty');
+        hints.push('Click for stored cargo');
+      }
       if (tile.roadMask > 0 && tile.roadSurface !== 'none') {
         const rDef = ROAD_DEFS[tile.roadSurface];
         chip('🛣️', `${rDef.label} ×${rDef.speedMultiplier}`);
@@ -695,7 +699,6 @@ export class AppController {
     this.renderHud();
     this.renderContextMenu();
     this.renderModeBanner();
-    this.renderFleet();
     this.renderTechDrawer();
   }
 
@@ -730,6 +733,8 @@ export class AppController {
           <button class="hud-btn" data-action="tech"></button>
           <button class="hud-btn hud-more" data-action="more" aria-expanded="false" aria-controls="hud-extra">More</button>
           <div class="hud-extra" id="hud-extra">
+            <button class="hud-btn" data-action="fleet">Transporters</button>
+            <button class="hud-btn" data-action="tasks">Tasks</button>
             <button class="hud-btn" data-action="economics">Economics</button>
             <button class="hud-btn" data-action="transport-bars" title="Green: stamina; blue: recovering; gold/red: cargo value remaining" aria-pressed="false">⚡ ⏳ Bars</button>
             <button class="hud-btn" data-action="sprites" title="Inspect all 5 transporter sprites up close">
@@ -766,6 +771,8 @@ export class AppController {
         this.renderHud();
         this.renderTechDrawer();
       });
+      this.hudEl.querySelector('[data-action="fleet"]')?.addEventListener('click',()=>{this.releaseInput();this.operations.show('fleet');});
+      this.hudEl.querySelector('[data-action="tasks"]')?.addEventListener('click',()=>{this.releaseInput();this.operations.show('tasks');});
       this.hudEl.querySelector('[data-action="economics"]')?.addEventListener('click',()=>{this.keysPressed.clear();this.economics.show(this.selectedVehicleId);});
       this.hudEl.querySelector('[data-action="transport-bars"]')?.addEventListener('click',()=>{this.showTransportBars=!this.showTransportBars;this.renderHud();});
       this.hudEl.querySelector('[data-action="sprites"]')?.addEventListener('click', () => {
@@ -1029,6 +1036,8 @@ export class AppController {
         </div>
       `;
     }
+
+    if(tile.building==='station')statsHtml+=stationDetailsHtml(tile);
 
     if (tile.roadMask > 0) {
       statsHtml += `<div class="stat-row road-ownership"><span>Road owner</span><strong>${tile.roadOwner === 'public' ? 'Public' : 'Player'}</strong></div>`;
@@ -1469,43 +1478,23 @@ export class AppController {
     });
   }
 
-  private renderFleet(): void {
-    const vehicles = this.sim.knownVehicles;
-    const roster = JSON.stringify(vehicles.map((v) => [v.id, v.name]));
-    if (roster !== this.fleetRoster) {
-      this.fleetRoster = roster;
-      const scrollLeft = this.fleetEl.scrollLeft;
-      const scrollTop = this.fleetEl.scrollTop;
-      this.fleetEl.innerHTML = vehicles.map((v) => `
-        <button class="fleet-chip" data-vid="${v.id}">
-          <strong>${v.name}</strong>
-          <span class="cargo-pill"></span>
-        </button>
-      `).join('');
-      this.fleetEl.scrollLeft = scrollLeft;
-      this.fleetEl.scrollTop = scrollTop;
-      this.fleetEl.querySelectorAll<HTMLElement>('[data-vid]').forEach((el) => {
-        el.addEventListener('click', () => {
-          this.menuEl.querySelector('.tile-menu')?.scrollTo(0, 0);
-          this.selectedVehicleId = el.dataset.vid!;
-          this.selectedHex = null;
-          this.roadPlanner.cancel();
-          this.orderOriginHex = null;
-          this.mode = 'inspect';
-          this.refreshUI();
-        });
-      });
-    }
-    this.fleetEl.querySelectorAll<HTMLElement>('[data-vid]').forEach((el, i) => {
-      const v = vehicles[i];
-      const selected = v.id === this.selectedVehicleId;
-      el.classList.toggle('selected', selected);
-      el.setAttribute('aria-pressed', String(selected));
-      const pill = el.querySelector('.cargo-pill')!;
-      const cargo=v.cargoKind??v.order?.cargo;
-      const label = `${v.paused?'Paused · ':v.state === 'blocked' ? 'Blocked · ' : ''}${v.kind==='barge'?v.cargoAmount+'/60 mixed cargo':cargo ? v.cargoAmount+'/'+this.sim.getCargoCapacity(v.kind,cargo).units+' '+cargoWeightLabel(cargo) : 'Idle'} • $${Math.round(v.totalEarned)}`;
-      if (pill.textContent !== label) pill.textContent = label;
-    });
+  private focusCoord(coord:HexCoord):void {
+    const tile=this.sim.getKnownTile(coord);
+    if(!tile)return;
+    const p=hexToWorld(coord.q,coord.r,tile.elevation);
+    this.renderer.camera.x=p.x;this.renderer.camera.y=p.y;
+  }
+
+  private locateVehicle(id:string):void {
+    const v=this.sim.knownVehicles.find(v=>v.id===id);if(!v)return;
+    this.cancelMode();this.selectedVehicleId=id;
+    this.focusCoord(v.pos);this.refreshUI();
+  }
+
+  private locateTile(coord:HexCoord):void {
+    if(!this.sim.getKnownTile(coord))return;
+    this.cancelMode();this.selectedHex={...coord};this.menuSubtab='main';
+    this.focusCoord(coord);this.refreshUI();
   }
 
   private renderTechDrawer(): void {

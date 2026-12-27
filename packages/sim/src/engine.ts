@@ -52,7 +52,7 @@ import { newWharfFlow,recordWharfTransfer,rolloverWharfFlows } from './wharfThro
 import { chooseFrontier, expeditionEdge, expeditionRoutes, expeditionRestTile, expeditionTurn } from './expeditions.js';
 import type { Expedition, ExpeditionEvent } from './types.js';
 import { nearFreshwater, navigableWater } from './hydrology.js';
-import { DEFAULT_MAP_RADIUS, MAX_GAME_MAP_RADIUS, mapTileCount, isGameSeed, generateWorld, type WorldOptions } from './worldgen.js';
+import { DEFAULT_MAP_RADIUS, MAX_GAME_MAP_RADIUS, cityLimitForRadius, mapTileCount, isGameSeed, generateWorld, type WorldOptions } from './worldgen.js';
 
 export interface ActionResult {
   ok: boolean;
@@ -2023,7 +2023,8 @@ export class GameSimulation {
 
   private stepSettlementFounding(city: City): void {
     const C=SIM_CONFIG;
-    if (this.state.cities.length+Object.keys(this.state.settlementReservations).length >= C.MAX_CITIES) return;
+    const limit=this.options.legacySettlement?C.LEGACY_MAX_CITIES:cityLimitForRadius(this.state.radius);
+    if (this.state.cities.length+Object.keys(this.state.settlementReservations).length >= limit) return;
     if (city.population < C.FOUNDING_MIN_POP || city.wealth < C.FOUNDING_MIN_WEALTH) return;
     const rate = this.hasCivTech('urban_planning') ? C.URBAN_PLANNING_SETTLER_RATE : C.SETTLER_PROGRESS_RATE;
     city.settlerProgress=Math.min(C.SETTLER_PROGRESS_GOAL,city.settlerProgress+rate);
@@ -2107,7 +2108,7 @@ export class GameSimulation {
         this.expeditionEvent(g,'return');this.state.expeditions=this.state.expeditions.filter(x=>x!==g);continue;
       }
       if(g.status==='outbound'&&g.kind==='settler'&&g.target&&hexEquals(g.pos,g.target)){
-        if(this.validSettlementSite(g.target,g.id)&&this.state.settlementReservations[hexKey(g.target)]===g.id){
+        if(this.state.cities.length<cityLimitForRadius(this.state.radius)&&this.validSettlementSite(g.target,g.id)&&this.state.settlementReservations[hexKey(g.target)]===g.id){
           delete this.state.settlementReservations[hexKey(g.target)];
           const revealed=this.foundCity(g.target,g.people,false);this.expeditionEvent(g,'found',{revealed});
           this.state.expeditions=this.state.expeditions.filter(x=>x!==g);continue;

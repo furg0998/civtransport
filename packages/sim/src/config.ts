@@ -145,7 +145,8 @@ export const SIM_CONFIG = {
   SETTLER_PEOPLE: 10,
   SETTLER_MIN_REMAINING: 30,
   SETTLER_MIN_RESILIENCE: 2,
-  MAX_CITIES: 5,
+  // Historical comparison fixture only; playable caps come from MAP_SIZES.
+  LEGACY_MAX_CITIES: 5,
   FOUNDING_MIN_POP: 48,
   FOUNDING_MIN_WEALTH: 85,
   SETTLER_PROGRESS_RATE: 9.5,
@@ -536,6 +537,16 @@ export const CITY_NAMES = [
   'Highcrag',
   'Millhaven',
   'Pinehollow',
+  'Rivergate', 'Willowbank', 'Ashford', 'Cedarbridge', 'Elmstead',
+  'Maplecross', 'Foxglade', 'Hillcrest', 'Westmere', 'Barrowfield',
+  'Eastwatch', 'Dunwick', 'Silverbrook', 'Ravenford', 'Hazelgrove',
+  'Greystone', 'Thornfield', 'Mistwood', 'Larkspur', 'Redcliff',
+  'Oakridge', 'Birchwater', 'Fairhaven', 'Windmere', 'Amberley',
+  'Meadowford', 'Brookstead', 'Glenhaven', 'Northwick', 'Copperhill',
+  'Rosemere', 'Clearwater', 'Bellgrove', 'Greenbank', 'Sunridge',
+  'Ironwood', 'Rushford', 'Hawthorn', 'Springvale', 'Wrenfield',
+  'Mossbridge', 'Starford', 'Whitecliff', 'Fernbrook', 'Elderwick',
+  'Southmere', 'Kingswell', 'Goldcrest',
 ];
 
 /** Territory boundary colours, cycled per city in founding order. */

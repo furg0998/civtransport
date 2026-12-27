@@ -29,7 +29,7 @@ import {
   type Point2D,
 } from './geometry.js';
 import { deliveryCreditLabels, DELIVERY_CREDIT_SECONDS, DELIVERY_PREVIEW_SECONDS } from './deliveryPopups.js';
-import { drawWaterGeometry, drawWaterRipples, drawWharf } from './waterArt.js';
+import { drawWaterGeometry, drawWaterRipples, drawWharf, drawStationStock } from './waterArt.js';
 import { drawHexBase, drawHexFeatureAndBuilding, drawHexRoads, drawPixelBuildingLabels } from './terrainArt.js';
 import { drawExpedition, expeditionHitBounds } from './expeditionArt.js';
 import { drawVehicleSprite, getVehicleHitBounds } from './sprites.js';
@@ -374,6 +374,7 @@ export class WorldCanvasRenderer {
           buildingLabels.push({tile,placement});
         }
       }
+      if(tile.building==='station')drawStationStock(ctx,tile,placement?.position??hexToWorld(tile.q,tile.r,tile.elevation));
     }
     // Labels stay readable over neighbouring sprites.
     for(const {tile,placement} of buildingLabels) drawPixelBuildingLabels(ctx,tile,placement,knownCities);
