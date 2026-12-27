@@ -97,8 +97,17 @@ with sync_playwright() as p:
     page.locator('[data-action=more]').tap()
     assert page.locator('[data-action=quickstart]').is_visible()
     page.locator('[data-action=quickstart]').tap()
-    assert page.locator('.fleet-chip').count()>=3
-    page.locator('.fleet-chip').first.tap()
+    assert page.locator('.fleet-strip').count()==0
+    page.locator('[data-action=more]').tap()
+    page.locator('[data-action=fleet]').tap()
+    assert page.locator('[data-fleet-vehicle]').count()>=3
+    page.locator('[data-fleet-status]').select_option('Paused')
+    assert page.locator('[data-fleet-vehicle]').count()==0
+    page.locator('[data-fleet-reset]').tap()
+    assert page.locator('[data-fleet-vehicle]').count()>=3
+    page.locator('[data-sort=earned]').tap()
+    assert page.locator('[data-sort=earned]').locator('..').get_attribute('aria-sort')=='descending'
+    page.locator('[data-fleet-vehicle]').first.tap()
     page.locator('[data-vctx=assign]').tap()
     assert state(page)['mode']=='pick_origin'
     before=state(page)

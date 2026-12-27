@@ -9,6 +9,7 @@
 | 00–06e | Accepted baseline: world/roads, five transporters, city economy, stamina, cargo weight and provenance, time-sensitive payouts, costs, profitability and evidence. |
 | 07 | Waterways and multimodal transport: branched rivers, lakes, optional sea, water-dependent settlements, bridge legality, currents, wharves, mixed-cargo barges, logistics and economic balance. |
 | 08 | Fog of war, adventurer expeditions, population-funded settlers, and independent city expansion. |
+| Post-08 map generation | [Proposed map quality milestone](08_map_generation_improvements.md): distributed watersheds, connected settlement capacity, regional resource placement, viable starts and seeded validation. Scope/targets await owner approval before runnable prompts; do not begin Prompt 09 first. |
 | 09 | Industry chains: resource → processor → manufactured goods → demand (e.g. wood → planks; ore → metal → tools). Cities/industries independently produce and request goods; the company transports them. Establish finite throughput and demand; do not make every cargo identical. |
 | 10 | Technology/research progression: deepen the existing separate civ and player tracks, regional and era unlocks, possible research sponsorship. Old modes retain niches; upgrades create new options. |
 | 11 | City development and specialisation: geography, resources, industries, food, wealth and connectivity create different growth patterns and evolving demand. |

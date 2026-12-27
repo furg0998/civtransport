@@ -1571,10 +1571,7 @@ function drawFeatureAndBuildingArt(
       ctx.lineTo(x - 10, y - 14);
       ctx.closePath();
       ctx.fill();
-      // Cargo crates
-      ctx.fillStyle = '#a67442';
-      ctx.fillRect(x - 14, y - 1, 5, 5);
-      ctx.fillRect(x + 10, y - 1, 5, 5);
+      // Dynamic stored cargo is drawn separately by the renderer.
       break;
     }
   }
@@ -1619,24 +1616,37 @@ function drawResourceBadgeUnscaled(
   amount: number,
   color: string
 ): void {
-  const text = `${label}: ${amount}`;
+  const iconOnly=label==='Food';
+  const text = iconOnly ? String(amount) : `${label}: ${amount}`;
   ctx.save();
   ctx.font = '600 10px system-ui, -apple-system, sans-serif';
-  const w = ctx.measureText(text).width + 14;
+  const w = ctx.measureText(text).width + (iconOnly?19:14);
   ctx.fillStyle = 'rgba(28, 25, 21, 0.8)';
   ctx.beginPath();
   ctx.roundRect(x - w / 2, y - 9, w, 16, 8);
   ctx.fill();
 
-  ctx.fillStyle = color;
-  ctx.beginPath();
-  ctx.arc(x - w / 2 + 6, y - 1, 3, 0, Math.PI * 2);
-  ctx.fill();
+  if(iconOnly){
+    // Native wheat icon, independent of the platform's emoji fonts.
+    const ix=x-w/2+7,iy=y-1;
+    ctx.fillStyle='#d9a441';
+    ctx.fillRect(ix,iy-6,1,10);
+    ctx.fillRect(ix-2,iy-4,2,2);ctx.fillRect(ix+1,iy-3,2,2);
+    ctx.fillRect(ix-3,iy-1,3,2);ctx.fillRect(ix+1,iy,3,2);
+    ctx.fillStyle='#f6df91';
+    ctx.fillRect(ix,iy-6,2,2);ctx.fillRect(ix-2,iy-4,1,1);
+    ctx.fillRect(ix+2,iy-3,1,1);
+  }else{
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.arc(x - w / 2 + 6, y - 1, 3, 0, Math.PI * 2);
+    ctx.fill();
+  }
 
   ctx.fillStyle = '#f6f1e6';
   ctx.textAlign = 'left';
   ctx.textBaseline = 'middle';
-  ctx.fillText(text, x - w / 2 + 11, y - 0.5);
+  ctx.fillText(text, x - w / 2 + (iconOnly?15:11), y - 0.5);
   ctx.restore();
 }
 
