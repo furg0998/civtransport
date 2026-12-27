@@ -108,11 +108,16 @@ export interface CargoLot {
   source: HexCoord | null;
   sourceCityId: string | null;
   pickedUpAt: number | null;
+  /** Effective ageing seconds, excluding relay dwell and weighted by transport mode. */
+  transitAgeSeconds: number | null;
+  /** Physical distance travelled per carrier, per unit of this lot. Split children own copies. */
+  carriedHexes: Record<string,number>;
   stationUsed: boolean;
   finalCity?: HexCoord;
   /** Older scalar station inventory has explicitly unknown provenance. */
   legacyUnknown: boolean;
 }
+export interface DeliveryCredit { vehicleId: string; amount: number }
 export interface CargoDelivery {
   vehicleId: string;
   destination: HexCoord;
@@ -120,8 +125,10 @@ export interface CargoDelivery {
   lots: CargoLot[];
   units: number;
   payout: number;
+  /** Shares of the one city payment; sum exactly to payout, not extra cash. */
+  credits: DeliveryCredit[];
   /** Per-lot settlement calculation; legacy comparator records rounded total only. */
-  settlement?: {lotId:string;distance:number;elapsed:number|null;retention:number;stationBonus:number;payout:number}[];
+  settlement?: {lotId:string;distance:number;elapsed:number|null;wallElapsed:number|null;retention:number;stationBonus:number;payout:number}[];
 }
 
 export interface CostAccount {
@@ -208,7 +215,7 @@ export interface SimEvent {
   text: string;
   amount?: number;
   /** Attribution for the existing bounded recent-event list, not a cargo history. */
-  transport?: { vehicleId: string; cargo: ResourceKind; units: number };
+  transport?: { vehicleId: string; cargo: ResourceKind; units: number; credits?: DeliveryCredit[] };
 }
 
 export interface EconomyMetrics {

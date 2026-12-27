@@ -16,6 +16,8 @@ export const SIM_CONFIG = {
   FIXED_STEP_SECONDS: 0.025,
   /** Global throttle on all transporter movement speed (1 = def values). */
   VEHICLE_SPEED_SCALE: 0.3,
+  /** One onboard barge second counts as half a land second for payment retention. */
+  BARGE_CARGO_AGE_MULT: 0.5,
   /** Lower bound on per-edge traversal cost so vehicles never cross instantly. */
   MIN_EDGE_COST: 0.4,
   /** Min edge-progress spacing behind a same-direction vehicle on single-lane roads. */
@@ -368,7 +370,7 @@ export const VEHICLE_DEFS: Record<VehicleKind, VehicleDef> = {
     terrainSpeedMod: { plains: 1.05, hills: 0.75, forest: 0.85 },
     summary: 'Heavy bulk hauler. Needs cobblestone to cross mountains or marsh.',
   },
-  barge: {kind:'barge',label:'River Barge',cost:500,speedHexPerSec:1.05,capacity:60,upkeepPerMonth:5,loadTimeSeconds:2.4,needsWideRoadOnRough:false,requiresCobblestone:false,terrainSpeedMod:{},summary:'Mixed bulk freight on rivers and lakes.'},
+  barge: {kind:'barge',label:'River Barge',cost:500,speedHexPerSec:1.4,capacity:60,upkeepPerMonth:5,loadTimeSeconds:2.4,needsWideRoadOnRough:false,requiresCobblestone:false,terrainSpeedMod:{},summary:'Mixed bulk freight on rivers and lakes.'},
   ox_cart: {
     kind: 'ox_cart',
     label: 'Ox & Cart',

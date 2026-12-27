@@ -95,7 +95,10 @@ export interface WaterwayEstimateParams {
   direction:'downstream'|'upstream'|'calm';
   cargos:{cargo:ResourceKind;supplyPerMonth?:number;units?:number}[];
   loading?:import('./types.js').LoadingPolicy;
+  /** Total feeder cycle time, including return/dwell (throughput only). */
   feederSeconds?:number;
+  /** Loaded land time only; defaults to half the feeder cycle as an approximation. */
+  feederLoadedSeconds?:number;
   feederCosts?:number;
   feederCapital?:number;
   feederDistance?:number;
@@ -126,13 +129,13 @@ export function estimateWaterwayTrip(p:WaterwayEstimateParams){
     }
   }
   if(!shipment.length)return null;
-  const hold=mixedHold(shipment),loadedSeconds=out+dwell+wait+feederSeconds;
+  const hold=mixedHold(shipment),loadedSeconds=out*SIM_CONFIG.BARGE_CARGO_AGE_MULT+(p.feederLoadedSeconds??feederSeconds/2);
   const cycleSeconds=baseCycle+wait;
   const revenue=shipment.reduce((n,l)=>n+Math.round(cargoPayment(l.cargo,l.units,p.distance+(p.feederDistance??0),loadedSeconds).payout),0);
   const upkeep=p.upkeep??monthlyUpkeep('barge',[]);
   const rawCost=upkeep*cycleSeconds/SIM_CONFIG.SECONDS_PER_MONTH+(p.feederCosts??0);
   const costs=Math.round(rawCost),profit=revenue-costs,profitPerMonth=(revenue-rawCost)*SIM_CONFIG.SECONDS_PER_MONTH/cycleSeconds;
   const capital=(p.purchase??VEHICLE_DEFS.barge.cost)+SIM_CONFIG.WHARF_BUILD_COST*2+(p.feederCapital??0);
-  return {units:hold.units,weight:hold.weight,shipment,outboundSeconds:out,returnSeconds:back,cycleSeconds,waitSeconds:wait,
+  return {units:hold.units,weight:hold.weight,shipment,outboundSeconds:out,returnSeconds:back,cycleSeconds,waitSeconds:wait,effectiveAgeSeconds:loadedSeconds,
     revenue,costs,profit,profitPerMonth,capital,roiPerYear:profitPerMonth*12/capital*100,paybackMonths:profitPerMonth>0?capital/profitPerMonth:null};
 }

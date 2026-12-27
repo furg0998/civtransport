@@ -1,5 +1,7 @@
 # Stage 07g — Loading policy and waterway economics
 
+> Original implementation evidence below. Owner playtest on 2026-12-27 revised cargo ageing and revenue attribution, and increased barge speed. See [updated checks and comparison](stage-07/owner-feedback.md).
+
 **Implementation commit:** `fa410d234b8b213dbc56f16adcea3bd49772cd9c0f44179961eddb015190d71b`. The integrated branch contains subsequent corrections and verification.
 
 **Branch:** `feature/prompt-07-waterways` (owner requested all 07a–07g on one branch in sequence). The seven implementation commits are ordered; the final regression/evidence commit follows them. No merge or 08 work.

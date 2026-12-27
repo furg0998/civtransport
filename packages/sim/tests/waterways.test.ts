@@ -234,7 +234,7 @@ describe('runtime barge policy and current traces',()=>{
     s.step(5);expect(boat.state).toBe('loading');expect(boat.cargoAmount).toBe(3);
     let down=0,up=0;
     for(let i=0;i<2000;i++){s.step(.025);if(boat.nextPos){if(boat.nextPos.q>boat.pos.q)down=Math.max(down,boat.actualSpeed);else if(boat.nextPos.q<boat.pos.q)up=Math.max(up,boat.actualSpeed);}if(up>0&&down>0)break;}
-    expect(down).toBeCloseTo(1.05*.3*1.2);expect(up).toBeCloseTo(1.05*.3*.8);expect(boat.stamina).toBe(1);
+    expect(down).toBeCloseTo(1.4*.3*1.2);expect(up).toBeCloseTo(1.4*.3*.8);expect(boat.stamina).toBe(1);
   });
   it('rejects mismatched destination-bound Mail and forged lots at pickup',()=>{
     const {s,A,B,W1,W3}=relayFixture();
@@ -258,4 +258,59 @@ it('founds actual eligible settlements when growth preconditions are met',()=>{
     expect(sim.state.cities.length).toBeGreaterThan(1);
     expect(sim.state.cities.every(c=>nearFreshwater(sim.state.tiles,c.center))).toBe(true);
   }
+});
+
+describe('owner feedback: credited revenue and effective cargo age',()=>{
+  it('credits all three carriers only upon city delivery, freezes wharf dwell, ages barge at half speed',()=>{
+    const {s,farm,W1,W3,B}=relayFixture();
+    const feeder=s.buyVehicle('donkey',farm).vehicle!;
+    expect(s.assignOrder(feeder.id,{origin:farm,destination:W1,cargo:'food',repeat:false}).ok).toBe(true);
+    waitIdle(s,feeder);
+    const staged=s.state.stationCargoLots[hexKey(W1)].food![0];
+    const ageBefore=staged.transitAgeSeconds!,wallBefore=s.state.elapsedSeconds;
+    s.step(60);expect(staged.transitAgeSeconds).toBe(ageBefore);
+    expect(s.state.elapsedSeconds-wallBefore).toBeCloseTo(60);
+    expect(feeder.totalEarned).toBe(0);
+    const boat=s.buyVehicle('barge',W1).vehicle!;
+    expect(s.assignBargeOrder(boat.id,{stops:[{wharf:W1,load:['food'],unload:[]},{wharf:W3,load:[],unload:['food']}],repeat:false,loading:{mode:'full',timeoutSeconds:5}}).ok).toBe(true);
+    for(let i=0;i<3000&&!(boat.state==='loading'&&boat.cargoAmount>0);i++)s.step(.025);
+    expect(boat.cargoAmount).toBe(10);
+    const cargo=boat.cargoLots[0];expect(cargo.transitAgeSeconds).toBe(ageBefore);
+    s.step(1);expect(boat.state).toBe('loading');expect(cargo.transitAgeSeconds).toBe(ageBefore);
+    for(let i=0;i<1000&&!boat.nextPos;i++)s.step(.025);
+    expect(boat.nextPos).not.toBeNull();
+    const beforeMove=cargo.transitAgeSeconds!;
+    s.step(1);expect(cargo.transitAgeSeconds!-beforeMove).toBeCloseTo(.5);
+    waitIdle(s,boat);
+    const relay=s.state.stationCargoLots[hexKey(W3)].food![0];
+    expect(relay.carriedHexes[feeder.id]).toBeCloseTo(1);
+    expect(relay.carriedHexes[boat.id]).toBeCloseTo(4);
+    expect(s.state.metrics.totalRevenue).toBe(0);expect(boat.totalEarned).toBe(0);
+    const ageAfterBoat=relay.transitAgeSeconds!;
+    s.step(60);expect(relay.transitAgeSeconds).toBe(ageAfterBoat);
+    const last=s.buyVehicle('donkey',W3).vehicle!;
+    expect(s.assignOrder(last.id,{origin:W3,destination:B,cargo:'food',repeat:false}).ok).toBe(true);
+    waitIdle(s,last);
+    const rec=s.state.cargoHistory[0];
+    expect(rec.lots[0].carriedHexes[last.id]).toBeCloseTo(1);
+    expect(rec.settlement![0].wallElapsed!-rec.settlement![0].elapsed!).toBeGreaterThan(120);
+    expect(rec.credits).toHaveLength(3);
+    for(const v of [feeder,boat,last]){
+      expect(v.totalEarned).toBeGreaterThan(0);
+      expect(rec.credits.find(c=>c.vehicleId===v.id)?.amount).toBe(v.totalEarned);
+    }
+    expect(boat.totalEarned).toBeGreaterThan(feeder.totalEarned);
+    expect(s.state.vehicles.reduce((n,v)=>n+v.totalEarned,0)).toBe(rec.payout);
+    expect(s.state.metrics.totalRevenue).toBe(rec.payout);
+    expect(s.state.recentEvents.find(e=>e.kind==='delivery')?.transport?.credits).toEqual(rec.credits);
+    s.step(30);expect(s.state.metrics.totalRevenue).toBe(rec.payout);
+    expect(companyFinancials(s.state).netCashChange).toBe(s.state.playerMoney-10000);
+  });
+  it('estimated loading waits affect cycle, not effective age; barge ageing is shared with runtime',()=>{
+    const e=estimateWaterwayTrip({distance:10,direction:'downstream',cargos:[{cargo:'food',supplyPerMonth:5}],feederSeconds:20,feederLoadedSeconds:7})!;
+    const f=estimateWaterwayTrip({distance:10,direction:'downstream',cargos:[{cargo:'food',supplyPerMonth:5}],feederSeconds:20,feederLoadedSeconds:7,loading:{mode:'full',timeoutSeconds:8}})!;
+    expect(f.waitSeconds).toBeGreaterThan(0);expect(f.cycleSeconds).toBeGreaterThan(e.cycleSeconds);
+    expect(e.effectiveAgeSeconds).toBeCloseTo(e.outboundSeconds*.5+7);
+    expect(f.effectiveAgeSeconds).toBe(e.effectiveAgeSeconds);expect(f.revenue).toBe(e.revenue);
+  });
 });

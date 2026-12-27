@@ -1,5 +1,5 @@
 import {describe,it,expect} from 'vitest';
-import {lotUnits,hexKey,hexDistance,SIM_CONFIG} from '../src/index.js';
+import {lotUnits,hexKey,hexDistance,SIM_CONFIG,newCargoLot,withdrawLots,allocateDeliveryCredits} from '../src/index.js';
 import {orderFixture,buy,order,until,FARM,A,RELAY,makeTile} from './orderFixtures.js';
 
 describe('06b live provenance and relay',()=>{
@@ -27,7 +27,9 @@ describe('06b live provenance and relay',()=>{
     until(s,()=>first.state==='idle');s.step(2);
     expect(s.state.metrics.totalRevenue).toBe(0);
     order(s,second,RELAY,A,'food');until(s,()=>second.cargoAmount>0);
-    expect(second.cargoLots[0]).toEqual({...original,stationUsed:true});
+    expect(second.cargoLots[0]).toMatchObject({id:original.id,source:original.source,pickedUpAt:original.pickedUpAt,stationUsed:true});
+    expect(second.cargoLots[0].carriedHexes[first.id]).toBeCloseTo(1);
+    expect(second.cargoLots[0].transitAgeSeconds).toBeGreaterThan(0);
     until(s,()=>second.state==='idle');
     expect(s.state.cargoHistory).toHaveLength(1);
     const delivered=s.state.cargoHistory[0];expect(delivered.units).toBe(10);
@@ -35,7 +37,9 @@ describe('06b live provenance and relay',()=>{
     expect(hexDistance(delivered.lots[0].source!,delivered.destination)).toBe(1);
     expect(delivered.deliveredAt).toBeGreaterThan(original.pickedUpAt!+2);
     expect(s.state.metrics.totalUnitsDelivered.food).toBe(10);expect(s.getTile(RELAY)!.stockpile.food).toBe(0);
-    expect(first.totalEarned).toBe(0);expect(second.totalEarned).toBe(delivered.payout);
+    expect(first.totalEarned).toBeGreaterThan(0);expect(second.totalEarned).toBeGreaterThan(0);
+    expect(first.totalEarned+second.totalEarned).toBe(delivered.payout);
+    expect(delivered.credits).toEqual([{vehicleId:first.id,amount:first.totalEarned},{vehicleId:second.id,amount:second.totalEarned}]);
   });
   it('loads distinct adjacent producer sources within capacity',()=>{
     const s=orderFixture();const second={q:-2,r:1};
@@ -47,4 +51,16 @@ describe('06b live provenance and relay',()=>{
     expect(v.cargoLots.map(l=>l.units)).toEqual([2,3,5]);
     expect(s.getTile(FARM)!.stockpile.food).toBe(0);expect(t.stockpile.food).toBe(2);
   });
+});
+
+it('split lots have independent journey ledgers; repeated carriers and rounding conserve the one payment',()=>{
+  const s=orderFixture(),lot=newCargoLot(s.state,'food',10,FARM,null,0,false);
+  lot.carriedHexes['v-1']=2;lot.transitAgeSeconds=10;
+  const remaining=[lot],part=withdrawLots(s.state,remaining,3)[0];
+  part.carriedHexes['v-2']=1;part.transitAgeSeconds!+=5;
+  expect(lot.carriedHexes).toEqual({'v-1':2});expect(lot.transitAgeSeconds).toBe(10);
+  lot.carriedHexes['v-1']+=2;lot.carriedHexes['v-3']=4;
+  const shares=allocateDeliveryCredits([part,lot],[3.3,7.7],11,'v-3');
+  expect(shares).toEqual([{vehicleId:'v-1',amount:6},{vehicleId:'v-2',amount:1},{vehicleId:'v-3',amount:4}]);
+  expect(allocateDeliveryCredits([newCargoLot(s.state,'food',1,null,null,null,false)],[2],2,'v-3')).toEqual([{vehicleId:'v-3',amount:2}]);
 });

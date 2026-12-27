@@ -41,7 +41,7 @@ import type {
   VehicleOrder,
 } from './types.js';
 import { monthlyUpkeep, newOperatingCosts, operatingRates, type OperatingRateOverrides, type CostCategory } from './operatingCosts.js';
-import { cargoPayment, preciseMoney } from './payments.js';
+import { allocateDeliveryCredits, cargoPayment, preciseMoney } from './payments.js';
 import { lotUnits, newCargoLot, withdrawLots, sortLots } from './cargoLots.js';
 import { cargoCapacity, nominalCapacity, cargoFatigueMultiplier, mixedHold } from './capacity.js';
 import { restEndurance, travelEnduranceSpeed, travelEndurance, arrivalEndurance } from './endurance.js';
@@ -868,10 +868,31 @@ export class GameSimulation {
     }
   }
 
+  private advanceCargoAge(v:Vehicle,dt:number):void {
+    if(!v.cargoLots.length)return;
+    const travelling=v.edgeProgress>0||((v.state==='to_origin'||v.state==='to_destination')&&!!v.nextPos);
+    if(!travelling){
+      if(v.kind==='barge'){
+        if(hexNeighbors(v.pos).some(n=>{const dock=this.dockWater(n);return dock&&hexEquals(dock,v.pos);}))return;
+      }else{
+        const building=this.getTile(v.pos)?.building;
+        if(building==='station'||building==='wharf')return;
+      }
+    }
+    const age=dt*(v.kind==='barge'?SIM_CONFIG.BARGE_CARGO_AGE_MULT:1);
+    for(const lot of v.cargoLots)if(lot.transitAgeSeconds!==null)lot.transitAgeSeconds+=age;
+  }
+
+  private recordCargoMovement(v:Vehicle,distance:number):void {
+    if(distance<=0)return;
+    for(const lot of v.cargoLots)lot.carriedHexes[v.id]=(lot.carriedHexes[v.id]??0)+distance;
+  }
+
   private stepVehicles(dt: number): void {
     const limits = this.followingLimits();
     for (const v of [...this.state.vehicles].sort((a,b)=>Number(a.id.slice(2))-Number(b.id.slice(2)))) {
       v.actualSpeed = 0;
+      this.advanceCargoAge(v,dt);
       const rates=operatingRates(v.kind,this.options.operatingCosts);
       v.operating.seconds+=dt;
       this.chargeOperating(v,'time',dt*rates.perSecond);
@@ -965,6 +986,7 @@ export class GameSimulation {
       v.edgeProgress = accepted;
       v.actualSpeed = delta/dt;
       v.operating.physicalHexes+=delta;
+      this.recordCargoMovement(v,delta);
       this.chargeOperating(v,'distance',delta*rates.perHex);
       const loadFatigue=v.cargoKind && v.cargoAmount>0
         ? cargoFatigueMultiplier(v.kind,v.cargoKind,v.cargoAmount,this.state.playerTechsUnlocked,this.options.neutralWeights)
@@ -1054,7 +1076,7 @@ export class GameSimulation {
       if(mul===null){this.blockVehicle(v,'Water link unavailable');return;}
       v.facingDir=directionBetween(v.pos,v.nextPos);
       const delta=Math.min(1-v.edgeProgress,this.bargeBaseSpeed()*mul*dt);
-      v.edgeProgress+=delta;v.actualSpeed=delta/dt;v.operating.physicalHexes+=delta;this.chargeOperating(v,'distance',delta*perHex);
+      v.edgeProgress+=delta;v.actualSpeed=delta/dt;v.operating.physicalHexes+=delta;this.recordCargoMovement(v,delta);this.chargeOperating(v,'distance',delta*perHex);
       if(v.edgeProgress>=1-1e-10){v.pos={...v.nextPos};v.edgeProgress=0;v.nextPos=v.route[++v.routeIndex+1]??null;
         if(!v.nextPos){v.state='unloading';v.stateTimer=this.getLoadTime(v,stop.wharf)*SIM_CONFIG.UNLOAD_TIME_FACTOR;}}
       return;
@@ -1204,19 +1226,24 @@ export class GameSimulation {
         const usefulDistance=Math.max(1,hexDistance(l.source??actualOrigin,vehicle.order!.destination));
         // Legacy scalar stock has unknown age. Retain neutral time multiplier,
         // use explicit legacy source fallback; history never claims a known age.
-        const elapsed=l.pickedUpAt===null?null:Math.max(0,this.state.elapsedSeconds-l.pickedUpAt);
+        const elapsed=l.transitAgeSeconds;
+        const wallElapsed=l.pickedUpAt===null?null:Math.max(0,this.state.elapsedSeconds-l.pickedUpAt);
         const bonus=this.hasPlayerTech('waystation_network')&&(l.stationUsed||destTile?.building==='station')
           ? SIM_CONFIG.WAYSTATION_PAYOUT_MULT:1;
         const pay=cargoPayment(cargo,l.units,usefulDistance,elapsed??0,urgencyBonus,bonus,elapsed===null);
-        return {lotId:l.id,distance:usefulDistance,elapsed,retention:pay.retention,stationBonus:bonus,payout:pay.payout};
+        return {lotId:l.id,distance:usefulDistance,elapsed,wallElapsed,retention:pay.retention,stationBonus:bonus,payout:pay.payout};
       });
       const payout=this.options.legacyPayout?legacyPayout:Math.round(settlement.reduce((sum,l)=>sum+l.payout,0));
+      const credits=allocateDeliveryCredits(acceptedLots,settlement.map(l=>l.payout),payout,vehicle.id);
       this.state.cargoHistory.push({vehicleId:vehicle.id,destination:{...vehicle.order.destination},
-        deliveredAt:this.state.elapsedSeconds,lots:acceptedLots.map(l=>({...l,stationUsed:l.stationUsed||destTile?.building==='station'})),units,payout,
+        deliveredAt:this.state.elapsedSeconds,lots:acceptedLots.map(l=>({...l,stationUsed:l.stationUsed||destTile?.building==='station'})),units,payout,credits,
         settlement:this.options.legacyPayout?undefined:settlement});
       if(this.state.cargoHistory.length>SIM_CONFIG.MAX_CARGO_DELIVERY_HISTORY)this.state.cargoHistory.shift();
       this.state.playerMoney = preciseMoney(this.state.playerMoney+payout);
-      vehicle.totalEarned = preciseMoney(vehicle.totalEarned+payout);
+      for(const credit of credits){
+        const carrier=this.state.vehicles.find(v=>v.id===credit.vehicleId);
+        if(carrier)carrier.totalEarned=preciseMoney(carrier.totalEarned+credit.amount);
+      }
       vehicle.tripsCompleted += 1;
       this.state.metrics.totalDeliveries += 1;
       this.state.metrics.totalUnitsDelivered[cargo] += units;
@@ -1245,7 +1272,7 @@ export class GameSimulation {
         `+$${payout.toFixed(0)} (${units} ${cargoDef.label})`,
         vehicle.order.destination,
         payout,
-        { vehicleId: vehicle.id, cargo, units }
+        { vehicleId: vehicle.id, cargo, units, credits }
       );
     } else if (destTile) {
       // Staged at a relay station stockpile (bounded by verified freeSpace); paid when delivered to a city

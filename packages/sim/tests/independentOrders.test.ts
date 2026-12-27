@@ -116,8 +116,8 @@ describe('individual transporter orders and accounting',()=>{
     expect(s.getTile(RELAY)!.stockpile.food).toBe(0);expect(second.cargoAmount).toBe(staged);
     expect(s.state.metrics.totalRevenue).toBe(0);
     until(s,()=>second.tripsCompleted===1);
-    expect(events(s)).toHaveLength(1);expect(events(s)[0].transport).toEqual({vehicleId:second.id,cargo:'food',units:staged});
-    expect(second.totalEarned).toBe(s.state.metrics.totalRevenue);expect(s.state.cities[0].totalDeliveriesReceived).toBe(staged);
+    expect(events(s)).toHaveLength(1);expect(events(s)[0].transport).toEqual({vehicleId:second.id,cargo:'food',units:staged,credits:s.state.cargoHistory[0].credits});
+    expect(first.totalEarned).toBeGreaterThan(0);expect(second.totalEarned+first.totalEarned).toBe(s.state.metrics.totalRevenue);expect(s.state.cities[0].totalDeliveriesReceived).toBe(staged);
   });
   it('a partially full relay waits without counting another trip or paying, then completes exactly once',()=>{
     const s=orderFixture(),v=buy(s,'donkey',FARM);
@@ -173,7 +173,7 @@ describe('mail sourcing, validation and payment',()=>{
     until(s,()=>v.tripsCompleted===1);
     expect(v.pos).toEqual(B);expect(v.totalEarned).toBe(proceeds('mail',snapshot.cargoAmount,2));
     expect(s.state.playerMoney-before).toBe(v.totalEarned);
-    expect(events(s)).toHaveLength(1);expect(events(s)[0].transport).toEqual({vehicleId:v.id,cargo:'mail',units:snapshot.cargoAmount});
+    expect(events(s)).toHaveLength(1);expect(events(s)[0].transport).toEqual({vehicleId:v.id,cargo:'mail',units:snapshot.cargoAmount,credits:[{vehicleId:v.id,amount:v.totalEarned}]});
     expect(s.state.cities[1].totalDeliveriesReceived).toBe(snapshot.cargoAmount);expect(s.state.cities[0].totalDeliveriesReceived).toBe(0);
   });
 });

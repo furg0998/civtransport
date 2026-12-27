@@ -1,5 +1,5 @@
 // Run from repo root after npm run build: node docs/evidence/stage-07/trace.mjs
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { GameSimulation, generateWorld, FIXED_PLACEMENTS, hexKey, hexDistance, hexNeighbor, nearFreshwater, navigableWater,
   isRoadSurfaceAllowedOnTerrain, canAddRoadEdge, estimateRoundTrip, estimateWaterwayTrip, companyFinancials } from '../../../packages/sim/dist/index.js';
 const seeds=[];
@@ -26,8 +26,10 @@ const seed=42,base=new GameSimulation(seed);base.state.playerMoney=10000;
 const city=base.state.cities[0].center;
 const bank=[...base.state.tiles.values()].filter(t=>base.previewWharf(t).ok);
 const nearCity=bank.map(t=>({t,path:dryPath(base,t,city)})).filter(x=>x.path&&x.path.length<=7);
-let chosen;
-for(const producer of [...base.state.tiles.values()].filter(t=>t.building==='quarry'||t.building==='lumber_camp')){
+const feedback=process.argv.includes("--owner-feedback");
+// Replay the original, committed selection so faster barges cannot change the comparison route.
+let chosen=feedback?JSON.parse(readFileSync("docs/evidence/stage-07/economy-trace.json","utf8")).comparison.chosen:undefined;
+if(!feedback)for(const producer of [...base.state.tiles.values()].filter(t=>t.building==='quarry'||t.building==='lumber_camp')){
   const direct=dryPath(base,producer,city);if(!direct||direct.length<6)continue;
   for(const a of bank.filter(t=>hexDistance(t,producer)<=4)){
     const first=dryPath(base,producer,a);if(!first||first.length>7)continue;
@@ -64,7 +66,7 @@ function run(mode){
     if(m%12===0)months.push({month:m,money:s.state.playerMoney,units:{...s.state.metrics.totalUnitsDelivered},cities:s.state.cities.map(c=>({center:c.center,pop:c.population,wealth:c.wealth,food:c.foodLastSurplus,resilience:c.foodResilienceMonths})),metrics:{...s.state.metrics},financials:companyFinancials(s.state)});
   }
   const liveLots=[...s.state.vehicles.flatMap(v=>v.cargoLots),...Object.values(s.state.stationCargoLots).flatMap(rec=>Object.values(rec).flat())];
-  return {mode,months,final:{cash:s.state.playerMoney,financials:companyFinancials(s.state),vehicles:s.state.vehicles.map(v=>({kind:v.kind,units:v.cargoAmount,earned:v.totalEarned,operating:v.operating,state:v.state})),lots:liveLots.map(l=>({id:l.id,parentId:l.parentId,cargo:l.cargo,units:l.units,source:l.source,pickedUpAt:l.pickedUpAt})),cashReconciliation:s.state.playerMoney-10000-companyFinancials(s.state).netCashChange}};
+  return {mode,months,final:{cash:s.state.playerMoney,financials:companyFinancials(s.state),vehicles:s.state.vehicles.map(v=>({kind:v.kind,units:v.cargoAmount,earned:v.totalEarned,operating:v.operating,state:v.state})),lots:liveLots.map(l=>({id:l.id,parentId:l.parentId,cargo:l.cargo,units:l.units,source:l.source,pickedUpAt:l.pickedUpAt,transitAgeSeconds:l.transitAgeSeconds,carriedHexes:l.carriedHexes})),creditedRevenue:s.state.vehicles.reduce((n,v)=>n+v.totalEarned,0),creditReconciliation:s.state.vehicles.reduce((n,v)=>n+v.totalEarned,0)-s.state.metrics.totalRevenue,cashReconciliation:s.state.playerMoney-10000-companyFinancials(s.state).netCashChange}};
 }
 const comparison={chosen,road:run('road'),water:run('water')};
 const economics=[];
@@ -72,6 +74,6 @@ for(const distance of [2,10,25])for(const cargo of ['mail','food','wood','stone'
   economics.push({distance,cargo,road:['runner','donkey','horse','horse_cart','ox_cart'].map(kind=>({kind,estimate:estimateRoundTrip({kind,cargo,distance,terrain:'plains',surface:'cobble',techs:[]})})),
     water:['downstream','upstream','calm'].map(direction=>({direction,full:estimateWaterwayTrip({distance,direction,cargos:[{cargo,units:30},{cargo:cargo==='stone'?'wood':'stone',units:30}]}),limited:estimateWaterwayTrip({distance,direction,cargos:[{cargo,supplyPerMonth:1}],feederSeconds:30,feederCosts:20,feederCapital:440})}))});
 }
-writeFileSync('docs/evidence/stage-07/hydrology-manifest.json',JSON.stringify({format:'[q,r,kind,mask,downstream,freshwater]; histogram distance 0,1,2,>2',seeds,fixedPlacements:FIXED_PLACEMENTS}));
-writeFileSync('docs/evidence/stage-07/economy-trace.json',JSON.stringify({comparison,economics})+'\n');
+if(!feedback) writeFileSync('docs/evidence/stage-07/hydrology-manifest.json',JSON.stringify({format:'[q,r,kind,mask,downstream,freshwater]; histogram distance 0,1,2,>2',seeds,fixedPlacements:FIXED_PLACEMENTS}));
+writeFileSync(feedback?'docs/evidence/stage-07/economy-trace-owner-feedback.json':'docs/evidence/stage-07/economy-trace.json',JSON.stringify({comparison,economics})+'\n');
 console.log(JSON.stringify({chosen,road:comparison.road?.final,water:comparison.water?.final},null,2));

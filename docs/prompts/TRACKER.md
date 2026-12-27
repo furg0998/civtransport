@@ -63,6 +63,8 @@ Single source of truth for sequential, **one-prompt-per-session** development an
 
 > **Owner-authorized implementation exception (2026-12-26):** The owner explicitly requested 07a–07g on a single branch, implemented in order. All seven are READY_FOR_REVIEW together in PR #19; no further implementation or merge is authorized by this note. 151 full and 67 regression tests, typecheck/build and deterministic traces pass. Browser interaction and FPS remain unverified; estimator reconciliation and broader balance validation are partial. See [integrated verification](../evidence/stage-07/verification.md). All 08 stages remain QUEUED; 14a remains gated. The normal one-prompt rule applies again after this exception.
 
+> **Owner playtest feedback (2026-12-27):** Prompt 07 tested positively; owner requested shared final-delivery credit across all participating carriers, split-flight payment labels, faster barges, half-rate barge age and no cargo ageing during station/wharf waits. Implemented on PR #19; updated version remains READY_FOR_REVIEW for retest. See [feedback evidence](../evidence/stage-07/owner-feedback.md). No merge or 08 work.
+
 ## Instructions for Each New Devin Session
 
 1. Read `docs/prompts/TRACKER.md` and find the single row marked `NEXT`.

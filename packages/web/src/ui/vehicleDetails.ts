@@ -26,7 +26,7 @@ export function vehicleDetails(sim: GameSimulation, v: Vehicle) {
   const next=v.bargeOrder?.stops[v.bargeStopIndex??0];
   const cargoKind = v.cargoKind ?? v.order?.cargo;
   const cap = cargoKind ? sim.getCargoCapacity(v.kind,cargoKind) : null;
-  const t=cargoTransitStatus(v.cargoLots,sim.state.elapsedSeconds);
+  const t=cargoTransitStatus(v.cargoLots);
   return {
     transit:v.cargoAmount>0?(t.oldestSeconds===null?'Age unknown':`${Math.floor(t.oldestSeconds)}s / ${Math.round(t.retention!*100)}%`):null,
     id: v.id, name: v.name, state: stateLabels[v.state], blockedReason: v.blockedReason,

@@ -542,7 +542,7 @@ export class AppController {
       chip('🔁', `${vehicle.tripsCompleted}`);
       chip('💰', `$${Math.round(vehicle.totalEarned)}`);
       chip('⚡', `${Math.round(vehicle.stamina*100)}%${vehicle.recovering?' ↻':''}`);
-      if(vehicle.cargoAmount>0){const t=cargoTransitStatus(vehicle.cargoLots,this.sim.state.elapsedSeconds);chip('⏳',t.oldestSeconds===null?'Age unknown':`${Math.floor(t.oldestSeconds)}s · ${Math.round(t.retention!*100)}% value`);}
+      if(vehicle.cargoAmount>0){const t=cargoTransitStatus(vehicle.cargoLots);chip('⏳',t.oldestSeconds===null?'Age unknown':`${Math.floor(t.oldestSeconds)}s · ${Math.round(t.retention!*100)}% value`);}
       if (vehicle.order) {
         hints.push(`${CARGO_ICONS[vehicle.order.cargo]} route — click to manage`);
       } else {
@@ -1184,8 +1184,8 @@ export class AppController {
           <div class="stat-row"><span>Cargo</span><strong>${details.cargo}</strong></div>
           ${details.loadedFrom ? `<div class="stat-row"><span>Loaded from</span><strong>${details.loadedFrom}</strong></div>` : ''}
           <div class="stat-row"><span title="Stamina / speed">⚡ / ➜</span><strong>${details.stamina}% / ${details.speed} hex/s</strong></div>
-          ${details.transit?'<div class="stat-row"><span title="Oldest cargo transit time / value retained">⏳ / 💎</span><strong>'+details.transit+'</strong></div>':''}
-          <div class="stat-row"><span title="Trips / earned">🔁 / 💰</span><strong>${details.trips} / $${Math.round(details.earned)}</strong></div>
+          ${details.transit?'<div class="stat-row"><span title="Oldest effective cargo age / value retained (relay waiting excluded)">⏳ / 💎</span><strong>'+details.transit+'</strong></div>':''}
+          <div class="stat-row"><span title="Trips / credited earnings (paid only at final city delivery)">🔁 / 💰</span><strong>${details.trips} / $${Math.round(details.earned)}</strong></div>
           <div class="stat-row"><span>Upkeep / yr</span><strong>$${Math.round(monthlyUpkeep(v.kind,this.sim.state.playerTechsUnlocked)*SIM_CONFIG.MONTHS_PER_YEAR)}</strong></div>
           <div class="stat-row"><span title="Running costs">− Costs</span><strong>$${Math.round(details.financials.assessed)}</strong></div>
           <div class="stat-row"><span title="Operating profit">💰 Profit</span><strong>$${Math.round(details.financials.profit)}</strong></div>

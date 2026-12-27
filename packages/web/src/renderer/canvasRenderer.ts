@@ -12,6 +12,7 @@ import {
   hexNeighbor,
   SIM_CONFIG,
   type GameSimulation,
+  type DeliveryCredit,
   type HexCoord,
   type HexTile,
 } from '@civtransport/sim';
@@ -24,6 +25,7 @@ import {
   sortTilesForPainter,
   type Point2D,
 } from './geometry.js';
+import { deliveryCreditLabels, DELIVERY_CREDIT_SECONDS, DELIVERY_PREVIEW_SECONDS } from './deliveryPopups.js';
 import { drawWaterGeometry, drawWaterRipples, drawWharf } from './waterArt.js';
 import { drawHexBase, drawHexFeatureAndBuilding, drawHexRoads, drawPixelBuildingLabels } from './terrainArt.js';
 import { drawVehicleSprite, getVehicleHitBounds } from './sprites.js';
@@ -83,6 +85,7 @@ interface FloatingPopup {
   text: string;
   color: string;
   age: number;
+  delivery?: {vehicleId:string; amount:number; credits:DeliveryCredit[]; splitOrigin?:Point2D};
 }
 
 export class WorldCanvasRenderer {
@@ -229,6 +232,8 @@ export class WorldCanvasRenderer {
                   ? '#9effa8'
                   : '#b7e3ff',
             age: 0,
+            delivery: ev.kind==='delivery'&&ev.transport&&ev.amount!==undefined
+              ? {vehicleId:ev.transport.vehicleId,amount:ev.amount,credits:ev.transport.credits??[{vehicleId:ev.transport.vehicleId,amount:ev.amount}]}:undefined,
           });
         }
       }
@@ -394,7 +399,7 @@ export class WorldCanvasRenderer {
       // Green stamina, cyan recovery; gold cargo value remaining (red when old).
       bar(v.stamina,v.recovering?'#69c9ff':'#8de585');
       if(v.cargoAmount>0){
-        const t=cargoTransitStatus(v.cargoLots,this.sim.state.elapsedSeconds);
+        const t=cargoTransitStatus(v.cargoLots);
         bar(t.retention,t.retention!==null&&t.retention<.5?'#ff8a65':'#ffd76e');
       }
     }
@@ -405,8 +410,32 @@ export class WorldCanvasRenderer {
     for (let i = this.popups.length - 1; i >= 0; i--) {
       const pop = this.popups[i];
       pop.age += dtSec;
-      if (pop.age > 2.2) {
+      if (pop.age > (pop.delivery?DELIVERY_CREDIT_SECONDS:2.2)) {
         this.popups.splice(i, 1);
+        continue;
+      }
+      if(pop.delivery){
+        const d=pop.delivery,zoom=this.camera.zoom;
+        const above=(id:string):Point2D|undefined=>{
+          const pos=this.vehicleScreenPositions.get(id);
+          const vehicle=this.sim.state.vehicles.find(v=>v.id===id);
+          if(!pos||!vehicle)return undefined;
+          const bounds=this.transportArt.ready?transportHitBounds(vehicle.kind):getVehicleHitBounds(vehicle.kind);
+          return {x:pos.x,y:pos.y-bounds.top-16/zoom};
+        };
+        const current=above(d.vehicleId)??{x:pop.x,y:pop.y};
+        // Anchor on the delivering vehicle until the split, then keep a fixed
+        // departure point while chasing the intermediate vehicles' live positions.
+        if(pop.age>=DELIVERY_PREVIEW_SECONDS&&!d.splitOrigin)d.splitOrigin=current;
+        const targets=new Map<string,Point2D>();
+        for(const credit of d.credits){const target=above(credit.vehicleId);if(target)targets.set(credit.vehicleId,target);}
+        const splits=d.credits.some(c=>c.vehicleId!==d.vehicleId&&c.amount>0);
+        const labels=deliveryCreditLabels(pop.age,d.amount,d.credits,d.vehicleId,splits?(d.splitOrigin??current):current,targets,zoom);
+        for(const l of labels){
+          ctx.save();ctx.globalAlpha=l.alpha;ctx.font=`700 ${14/zoom}px system-ui, sans-serif`;ctx.textAlign='center';
+          ctx.lineWidth=3/zoom;ctx.strokeStyle='#332818';ctx.strokeText(l.text,l.x,l.y);
+          ctx.fillStyle='#ffe074';ctx.fillText(l.text,l.x,l.y);ctx.restore();
+        }
         continue;
       }
       const alpha = Math.max(0, 1 - pop.age / 2.2);
