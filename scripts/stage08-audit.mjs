@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {mkdir,writeFile} from 'node:fs/promises';
 import {gzipSync} from 'node:zlib';
 import {GameSimulation,SIM_CONFIG as C,hexKey,hexDistance,hexNeighbor,expeditionRoutes,nearFreshwater,WaterRouter,isRoadMaskComplete} from '../packages/sim/dist/index.js';
-const out='docs/evidence/stage-08d';await mkdir(out,{recursive:true});
+const out=process.env.CIV_STAGE08_OUT??'docs/evidence/stage-08d';await mkdir(out,{recursive:true});
 const seeds=[40,41,42,43,44], FARM={q:-3,r:1},WOOD={q:-1,r:-3},STONE={q:3,r:-2};
 const check=(r)=>{if(!r.ok)throw Error(r.reason);return r;};
 function routes(s,start){return expeditionRoutes(s.state.tiles,start,c=>{const t=s.getKnownTile(c);return !!t&&!['mountain','river','marsh'].includes(t.terrain);});}

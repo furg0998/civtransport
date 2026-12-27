@@ -2042,7 +2042,7 @@ export class GameSimulation {
       if(g.status==='outbound'&&g.kind==='settler'&&g.target&&hexEquals(g.pos,g.target)){
         if(this.validSettlementSite(g.target,g.id)&&this.state.settlementReservations[hexKey(g.target)]===g.id){
           delete this.state.settlementReservations[hexKey(g.target)];
-          this.foundCity(g.target,g.people,false);this.expeditionEvent(g,'found');
+          const revealed=this.foundCity(g.target,g.people,false);this.expeditionEvent(g,'found',{revealed});
           this.state.expeditions=this.state.expeditions.filter(x=>x!==g);continue;
         }
         this.returnExpedition(g);
@@ -2079,7 +2079,7 @@ export class GameSimulation {
     }
   }
 
-  private foundCity(site:HexCoord,population:number,legacy:boolean):void {
+  private foundCity(site:HexCoord,population:number,legacy:boolean):string[] {
     const newIndex = this.state.cities.length;
     const newId = `city-${newIndex + 1}`;
     const newName = CITY_NAMES[newIndex % CITY_NAMES.length];
@@ -2150,7 +2150,11 @@ export class GameSimulation {
     };
 
     this.state.cities.push(newCity);
+    // Settlement observation occurs once, only after the actual town exists.
+    // Keep the historical comparison fixture unchanged.
+    const revealed=legacy?[]:this.revealFromObservation(site,SIM_CONFIG.SETTLEMENT_DISCOVERY_RADIUS);
     this.pushEvent('settlement', `New settlement founded: ${newName}!`, site);
+    return revealed;
   }
 
   private findNewSettlementSite(): HexCoord | null {

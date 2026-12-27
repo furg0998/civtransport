@@ -100,3 +100,37 @@ it('08d protects all three bridge-free starter trails across 20 hydrology seeds,
     expect([...s.state.tiles.values()].some(t=>t.water?.kind==='river'&&[0,1,2,3,4,5].filter(d=>t.water!.mask&(1<<d)).length>=3)).toBe(true);
   }
 });
+
+it('reveals exactly three rings at physical town founding, not on reservation or departure',()=>{
+  const {s,c}=strip();
+  // Only the original corridor and one freshwater tile are observed; the
+  // surrounding tiles exist but remain unknown until the party reaches town.
+  const center=at(5);
+  for(let q=1;q<=9;q++)for(let r=-4;r<=4;r++){
+    const coord=at(q,r);
+    if(hexDistance(center,coord)<=4&&!s.getTile(coord))s.state.tiles.set(hexKey(coord),makeTile(coord));
+  }
+  const lake=s.getTile(at(5,-1))!;
+  lake.terrain='river';lake.water={kind:'lake',mask:0,freshwater:true};
+  s.revealFromObservation(lake,0);
+  c.population=60;c.housingCapacity=100;c.wealth=200;c.foodResilienceMonths=0;c.foodDeliveredThisMonth=25;
+  c.settlerProgress=100;s.state.populationLedger.initial=60;
+  s.step(12);
+  const group=s.state.expeditions.find(g=>g.kind==='settler')!;
+  expect(group.target).toEqual(center);expect(s.state.cities).toHaveLength(1);
+  expect(s.isDiscovered(at(8))).toBe(false);expect(s.isDiscovered(at(9))).toBe(false);
+  // Stop just short of arrival; reservation has not surveyed the site.
+  until(s,()=>!!group.nextPos&&hexKey(group.nextPos)===hexKey(center)&&group.progress>.9,30);
+  expect(s.state.cities).toHaveLength(1);expect(s.isDiscovered(at(8))).toBe(false);
+  const before=new Set(Object.keys(s.state.discovered)),revision=s.state.discoveryRevision;
+  until(s,()=>s.state.cities.length===2,1);
+  const survey=s.state.expeditionEvents.find(e=>e.action==='found'&&e.id===group.id)!;
+  const disk=[...s.state.tiles.values()].filter(t=>hexDistance(t,center)<=C.SETTLEMENT_DISCOVERY_RADIUS);
+  expect(disk).toHaveLength(37);
+  expect(disk.every(t=>s.isDiscovered(t))).toBe(true);
+  expect(survey.revealed).toContain('8,0');
+  expect(s.isDiscovered(at(9))).toBe(false);
+  for(const key of Object.keys(s.state.discovered))if(!before.has(key))expect(hexDistance(s.state.tiles.get(key)!,center)).toBeLessThanOrEqual(3);
+  expect(s.state.discoveryRevision).toBeGreaterThan(revision);
+  expect(s.getKnownTile(at(8))).toBeDefined();reconcile(s);
+});

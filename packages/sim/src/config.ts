@@ -11,6 +11,8 @@ import type {
 
 export const SIM_CONFIG = {
   INITIAL_DISCOVERY_RADIUS: 5,
+  /** A physically founded town surveys three rings around its centre. */
+  SETTLEMENT_DISCOVERY_RADIUS: 3,
   // ─── Pacing ────────────────────────────────────────────────────────
   SECONDS_PER_MONTH: 12,
   MONTHS_PER_YEAR: 12,
