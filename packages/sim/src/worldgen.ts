@@ -172,7 +172,7 @@ export const FIXED_PLACEMENTS: readonly FixedPlacement[] = [
 function hexNeighborsForCapital(): string[] {
   return ['0,0','-1,0','0,-1','1,0','0,1','1,-1','-1,1'];
 }
-export interface WorldOptions { geography?: 'legacy' | 'waterways'; coastal?: boolean }
+export interface WorldOptions { geography?: 'legacy' | 'waterways' | 'waterways-v1'; coastal?: boolean }
 export function generateWorld(seed = 42, radius = DEFAULT_MAP_RADIUS, options: WorldOptions = {}): GeneratedWorld {
   const rng = createRng(seed);
   const tiles = new Map<string, HexTile>();
@@ -331,8 +331,16 @@ export function generateWorld(seed = 42, radius = DEFAULT_MAP_RADIUS, options: W
   };
 
   if (options.geography !== 'legacy') {
+    // v2 protects a minimal dry trail corridor to each starter producer.
+    // The prior hydrology could isolate the visible eastern quarry in five
+    // of six seed classes. Preserve v1 explicitly for comparative QA/saves.
+    const approaches:HexCoord[]=options.geography==='waterways-v1'?[]:[{q:2,r:-1},{q:-1,r:-2}];
+    for(const coord of approaches){
+      const tile=tiles.get(hexKey(coord));
+      if(tile&&(tile.terrain==='mountain'||tile.terrain==='marsh'))setTile(coord,coord.q>0?'hills':'forest','none');
+    }
     generateHydrology(tiles, seed, radius, options.coastal ?? false,
-      new Set([...FIXED_PLACEMENTS.map(p=>hexKey(p.coord)), ...hexNeighborsForCapital()]));
+      new Set([...FIXED_PLACEMENTS.map(p=>hexKey(p.coord)), ...hexNeighborsForCapital(),...approaches.map(hexKey)]));
   }
   return {
     tiles,

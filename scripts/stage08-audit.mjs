@@ -2,6 +2,7 @@
  * except declared equal starting cash and separate accelerated founding fixture. */
 import assert from 'node:assert/strict';
 import {mkdir,writeFile} from 'node:fs/promises';
+import {gzipSync} from 'node:zlib';
 import {GameSimulation,SIM_CONFIG as C,hexKey,hexDistance,hexNeighbor,expeditionRoutes,nearFreshwater,WaterRouter,isRoadMaskComplete} from '../packages/sim/dist/index.js';
 const out='docs/evidence/stage-08d';await mkdir(out,{recursive:true});
 const seeds=[40,41,42,43,44], FARM={q:-3,r:1},WOOD={q:-1,r:-3},STONE={q:3,r:-2};
@@ -54,6 +55,17 @@ function invariant(s,initialCash){
   assert(Math.abs(cash-st.playerMoney)<1e-5);
   assert(st.cities.every(c=>c.population>=0&&nearFreshwater(st.tiles,c.center)));
   assert.equal(new Set(st.cities.map(c=>hexKey(c.center))).size,st.cities.length);
+  // Reconcile backed cargo inventory and single final-payment shares.
+  const ids=new Set();const add=(lot)=>{assert(lot.units>=0);assert(!ids.has(lot.id));ids.add(lot.id);};
+  for(const v of st.vehicles){assert(Math.abs(v.cargoLots.reduce((n,l)=>n+l.units,0)-v.cargoAmount)<1e-8);for(const l of v.cargoLots)add(l);}
+  for(const [key,stock] of Object.entries(st.stationCargoLots))for(const [cargo,lots] of Object.entries(stock)){
+    assert(Math.abs(lots.reduce((n,l)=>n+l.units,0)-st.tiles.get(key).stockpile[cargo])<1e-8);
+    for(const l of lots)add(l);
+  }
+  for(const delivery of st.cargoHistory){
+    assert(Math.abs(delivery.lots.reduce((n,l)=>n+l.units,0)-delivery.units)<1e-8);
+    assert.equal(delivery.credits.reduce((n,c)=>n+c.amount,0),delivery.payout);
+  }
   assert(st.expeditions.every(g=>g.endurance>=0&&s.isDiscovered(g.pos)&&(!g.nextPos||s.isDiscovered(g.nextPos))));
   for(const [key,id] of Object.entries(st.settlementReservations))assert(st.expeditions.some(g=>g.id===id&&g.target&&hexKey(g.target)===key));
   for(const t of st.tiles.values())assert(isRoadMaskComplete(t,t.roadMask));
@@ -101,6 +113,32 @@ const relay=multimodal(controlled,FARM,child.center,'food');
 if(relay)controlled.simulateMonths(36);
 const controlledResult={seed:42,fixture:'Full-reveal QA; accelerated founding gates; $5000 starting cash; actual generated geography',child:hexKey(child.center),relay,childDeliveries:child.totalDeliveriesReceived,final:snapshot(controlled),invariant:invariant(controlled,5000)};
 console.log('controlled water-linked child',JSON.stringify({child:controlledResult.child,relay:!!relay,deliveries:controlledResult.childDeliveries,barge:controlledResult.final.bargeCredits}));
-await writeFile(out+'/audit.json',JSON.stringify({seeds,months:120,startingCash:2500,deterministicRepeat:true,results,controlled:controlledResult},null,2)+'\n');
+const mapQuality=[];
+for(let seed=30;seed<50;seed++)for(const geography of ['waterways-v1','waterways']){
+  const s=new GameSimulation(seed,15,{geography}),h=s.state.cities[0].center,paths=expeditionRoutes(s.state.tiles,h,s.isDiscovered);
+  mapQuality.push({seed,geography,reachable:[FARM,WOOD,STONE].map(t=>{const p=paths.get(hexKey(t))?.path;return p?!!quote(s,p):false;}),
+    rivers:[...s.state.tiles.values()].filter(t=>t.water?.kind==='river').length,lakes:[...s.state.tiles.values()].filter(t=>t.water?.kind==='lake').length,
+    freshwater:nearFreshwater(s.state.tiles,h)});
+}
+await writeFile(out+'/map-quality.json',JSON.stringify(mapQuality,null,2)+'\n');
+const detail={seeds,months:120,startingCash:2500,deterministicRepeat:true,results,controlled:controlledResult};
+await writeFile(out+'/audit.json.gz',gzipSync(JSON.stringify(detail)));
+await writeFile(out+'/audit-summary.json',JSON.stringify({...detail,results:results.map(({events,discovery,...r})=>r)},null,2)+'\n');
 await writeFile(out+'/summary.csv',['seed,scenario,known,tiles,explorers,returns,stranded,settlers,found,cancelled,population,births,deaths,wealth,deliveries,barge_credits,cash,relay,starter_reachable',
   ...results.map(r=>{const f=r.final;return [r.seed,r.scenario,f.known,f.tiles,f.explorers,f.returned,f.stranded,f.settlers,f.found,f.cancelled,f.cities.reduce((n,c)=>n+c.pop,0),f.ledger.births,f.ledger.deaths,f.cities.reduce((n,c)=>n+c.wealth,0),f.deliveries,f.bargeCredits,f.cash,!!r.relay,r.map.starter.filter(x=>x.reachable).length].join(',');})].join('\n')+'\n');
+// Diagnostic geometry/knowledge comparison, not a gameplay screenshot.
+// All hidden hexes use one colour and no hidden terrain, city or resource marker.
+const cols=3,cellW=385,cellH=300,radius=5.3;
+const colors={plains:'#9da95e',forest:'#426d4b',hills:'#9a855d',mountain:'#b3b6b5',marsh:'#708970',river:'#559ac0'};
+const svg=[`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${cols*cellW} ${cellH*seeds.length+38}" font-family="sans-serif"><rect width="100%" height="100%" fill="#182a32"/><text x="12" y="25" fill="#f3e7d2" font-size="15">Month 120 · baseline / aligned roads / supplied multimodal · fog = dark · city = gold</text>`];
+for(let i=0;i<results.length;i++){
+ const r=results[i],s=new GameSimulation(r.seed),known=new Set(r.discovery),cx=i%3*cellW+cellW/2,cy=Math.floor(i/3)*cellH+cellH/2+45;
+ svg.push(`<text x="${cx}" y="${cy-138}" fill="#f3e7d2" text-anchor="middle" font-size="13">Seed ${r.seed} · ${r.scenario} · ${r.final.known}/721 · ${r.final.cities.length} cities</text>`);
+ const pos=t=>[cx+radius*Math.sqrt(3)*(t.q+t.r/2),cy+1.5*radius*t.r];
+ for(const t of s.state.tiles.values()){
+  const [x,y]=pos(t),points=Array.from({length:6},(_,j)=>{const a=(j*60-30)*Math.PI/180;return `${(x+radius*Math.cos(a)).toFixed(2)},${(y+radius*Math.sin(a)).toFixed(2)}`;}).join(' ');
+  svg.push(`<polygon points="${points}" fill="${known.has(hexKey(t))?colors[t.terrain]:'#263c47'}" stroke="#182a32" stroke-width=".35"/>`);
+ }
+ for(const c of r.final.cities){const [x,y]=pos(s.state.tiles.get(c.center));svg.push(`<circle cx="${x}" cy="${y}" r="4" fill="#ffdd83" stroke="#30251a" stroke-width="1"/>`);}
+}
+svg.push('</svg>');await writeFile(out+'/discovery-comparison.svg',svg.join('\n'));

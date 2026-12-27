@@ -904,14 +904,23 @@ export class AppController {
         const home=this.sim.knownCities.find(c=>c.id===g.homeId);
         const t=this.sim.getKnownTile(g.pos)!;const p=hexToWorld(t.q,t.r,t.elevation);
         const screen=this.renderer.worldToScreen(p.x,p.y);
-        const html=`<div class="tile-menu" style="left:${Math.max(12,Math.min(window.innerWidth-280,screen.x+45))}px;top:${Math.max(66,Math.min(window.innerHeight-245,screen.y-55))}px">
-          <div class="tile-menu-title">${title}</div><div class="tile-menu-sub">Autonomous civilisation group</div>
+        const left=Math.max(12,Math.min(window.innerWidth-280,screen.x+45));
+        const top=Math.max(66,Math.min(window.innerHeight-245,screen.y-55));
+        const signature='expedition|'+g.id;
+        if(this.menuSignature!==signature){
+          this.menuSignature=signature;
+          this.menuEl.innerHTML=`<div class="tile-menu">
+          <div class="tile-menu-header"><div><div class="tile-menu-title">${title}</div><div class="tile-menu-sub">Autonomous civilisation group</div></div><button class="close-btn" data-exp-close aria-label="Close expedition details">✕</button></div>
           <div class="tile-stats"><div class="stat-row"><span>Home</span><strong>${home?.name??''}</strong></div>
           <div class="stat-row"><span>Committed residents</span><strong>${g.people}</strong></div>
-          <div class="stat-row"><span>Status</span><strong>${g.status}</strong></div>
-          ${g.kind==='adventurer'?`<div class="stat-row"><span>Endurance</span><strong>${g.endurance.toFixed(1)} / ${SIM_CONFIG.ADVENTURER_ENDURANCE}</strong></div>`:''}</div>
-          <button class="action-btn" data-exp-close>Close</button></div>`;
-        if(this.menuSignature!==html){this.menuSignature=html;this.menuEl.innerHTML=html;this.menuEl.querySelector('[data-exp-close]')?.addEventListener('click',()=>{this.selectedVehicleId=null;this.refreshUI();});}
+          <div class="stat-row"><span>Status</span><strong data-exp-status></strong></div>
+          ${g.kind==='adventurer'?`<div class="stat-row"><span>Endurance</span><strong data-exp-endurance></strong></div>`:''}</div></div>`;
+          this.menuEl.querySelector('[data-exp-close]')?.addEventListener('click',()=>{this.selectedVehicleId=null;this.refreshUI();});
+        }
+        const panel=this.menuEl.querySelector<HTMLElement>('.tile-menu');
+        if(panel){panel.style.left=left+'px';panel.style.top=top+'px';panel.style.setProperty('--menu-top',top+'px');}
+        const status=this.menuEl.querySelector('[data-exp-status]');if(status)status.textContent=g.status==='outbound'?(g.kind==='adventurer'?'Exploring':'Travelling'):g.status==='returning'?'Returning home':'Stranded';
+        const endurance=this.menuEl.querySelector('[data-exp-endurance]');if(endurance)endurance.textContent=g.endurance.toFixed(1)+' / '+SIM_CONFIG.ADVENTURER_ENDURANCE;
         return;
       }
       const v = this.sim.knownVehicles.find((x) => x.id === this.selectedVehicleId);

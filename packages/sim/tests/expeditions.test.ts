@@ -85,3 +85,18 @@ describe('08c physical settlements',()=>{
     expect(normal.state.expeditions.some(g=>g.kind==='settler')).toBe(true);reconcile(normal);
   });
 });
+
+it('08d protects all three bridge-free starter trails across 20 hydrology seeds, preserving freshwater, lakes and branches',()=>{
+  for(let seed=30;seed<50;seed++){
+    const s=new GameSimulation(seed,15,{coastal:seed%2===0}),h=s.state.cities[0].center;
+    const routes=expeditionRoutes(s.state.tiles,h,s.isDiscovered);
+    for(const target of [at(-3,1),at(-1,-3),at(3,-2)]){
+      const path=routes.get(hexKey(target))?.path;
+      expect(path,`seed ${seed}: ${hexKey(target)}`).toBeDefined();
+      expect(s.previewRoadRoute(path!,'trail').ok,`seed ${seed}: legal trail`).toBe(true);
+    }
+    expect(nearFreshwater(s.state.tiles,h)).toBe(true);
+    expect([...s.state.tiles.values()].some(t=>t.water?.kind==='lake')).toBe(true);
+    expect([...s.state.tiles.values()].some(t=>t.water?.kind==='river'&&[0,1,2,3,4,5].filter(d=>t.water!.mask&(1<<d)).length>=3)).toBe(true);
+  }
+});
