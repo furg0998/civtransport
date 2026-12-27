@@ -1,0 +1,71 @@
+{
+  "seed": 42,
+  "viewport": [
+    1440,
+    900
+  ],
+  "dpr": 1,
+  "backend": "production renderer + native Canvas2D (not browser)",
+  "benchmarks": [
+    {
+      "radius": 15,
+      "generationMs": 12.623701000000096,
+      "tiles": 721,
+      "known": 91,
+      "active": 25,
+      "frames": 91,
+      "simulationSeconds": 3.2249999999999925,
+      "meanMs": 8.066061241758261,
+      "p95Ms": 12.730877999999848,
+      "cacheHits": 91,
+      "snapshotMs": 2.972519999999804,
+      "saveBytes": 189743,
+      "restoreMs": 2.8396990000001097
+    },
+    {
+      "radius": 30,
+      "generationMs": 32.097131999999874,
+      "tiles": 2791,
+      "known": 91,
+      "active": 25,
+      "frames": 90,
+      "simulationSeconds": 3.1999999999999926,
+      "meanMs": 10.03575550000001,
+      "p95Ms": 10.92428899999959,
+      "cacheHits": 90,
+      "snapshotMs": 9.073967000000266,
+      "saveBytes": 655059,
+      "restoreMs": 6.6990289999994275
+    },
+    {
+      "radius": 60,
+      "generationMs": 89.21011200000066,
+      "tiles": 10981,
+      "known": 91,
+      "active": 25,
+      "frames": 91,
+      "simulationSeconds": 3.2249999999999925,
+      "meanMs": 5.751699824175855,
+      "p95Ms": 7.174537000000782,
+      "cacheHits": 91,
+      "snapshotMs": 20.3667889999997,
+      "saveBytes": 2493228,
+      "restoreMs": 29.326436999999714
+    },
+    {
+      "radius": 90,
+      "generationMs": 172.19052399999964,
+      "tiles": 24571,
+      "known": 91,
+      "active": 25,
+      "frames": 303,
+      "simulationSeconds": 10.225000000000078,
+      "meanMs": 7.284469699670123,
+      "p95Ms": 12.015620000001945,
+      "cacheHits": 303,
+      "snapshotMs": 74.80898000000161,
+      "saveBytes": 5539442,
+      "restoreMs": 74.28160299999945
+    }
+  ]
+}
