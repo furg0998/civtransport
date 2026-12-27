@@ -44,3 +44,16 @@ describe('selected vehicle details',()=>{
     expect(details.repeat).toBe('Continuous');expect(details.earned).toBe(0);
   });
 });
+
+it('exposes clone purchase price and disables cloning without an active order or sufficient cash',()=>{
+  const sim=new GameSimulation(42,undefined,{geography:'legacy'});sim.state.playerMoney=1000;
+  const hall={q:0,r:0},farm={q:-3,r:1};
+  const path=[hall,{q:-1,r:0},{q:-2,r:1},farm];
+  for(let i=1;i<path.length;i++)expect(sim.connectHexes(path[i-1],path[i]).ok).toBe(true);
+  const v=sim.buyVehicle('donkey',farm).vehicle!;
+  expect(vehicleDetails(sim,v).clone).toEqual({cost:75,disabledReason:'Assign a route first'});
+  expect(sim.assignOrder(v.id,{origin:farm,destination:hall,cargo:'food',repeat:true}).ok).toBe(true);
+  expect(vehicleDetails(sim,v).clone).toEqual({cost:75,disabledReason:null});
+  sim.state.playerMoney=74;
+  expect(vehicleDetails(sim,v).clone).toEqual({cost:75,disabledReason:'Not enough money'});
+});

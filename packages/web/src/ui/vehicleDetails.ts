@@ -1,4 +1,4 @@
-import { mixedHold, cargoTransitStatus, operatingTotals, type GameSimulation, type HexCoord, type Vehicle, type VehicleState } from '@civtransport/sim';
+import { mixedHold, cargoTransitStatus, operatingTotals, VEHICLE_DEFS, type GameSimulation, type HexCoord, type Vehicle, type VehicleState } from '@civtransport/sim';
 
 import {cargoWeightLabel} from './cargoLabels.js';
 
@@ -28,6 +28,8 @@ export function vehicleDetails(sim: GameSimulation, v: Vehicle) {
   const cap = cargoKind ? sim.getCargoCapacity(v.kind,cargoKind) : null;
   const t=cargoTransitStatus(v.cargoLots);
   return {
+    clone: {cost:VEHICLE_DEFS[v.kind].cost,disabledReason:!(v.kind==='barge'?v.bargeOrder?.stops.length:v.order)
+      ?'Assign a route first':sim.state.playerMoney<VEHICLE_DEFS[v.kind].cost?'Not enough money':null},
     transit:v.cargoAmount>0?(t.oldestSeconds===null?'Age unknown':`${Math.floor(t.oldestSeconds)}s / ${Math.round(t.retention!*100)}%`):null,
     id: v.id, name: v.name, state: stateLabels[v.state], blockedReason: v.blockedReason,
     origin: next?describeOrderLocation(sim,v.bargeOrder!.stops[0].wharf):v.order ? describeOrderLocation(sim, v.order.origin) : null,

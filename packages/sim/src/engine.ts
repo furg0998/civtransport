@@ -502,6 +502,14 @@ export class GameSimulation {
     kind: VehicleKind,
     spawnCoord: HexCoord
   ): ActionResult & { vehicle?: Vehicle } {
+    const result=this.prepareVehiclePurchase(kind,spawnCoord);
+    if(result.ok&&result.vehicle)this.commitVehiclePurchase(result.vehicle,spawnCoord);
+    return result;
+  }
+
+  /** Prepare a fresh empty vehicle without spending cash or mutating any state.
+   * This lets cloning validate copied orders before committing the purchase. */
+  private prepareVehiclePurchase(kind:VehicleKind,spawnCoord:HexCoord):ActionResult & {vehicle?:Vehicle} {
     const tile = this.getTile(spawnCoord);
     if (!tile) return { ok: false, reason: 'Invalid tile' };
     const dock=kind==='barge'?this.dockWater(spawnCoord):null;
@@ -520,14 +528,11 @@ export class GameSimulation {
       return { ok: false, reason: `Need $${def.cost} for ${def.label}`, cost: def.cost };
     }
 
-    this.state.playerMoney -= def.cost;
-    this.state.metrics.totalVehicleSpent += def.cost;
-
-    const id = `v-${this.nextVehicleId++}`;
+    const id = `v-${this.nextVehicleId}`;
     const vehicle: Vehicle = {
       id,
       kind,
-      name: `${def.label} #${this.nextVehicleId - 1}`,
+      name: `${def.label} #${this.nextVehicleId}`,
       pos: { ...(dock??spawnCoord) },
       nextPos: null,
       stamina: 1,
@@ -551,9 +556,34 @@ export class GameSimulation {
       operating: newOperatingCosts(),
       purchaseCost: def.cost,
     };
-    this.state.vehicles.push(vehicle);
-    this.pushEvent('info', `Purchased ${vehicle.name}`, spawnCoord);
     return { ok: true, cost: def.cost, vehicle };
+  }
+
+  private commitVehiclePurchase(vehicle:Vehicle,spawnCoord:HexCoord):void {
+    this.state.playerMoney-=vehicle.purchaseCost;
+    this.state.metrics.totalVehicleSpent+=vehicle.purchaseCost;
+    this.nextVehicleId++;
+    this.state.vehicles.push(vehicle);
+    this.pushEvent('info',`Purchased ${vehicle.name}`,spawnCoord);
+  }
+
+  /** Buy a new independent transporter at the first order stop. No cargo,
+   * stamina, profit, route progress or costs are copied. Validate the complete
+   * order before charging; broken orders or insufficient funds leave no clone. */
+  public cloneVehicle(sourceId:string):ActionResult & {vehicle?:Vehicle} {
+    const source=this.state.vehicles.find(v=>v.id===sourceId);
+    if(!source)return {ok:false,reason:'Transporter not found'};
+    const bargeOrder=source.kind==='barge'?source.bargeOrder:undefined;
+    const roadOrder=source.kind!=='barge'?source.order:undefined;
+    const spawn=bargeOrder?.stops[0]?.wharf??roadOrder?.origin;
+    if(!spawn)return {ok:false,reason:'Assign a route before cloning this transporter'};
+    const purchase=this.prepareVehiclePurchase(source.kind,spawn);
+    if(!purchase.ok||!purchase.vehicle)return purchase;
+    const clone=purchase.vehicle;
+    const assigned=bargeOrder?this.applyBargeOrder(clone,bargeOrder,false):this.applyRoadOrder(clone,roadOrder!,false);
+    if(!assigned.ok||clone.state==='blocked')return {ok:false,reason:assigned.reason??clone.blockedReason??'Cannot clone an invalid route'};
+    this.commitVehiclePurchase(clone,spawn);
+    return purchase;
   }
 
   /** Mail is produced at a real city hall and must reach a different city,
@@ -599,8 +629,12 @@ export class GameSimulation {
   public assignOrder(vehicleId: string, order: VehicleOrder): ActionResult {
     const vehicle = this.state.vehicles.find((v) => v.id === vehicleId);
     if (!vehicle) return { ok: false, reason: 'Vehicle not found' };
+    if(vehicle.kind==='barge')return this.assignBargeOrder(vehicleId,{stops:[{wharf:order.origin,load:[order.cargo],unload:[]},{wharf:order.destination,load:[],unload:[order.cargo]}],repeat:order.repeat,loading:order.loading,finalCity:order.finalCity});
+    return this.applyRoadOrder(vehicle,order);
+  }
+
+  private applyRoadOrder(vehicle:Vehicle,order:VehicleOrder,checkMailStock=true):ActionResult {
     if(!validLoadingPolicy(order.loading))return {ok:false,reason:'Invalid loading threshold or timeout'};
-    if(vehicle.kind==='barge')return this.assignBargeOrder(vehicleId,{stops:[{wharf:order.origin,load:[order.cargo],unload:[]},{wharf:order.destination,load:[],unload:[order.cargo]}],repeat:order.repeat,loading:order.loading});
     if (this.getCargoCapacity(vehicle.kind,order.cargo).units === 0) return {ok:false,reason:'This transporter cannot carry one unit of this cargo'};
     if (hexEquals(order.origin, order.destination)) {
       return { ok: false, reason: 'Origin and destination must be different tiles' };
@@ -613,7 +647,7 @@ export class GameSimulation {
     }
     const originTile = this.getTile(order.origin);
     if (order.cargo === 'mail') {
-      const error=this.mailOrderError(order,vehicle,true);
+      const error=this.mailOrderError(order,vehicle,checkMailStock);
       if(error)return {ok:false,reason:error};
     } else if (!originTile || (originTile.building !== 'station' && originTile.building !== 'wharf' &&
        !((originTile.productionRate[order.cargo] ?? 0) > 0) &&
@@ -1029,8 +1063,12 @@ export class GameSimulation {
   }
   public assignBargeOrder(id:string,order:BargeOrder):ActionResult {
     const v=this.state.vehicles.find(v=>v.id===id&&v.kind==='barge');
+    if(!v)return {ok:false,reason:'Barge not found'};
+    return this.applyBargeOrder(v,order);
+  }
+  private applyBargeOrder(v:Vehicle,order:BargeOrder,checkMailStock=true):ActionResult {
     if(!validLoadingPolicy(order.loading))return {ok:false,reason:'Invalid loading threshold or timeout'};
-    if(!v||order.stops.length<2)return {ok:false,reason:'Choose at least two wharves for the barge'};
+    if(order.stops.length<2)return {ok:false,reason:'Choose at least two wharves for the barge'};
     const stops=order.stops;const nodes=stops.map(s=>this.dockWater(s.wharf));
     if(nodes.some(n=>!n))return {ok:false,reason:'Each stop must be a freshwater wharf'};
     if(stops.some((s,i)=>[...s.load,...s.unload].some(c=>!Object.hasOwn(CARGO_DEFS,c))||s.load.some(c=>s.unload.includes(c))|| (i>0&&hexEquals(s.wharf,stops[i-1].wharf))))
@@ -1038,7 +1076,7 @@ export class GameSimulation {
     const mail=stops.some(s=>s.load.includes('mail')||s.unload.includes('mail'))||v.cargoLots.some(l=>l.cargo==='mail');
     if(mail&&(!order.finalCity||this.getTile(order.finalCity)?.building!=='city_hall'||v.cargoLots.some(l=>l.cargo==='mail'&&!this.genuineMail(l,order.finalCity!))))
       return {ok:false,reason:'Mail requires a genuine, matching intended final city'};
-    if(mail&&stops.some(stop=>{const t=this.getTile(stop.wharf)!;return stop.load.includes('mail')&&t.stockpile.mail>0&&!this.state.stationCargoLots[hexKey(t)]?.mail?.some(l=>this.genuineMail(l,order.finalCity!));}))return {ok:false,reason:'No Mail at a pickup wharf is bound to the selected city'};
+    if(checkMailStock&&mail&&stops.some(stop=>{const t=this.getTile(stop.wharf)!;return stop.load.includes('mail')&&t.stockpile.mail>0&&!this.state.stationCargoLots[hexKey(t)]?.mail?.some(l=>this.genuineMail(l,order.finalCity!));}))return {ok:false,reason:'No Mail at a pickup wharf is bound to the selected city'};
     if(!stops.some(s=>s.load.length)&&!v.cargoAmount)return {ok:false,reason:'Select cargo to load'};
     if(stops.some((s,i)=>s.load.some(c=>!(order.repeat?stops:stops.slice(i+1)).some(t=>t.unload.includes(c)))))return {ok:false,reason:'Every load needs a later unload (or repeat cycle)'};
     if(v.cargoLots.some(l=>!stops.some(s=>s.unload.includes(l.cargo))))return {ok:false,reason:'New order must unload every cargo currently aboard'};

@@ -314,3 +314,35 @@ describe('owner feedback: credited revenue and effective cargo age',()=>{
     expect(f.effectiveAgeSeconds).toBe(e.effectiveAgeSeconds);expect(f.revenue).toBe(e.revenue);
   });
 });
+
+describe('clone barge with multi-stop orders',()=>{
+  it('copies each stop, filter, loading policy and Mail destination with no original hold or route progress',()=>{
+    const {s,A,B,W1,W2,W3,farm}=relayFixture();
+    const source=s.getTile(W1)!;
+    const mail=newCargoLot(s.state,'mail',4,A,'a',0,false);mail.finalCity=B;
+    source.stockpile.food=10;source.stockpile.mail=4;
+    s.state.stationCargoLots[hexKey(W1)]={food:[newCargoLot(s.state,'food',10,farm,null,0,false)],mail:[mail]};
+    const v=s.buyVehicle('barge',W1).vehicle!;
+    expect(s.assignBargeOrder(v.id,{stops:[{wharf:W1,load:['food','mail'],unload:[]},{wharf:W2,load:['wood'],unload:[]},{wharf:W3,load:[],unload:['food','wood','mail']}],repeat:true,finalCity:B,loading:{mode:'full',timeoutSeconds:1}}).ok).toBe(true);
+    for(let i=0;i<4000&&!(v.cargoAmount&&v.nextPos&&v.edgeProgress>.2);i++)s.step(.025);
+    expect(v.cargoAmount).toBe(14);expect(v.nextPos).not.toBeNull();
+    const snapshot=structuredClone(v),money=s.state.playerMoney,spent=s.state.metrics.totalVehicleSpent;
+    const clone=s.cloneVehicle(v.id).vehicle!;
+    expect(clone.pos).toEqual(s.dockWater(W1));expect(clone.bargeStopIndex).toBe(0);
+    expect(clone.bargeOrder).toEqual(v.bargeOrder);expect(clone.bargeOrder).not.toBe(v.bargeOrder);
+    expect(clone.bargeOrder!.stops[0].wharf).not.toBe(v.bargeOrder!.stops[0].wharf);
+    expect(clone.bargeOrder!.stops[0].load).not.toBe(v.bargeOrder!.stops[0].load);
+    expect(clone.bargeOrder!.loading).not.toBe(v.bargeOrder!.loading);expect(clone.bargeOrder!.finalCity).not.toBe(v.bargeOrder!.finalCity);
+    expect(clone).toMatchObject({cargoAmount:0,cargoLots:[],stamina:1,recovering:false,edgeProgress:0,tripsCompleted:0,totalEarned:0});
+    expect(s.state.playerMoney).toBe(money-500);expect(s.state.metrics.totalVehicleSpent).toBe(spent+500);
+    expect(v).toEqual(snapshot);
+    expect(s.assignBargeOrder(clone.id,{stops:[{wharf:W2,load:['wood'],unload:[]},{wharf:W3,load:[],unload:['wood']}],repeat:false}).ok).toBe(true);
+    expect(v.bargeOrder).toEqual(snapshot.bargeOrder);
+  });
+  it('rejects a removed dock without spending or adding a vehicle',()=>{
+    const {s,W1,W3}=relayFixture();const v=s.buyVehicle('barge',W1).vehicle!;
+    expect(s.assignOrder(v.id,{origin:W1,destination:W3,cargo:'food',repeat:true}).ok).toBe(true);
+    s.getTile(W3)!.building='none';
+    const snapshot=structuredClone(s.state);expect(s.cloneVehicle(v.id).ok).toBe(false);expect(s.state).toEqual(snapshot);
+  });
+});

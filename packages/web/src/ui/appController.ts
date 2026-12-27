@@ -1195,6 +1195,10 @@ export class AppController {
         </div>
         <div class="context-actions">
           <button class="action-btn" data-vctx="economics">Compare economics</button>
+          <button class="action-btn" data-vctx="clone" ${details.clone.disabledReason?'disabled':''} title="${details.clone.disabledReason??'Buy a fresh empty transporter with the same orders at the first stop'}">
+            <span>Clone transporter</span>
+            <span class="action-cost">${details.clone.disabledReason??'$'+details.clone.cost}</span>
+          </button>
           <button class="action-btn" data-vctx="assign">
             <span>Assign Delivery Route</span>
             <span class="action-cost">${v.kind==='barge'?'Choose ordered wharves':'Pick Origin → Dest'}</span>
@@ -1209,6 +1213,21 @@ export class AppController {
       this.clearMenu();
     });
     this.menuEl.querySelector('[data-vctx="economics"]')?.addEventListener('click',()=>{this.keysPressed.clear();this.economics.show(v.id);});
+    this.menuEl.querySelector('[data-vctx="clone"]')?.addEventListener('click',()=>{
+      const result=this.sim.cloneVehicle(v.id);
+      if(result.ok&&result.vehicle){
+        this.selectedVehicleId=result.vehicle.id;
+        this.selectedHex=null;
+        this.mode='inspect';
+        const t=this.sim.getTile(result.vehicle.pos);
+        if(t){
+          const p=hexToWorld(t.q,t.r,t.elevation);
+          this.renderer.camera.x=p.x;this.renderer.camera.y=p.y;
+        }
+        this.showToast(`Cloned ${v.name} as ${result.vehicle.name} — same orders`);
+      }else this.showToast(result.reason??'Could not clone transporter');
+      this.refreshUI();
+    });
     this.menuEl.querySelector('[data-vctx="assign"]')?.addEventListener('click', () => {
       this.startOrderDraft(v);
     });
