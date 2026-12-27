@@ -18,7 +18,7 @@ describe('dynamic wharf art and details',()=>{
     expect(wharfCargoPiles(stock(120,120,120,120))).toHaveLength(12);
   });
   it('renders cargo-specific shapes in the dynamic layer on every dock orientation without altering geometry',()=>{
-    const s=new GameSimulation(42),tile=[...s.state.tiles.values()].find(t=>s.previewWharf(t).ok)!;s.buildWharf(tile);
+    const s=new GameSimulation(42,undefined,{discovery:'all'}),tile=[...s.state.tiles.values()].find(t=>s.previewWharf(t).ok)!;s.buildWharf(tile);
     const copy={...tile,stockpile:stock()} as HexTile;
     const cache=terrainCacheKey([copy]);let calls:{color:string;coords:number[]}[]=[];
     const ctx={fillStyle:'',save(){},restore(){},translate(){},rotate(){},fillRect(...coords:number[]){calls.push({color:this.fillStyle,coords});}} as unknown as CanvasRenderingContext2D;
@@ -35,7 +35,7 @@ describe('dynamic wharf art and details',()=>{
     expect(terrainCacheKey([copy])).toBe(cache);
   });
   it('shows actual stock and incoming/outgoing counts, signed net and last/current month',()=>{
-    const s=new GameSimulation(42),tile=[...s.state.tiles.values()].find(t=>s.previewWharf(t).ok)!;s.buildWharf(tile);
+    const s=new GameSimulation(42,undefined,{discovery:'all'}),tile=[...s.state.tiles.values()].find(t=>s.previewWharf(t).ok)!;s.buildWharf(tile);
     tile.stockpile.wood=36;recordWharfTransfer(s.state,tile,'incoming','wood',48);recordWharfTransfer(s.state,tile,'outgoing','wood',12);
     const current=wharfDetailsHtml(s,tile);expect(current).toContain('36/120');expect(current).toContain('48 / 12');expect(current).toContain('+36 · accumulating');expect(current).toContain('This month so far');
     s.step(12);recordWharfTransfer(s.state,tile,'outgoing','wood',10);tile.stockpile.wood-=10;

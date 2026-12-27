@@ -1,0 +1,482 @@
+[
+  {
+    "seed": 30,
+    "geography": "waterways-v1",
+    "reachable": [
+      true,
+      true,
+      true
+    ],
+    "rivers": 45,
+    "lakes": 4,
+    "freshwater": true
+  },
+  {
+    "seed": 30,
+    "geography": "waterways",
+    "reachable": [
+      true,
+      true,
+      true
+    ],
+    "rivers": 45,
+    "lakes": 4,
+    "freshwater": true
+  },
+  {
+    "seed": 31,
+    "geography": "waterways-v1",
+    "reachable": [
+      true,
+      true,
+      false
+    ],
+    "rivers": 43,
+    "lakes": 4,
+    "freshwater": true
+  },
+  {
+    "seed": 31,
+    "geography": "waterways",
+    "reachable": [
+      true,
+      true,
+      true
+    ],
+    "rivers": 46,
+    "lakes": 4,
+    "freshwater": true
+  },
+  {
+    "seed": 32,
+    "geography": "waterways-v1",
+    "reachable": [
+      true,
+      true,
+      false
+    ],
+    "rivers": 43,
+    "lakes": 4,
+    "freshwater": true
+  },
+  {
+    "seed": 32,
+    "geography": "waterways",
+    "reachable": [
+      true,
+      true,
+      true
+    ],
+    "rivers": 46,
+    "lakes": 4,
+    "freshwater": true
+  },
+  {
+    "seed": 33,
+    "geography": "waterways-v1",
+    "reachable": [
+      true,
+      true,
+      false
+    ],
+    "rivers": 51,
+    "lakes": 4,
+    "freshwater": true
+  },
+  {
+    "seed": 33,
+    "geography": "waterways",
+    "reachable": [
+      true,
+      true,
+      true
+    ],
+    "rivers": 55,
+    "lakes": 4,
+    "freshwater": true
+  },
+  {
+    "seed": 34,
+    "geography": "waterways-v1",
+    "reachable": [
+      true,
+      true,
+      false
+    ],
+    "rivers": 52,
+    "lakes": 4,
+    "freshwater": true
+  },
+  {
+    "seed": 34,
+    "geography": "waterways",
+    "reachable": [
+      true,
+      true,
+      true
+    ],
+    "rivers": 56,
+    "lakes": 4,
+    "freshwater": true
+  },
+  {
+    "seed": 35,
+    "geography": "waterways-v1",
+    "reachable": [
+      true,
+      true,
+      false
+    ],
+    "rivers": 52,
+    "lakes": 4,
+    "freshwater": true
+  },
+  {
+    "seed": 35,
+    "geography": "waterways",
+    "reachable": [
+      true,
+      true,
+      true
+    ],
+    "rivers": 56,
+    "lakes": 4,
+    "freshwater": true
+  },
+  {
+    "seed": 36,
+    "geography": "waterways-v1",
+    "reachable": [
+      true,
+      true,
+      true
+    ],
+    "rivers": 45,
+    "lakes": 4,
+    "freshwater": true
+  },
+  {
+    "seed": 36,
+    "geography": "waterways",
+    "reachable": [
+      true,
+      true,
+      true
+    ],
+    "rivers": 45,
+    "lakes": 4,
+    "freshwater": true
+  },
+  {
+    "seed": 37,
+    "geography": "waterways-v1",
+    "reachable": [
+      true,
+      true,
+      false
+    ],
+    "rivers": 43,
+    "lakes": 4,
+    "freshwater": true
+  },
+  {
+    "seed": 37,
+    "geography": "waterways",
+    "reachable": [
+      true,
+      true,
+      true
+    ],
+    "rivers": 46,
+    "lakes": 4,
+    "freshwater": true
+  },
+  {
+    "seed": 38,
+    "geography": "waterways-v1",
+    "reachable": [
+      true,
+      true,
+      false
+    ],
+    "rivers": 43,
+    "lakes": 4,
+    "freshwater": true
+  },
+  {
+    "seed": 38,
+    "geography": "waterways",
+    "reachable": [
+      true,
+      true,
+      true
+    ],
+    "rivers": 46,
+    "lakes": 4,
+    "freshwater": true
+  },
+  {
+    "seed": 39,
+    "geography": "waterways-v1",
+    "reachable": [
+      true,
+      true,
+      false
+    ],
+    "rivers": 51,
+    "lakes": 4,
+    "freshwater": true
+  },
+  {
+    "seed": 39,
+    "geography": "waterways",
+    "reachable": [
+      true,
+      true,
+      true
+    ],
+    "rivers": 55,
+    "lakes": 4,
+    "freshwater": true
+  },
+  {
+    "seed": 40,
+    "geography": "waterways-v1",
+    "reachable": [
+      true,
+      true,
+      false
+    ],
+    "rivers": 52,
+    "lakes": 4,
+    "freshwater": true
+  },
+  {
+    "seed": 40,
+    "geography": "waterways",
+    "reachable": [
+      true,
+      true,
+      true
+    ],
+    "rivers": 56,
+    "lakes": 4,
+    "freshwater": true
+  },
+  {
+    "seed": 41,
+    "geography": "waterways-v1",
+    "reachable": [
+      true,
+      true,
+      false
+    ],
+    "rivers": 52,
+    "lakes": 4,
+    "freshwater": true
+  },
+  {
+    "seed": 41,
+    "geography": "waterways",
+    "reachable": [
+      true,
+      true,
+      true
+    ],
+    "rivers": 56,
+    "lakes": 4,
+    "freshwater": true
+  },
+  {
+    "seed": 42,
+    "geography": "waterways-v1",
+    "reachable": [
+      true,
+      true,
+      true
+    ],
+    "rivers": 45,
+    "lakes": 4,
+    "freshwater": true
+  },
+  {
+    "seed": 42,
+    "geography": "waterways",
+    "reachable": [
+      true,
+      true,
+      true
+    ],
+    "rivers": 45,
+    "lakes": 4,
+    "freshwater": true
+  },
+  {
+    "seed": 43,
+    "geography": "waterways-v1",
+    "reachable": [
+      true,
+      true,
+      false
+    ],
+    "rivers": 43,
+    "lakes": 4,
+    "freshwater": true
+  },
+  {
+    "seed": 43,
+    "geography": "waterways",
+    "reachable": [
+      true,
+      true,
+      true
+    ],
+    "rivers": 46,
+    "lakes": 4,
+    "freshwater": true
+  },
+  {
+    "seed": 44,
+    "geography": "waterways-v1",
+    "reachable": [
+      true,
+      true,
+      false
+    ],
+    "rivers": 43,
+    "lakes": 4,
+    "freshwater": true
+  },
+  {
+    "seed": 44,
+    "geography": "waterways",
+    "reachable": [
+      true,
+      true,
+      true
+    ],
+    "rivers": 46,
+    "lakes": 4,
+    "freshwater": true
+  },
+  {
+    "seed": 45,
+    "geography": "waterways-v1",
+    "reachable": [
+      true,
+      true,
+      false
+    ],
+    "rivers": 51,
+    "lakes": 4,
+    "freshwater": true
+  },
+  {
+    "seed": 45,
+    "geography": "waterways",
+    "reachable": [
+      true,
+      true,
+      true
+    ],
+    "rivers": 55,
+    "lakes": 4,
+    "freshwater": true
+  },
+  {
+    "seed": 46,
+    "geography": "waterways-v1",
+    "reachable": [
+      true,
+      true,
+      false
+    ],
+    "rivers": 52,
+    "lakes": 4,
+    "freshwater": true
+  },
+  {
+    "seed": 46,
+    "geography": "waterways",
+    "reachable": [
+      true,
+      true,
+      true
+    ],
+    "rivers": 56,
+    "lakes": 4,
+    "freshwater": true
+  },
+  {
+    "seed": 47,
+    "geography": "waterways-v1",
+    "reachable": [
+      true,
+      true,
+      false
+    ],
+    "rivers": 52,
+    "lakes": 4,
+    "freshwater": true
+  },
+  {
+    "seed": 47,
+    "geography": "waterways",
+    "reachable": [
+      true,
+      true,
+      true
+    ],
+    "rivers": 56,
+    "lakes": 4,
+    "freshwater": true
+  },
+  {
+    "seed": 48,
+    "geography": "waterways-v1",
+    "reachable": [
+      true,
+      true,
+      true
+    ],
+    "rivers": 45,
+    "lakes": 4,
+    "freshwater": true
+  },
+  {
+    "seed": 48,
+    "geography": "waterways",
+    "reachable": [
+      true,
+      true,
+      true
+    ],
+    "rivers": 45,
+    "lakes": 4,
+    "freshwater": true
+  },
+  {
+    "seed": 49,
+    "geography": "waterways-v1",
+    "reachable": [
+      true,
+      true,
+      false
+    ],
+    "rivers": 43,
+    "lakes": 4,
+    "freshwater": true
+  },
+  {
+    "seed": 49,
+    "geography": "waterways",
+    "reachable": [
+      true,
+      true,
+      true
+    ],
+    "rivers": 46,
+    "lakes": 4,
+    "freshwater": true
+  }
+]

@@ -13,6 +13,8 @@ Implement autonomous city-owned visible adventurer groups: temporarily transfer 
 - [ ] Only physical observation expands revealed tile set (trace positions, time, radius, new tile IDs). Adjacent revealed unknown frontier becomes actionable; repeated expeditions choose new frontiers, cap search/replan frequency, no idle loops on fully explored map.
 - [ ] Actual original pixel-art expedition sprite distinguishable from fleet at normal zoom and inspect shows home city, committed population and expedition/return status; city acts without player instruction. Existing city founding remains until 08c; no new cities from explorers.
 
+- [ ] Owner feedback: use the existing Piskel runner atlas for the original expedition people, slightly enlarged, with a two-person representative scout formation and a blue pennant; walking phases use physical movement rather than wall time.
+
 ## Required evidence
 Population conservation departure/return trace, route/remaining/return-budget trace with and without roads, interrupted route case, fog reveal captures and independent long-ish simulation.
 

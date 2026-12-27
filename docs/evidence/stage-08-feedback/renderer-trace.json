@@ -1,0 +1,96 @@
+{
+  "backend": "production renderer + native Canvas2D; no browser DOM/GPU/mobile",
+  "fixture": "normal fog; accelerated capital gates and 25 funded repeating donkeys",
+  "benchmark": {
+    "seed": 42,
+    "tiles": 721,
+    "viewport": [
+      1440,
+      900
+    ],
+    "dpr": 1,
+    "zoom": 0.62,
+    "activeVehicles": 25,
+    "minGroups": 1,
+    "maxGroups": 2,
+    "frames": 302,
+    "meanMs": 8.587696754966892,
+    "p95Ms": 14.685429000000113
+  },
+  "photos": [
+    {
+      "name": "settler-in-transit",
+      "coord": "2,-1",
+      "zoom": 1.3,
+      "known": 91,
+      "groups": 2
+    },
+    {
+      "name": "settler-closeup",
+      "coord": "2,-1",
+      "zoom": 2.8,
+      "known": 91,
+      "groups": 2
+    },
+    {
+      "name": "adventurer-in-transit",
+      "coord": "0,-2",
+      "zoom": 1.3,
+      "known": 91,
+      "groups": 2
+    },
+    {
+      "name": "adventurer-closeup",
+      "coord": "0,-2",
+      "zoom": 2.8,
+      "known": 91,
+      "groups": 2
+    },
+    {
+      "name": "overview-with-parties",
+      "coord": "0,0",
+      "zoom": 0.62,
+      "known": 121,
+      "groups": 1
+    },
+    {
+      "name": "before-founding",
+      "coord": "5,-1",
+      "zoom": 1.3,
+      "known": 91,
+      "groups": 2
+    },
+    {
+      "name": "new-settlement",
+      "coord": "5,-1",
+      "zoom": 1.3,
+      "known": 112,
+      "groups": 1
+    }
+  ],
+  "survey": {
+    "known": 91,
+    "center": "5,-1",
+    "after": 112,
+    "radius": 3,
+    "disk": 37,
+    "newAtFounding": [
+      "4,2",
+      "5,1",
+      "5,2",
+      "6,-4",
+      "6,-3",
+      "6,0",
+      "6,1",
+      "7,-4",
+      "7,-3",
+      "7,-2",
+      "7,-1",
+      "7,0",
+      "8,-4",
+      "8,-3",
+      "8,-2",
+      "8,-1"
+    ]
+  }
+}

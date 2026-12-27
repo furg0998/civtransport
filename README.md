@@ -17,6 +17,8 @@ npm run build           # Compile simulation and bundle the web app
 npm run verify          # Typecheck, full tests, then build (fails on first error)
 ```
 
+The normal entry point opens a title screen. Choose Small, Medium (default), Large or Huge and an unsigned 32-bit world seed, or generate a random seed. The in-game **Game** menu saves or loads one local browser save, or returns to the title. Saves use IndexedDB and are specific to the browser and website; starting a new game does not overwrite a save. The existing fixed-seed evidence entry point is `?debug=1`.
+
 For fixed-seed screenshot/trace capture, optional browser checks and the
 reusable independent-review checklist, see [Regression and evidence guide](docs/evidence/README.md).
 
@@ -37,8 +39,6 @@ reusable independent-review checklist, see [Regression and evidence guide](docs/
 - [Civilisation, Cities & Economy](outlines/03_civilisation_city_and_economy.md)
 - [Progression, Decisions & Open Questions](outlines/04_progression_and_design_decisions.md)
 - [Transport Endurance, Cargo Timing & Profitability (planned)](outlines/05_transport_endurance_and_delivery_economics.md)
-- [Waterways, Exploration & Settlement design](outlines/06_waterways_and_exploration.md)
-- [Longer-term Development Roadmap](outlines/07_development_roadmap.md)
 - [Devin Prompt Tracker](docs/prompts/TRACKER.md)
 
 ### Technical Proposal

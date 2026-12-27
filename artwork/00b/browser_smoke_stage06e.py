@@ -25,7 +25,7 @@ async def main():
             f=DIST/(urlparse(route.request.url).path.lstrip('/') or 'index.html')
             await route.fulfill(status=200 if f.is_file() else 404,content_type=mimetypes.guess_type(f)[0] or 'application/octet-stream',body=f.read_bytes() if f.is_file() else b'')
         await page.route('http://civ.test/**',asset)
-        await page.goto('http://civ.test/?debug=1',wait_until='networkidle')
+        await page.goto('http://civ.test/?debug=1&discovery=all',wait_until='networkidle')
         await page.wait_for_function("__civ?.renderer?.stats?.art?.assetState==='ready'")
         await page.evaluate("""()=>{const c=__civ;c.paused=true;c.selectedHex={q:0,r:0};c.selectedVehicleId=null;c.renderContextMenu();}""")
         await page.locator('[data-ctx="open_buy_vehicle"]').click()

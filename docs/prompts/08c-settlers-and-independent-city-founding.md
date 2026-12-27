@@ -13,6 +13,8 @@ Replace the original instant new-city path (currently NEW_CITY_POPULATION=16 / s
 - [ ] New city's initial capacity, food demand, local production, wealth, project and public-road state are coherent at ten population; growth afterwards independently develops, can receive existing cargo, no new city without appropriate freshwater. Player road/delivery assistance influences reach/prosperity but cannot order founding.
 - [ ] Run concurrent adventurer and settler lifecycle; independent population reservations, no negative counts. Existing expeditions continue to return and reveal, no implicit discovery or off-map information from city target markers.
 
+- [ ] Owner feedback: on actual town founding immediately discover all map hexes within radius 3 (centre plus three rings, 37 hexes maximum), with no pre-arrival survey or extra radius on abort. Settlers use slightly enlarged loaded Piskel runner sprites.
+
 ## Required evidence
 Machine-readable total population/wealth/resource/reservation ledger, race/cancel tests, screenshots of en-route settler and newly established city, deterministic multi-city scenario showing delivery opportunities.
 

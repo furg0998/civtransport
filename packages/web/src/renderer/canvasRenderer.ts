@@ -9,6 +9,7 @@ import {
   hexDistance,
   hexEquals,
   hexKey,
+  parseHexKey,
   hexNeighbor,
   SIM_CONFIG,
   type GameSimulation,
@@ -20,14 +21,17 @@ import {
   ART_SCALE,
   HEX_RADIUS,
   hexCorners,
+  hexCentresInBounds,
   hexToWorld,
   pickHexAtWorld,
+  pointInPolygon,
   sortTilesForPainter,
   type Point2D,
 } from './geometry.js';
 import { deliveryCreditLabels, DELIVERY_CREDIT_SECONDS, DELIVERY_PREVIEW_SECONDS } from './deliveryPopups.js';
 import { drawWaterGeometry, drawWaterRipples, drawWharf } from './waterArt.js';
 import { drawHexBase, drawHexFeatureAndBuilding, drawHexRoads, drawPixelBuildingLabels } from './terrainArt.js';
+import { drawExpedition, expeditionHitBounds } from './expeditionArt.js';
 import { drawVehicleSprite, getVehicleHitBounds } from './sprites.js';
 import { pickVehicleInWorld } from './vehiclePicking.js';
 import { TileSystem, type TileArtStats } from './tileSystem.js';
@@ -99,6 +103,8 @@ export class WorldCanvasRenderer {
   public camera: CameraState = { x: 0, y: 0, zoom: DEFAULT_ZOOM };
   public stats: RenderStats = { totalTiles: 0, visibleTiles: 0 };
   private sortedTiles: HexTile[] = [];
+  private knownTileMap = new Map<string,HexTile>();
+  private visibilityRevision=-1;
   private tileCenters: Point2D[] = [];
   private popups: FloatingPopup[] = [];
   private lastSeenEventId = 0;
@@ -119,8 +125,33 @@ export class WorldCanvasRenderer {
   }
 
   private setSortedTiles(): void {
-    this.sortedTiles = sortTilesForPainter(this.sim.state.tiles.values());
-    this.tileCenters = this.sortedTiles.map((t) => hexToWorld(t.q, t.r, t.elevation));
+    this.visibilityRevision=this.sim.state.discoveryRevision;
+    this.knownTileMap=new Map();
+    const coords=this.sim.options.discovery==='all'?this.sim.state.tiles.values():Object.keys(this.sim.state.discovered).map(parseHexKey);
+    for(const t of coords){
+      const known=this.sim.getKnownTile(t);
+      if(known)this.knownTileMap.set(hexKey(t),known);
+    }
+    this.sortedTiles=sortTilesForPainter(this.knownTileMap.values());
+    this.tileCenters=this.sortedTiles.map(t=>hexToWorld(t.q,t.r,t.elevation));
+  }
+
+  /** Fog is flat, untextured and independent of all true terrain data. */
+  private drawFog(ctx:CanvasRenderingContext2D,width:number,height:number):void {
+    if(this.knownTileMap.size===this.sim.state.tiles.size)return;
+    const xlim=width/2/this.camera.zoom+HEX_RADIUS,ylim=height/2/this.camera.zoom+HEX_RADIUS;
+    const {x,y}=this.camera;
+    ctx.beginPath();
+    for(const coord of hexCentresInBounds(this.sim.state.radius,x-xlim,y-ylim,x+xlim,y+ylim)){
+      const key=hexKey(coord);
+      if(this.knownTileMap.has(key)||!this.sim.state.tiles.has(key))continue;
+      const p=hexToWorld(coord.q,coord.r,0),corners=hexCorners(p.x,p.y);
+      ctx.moveTo(corners[0].x,corners[0].y);
+      for(let i=1;i<6;i++)ctx.lineTo(corners[i].x,corners[i].y);
+      ctx.closePath();
+    }
+    ctx.fillStyle='#28343c';ctx.fill();
+    ctx.strokeStyle='#35434c';ctx.lineWidth=.7;ctx.stroke();
   }
 
   /** Painter-sorted tiles whose (padded) bounds intersect the current viewport. */
@@ -137,7 +168,7 @@ export class WorldCanvasRenderer {
       if (c.x < left || c.x > right || c.y < top || c.y > bottom) continue;
       visible.push(this.sortedTiles[i]);
     }
-    this.stats = { totalTiles: this.sortedTiles.length, visibleTiles: visible.length };
+    this.stats = { totalTiles: this.sim.state.tiles.size, visibleTiles: visible.length };
     return visible;
   }
 
@@ -147,6 +178,11 @@ export class WorldCanvasRenderer {
     this.terrainCache.invalidate();
     this.popups = [];
     this.lastSeenEventId = 0;
+  }
+
+  /** Loaded historical events are already reflected in the saved balances. */
+  public acknowledgeExistingEvents(): void {
+    for(const event of this.sim.state.recentEvents)this.lastSeenEventId=Math.max(this.lastSeenEventId,event.id);
   }
 
   public resize(): void {
@@ -178,12 +214,34 @@ export class WorldCanvasRenderer {
   }
 
   public pickHexAtScreen(sx: number, sy: number): HexCoord | null {
+    if(this.visibilityRevision!==this.sim.state.discoveryRevision)this.setSortedTiles();
     const w = this.screenToWorld(sx, sy);
     return pickHexAtWorld(w.x, w.y, this.sortedTiles);
   }
 
+  /** Fog can be described generically, never picked as a terrain tile. */
+  public isFogAtScreen(sx:number,sy:number):boolean {
+    if(this.visibilityRevision!==this.sim.state.discoveryRevision)this.setSortedTiles();
+    const w=this.screenToWorld(sx,sy);
+    for(const coord of hexCentresInBounds(this.sim.state.radius,w.x-HEX_RADIUS,w.y-HEX_RADIUS,w.x+HEX_RADIUS,w.y+HEX_RADIUS)){
+      const key=hexKey(coord);
+      if(this.knownTileMap.has(key)||!this.sim.state.tiles.has(key))continue;
+      const p=hexToWorld(coord.q,coord.r,0);
+      if(pointInPolygon(w.x,w.y,hexCorners(p.x,p.y)))return true;
+    }
+    return false;
+  }
+
+  private expeditionPositions=new Map<string,Point2D>();
+  public pickExpeditionAtScreen(sx:number,sy:number,touch=false):string|null {
+    const candidates=this.sim.knownExpeditions.flatMap(g=>{
+      const position=this.expeditionPositions.get(g.id);
+      return position?[{id:g.id,position,bounds:expeditionHitBounds(g.kind)}]:[];
+    });
+    return pickVehicleInWorld(this.screenToWorld(sx,sy),candidates,this.camera.zoom,touch);
+  }
   public pickVehicleAtScreen(sx: number, sy: number, touch = false): string | null {
-    const candidates = this.sim.state.vehicles.flatMap(v => {
+    const candidates = this.sim.knownVehicles.flatMap(v => {
       const position = this.vehicleScreenPositions.get(v.id);
       if (!position) return [];
       const bounds = this.transportArt.ready
@@ -197,6 +255,7 @@ export class WorldCanvasRenderer {
   public render(timeSec: number, dtSec: number, overlay: RenderOverlayState): void {
     const rect = this.canvas.getBoundingClientRect();
     const ctx = this.ctx;
+    const knownCities=this.sim.knownCities,knownVehicles=this.sim.knownVehicles;
 
     // Warm parchment-sea background
     const bg = ctx.createRadialGradient(
@@ -216,8 +275,8 @@ export class WorldCanvasRenderer {
     for (const ev of this.sim.state.recentEvents) {
       if (ev.id <= this.lastSeenEventId) continue;
       this.lastSeenEventId = ev.id;
-      if (ev.coord && (ev.kind === 'delivery' || ev.kind === 'settlement' || ev.kind === 'construction')) {
-        const tile = this.sim.getTile(ev.coord);
+      if (ev.coord && this.sim.isDiscovered(ev.coord) && !ev.hiddenAtEmission && (ev.kind === 'delivery' || ev.kind === 'settlement' || ev.kind === 'construction')) {
+        const tile = this.sim.getKnownTile(ev.coord);
         if (tile) {
           const p = hexToWorld(tile.q, tile.r, tile.elevation);
           this.popups.push({
@@ -244,6 +303,13 @@ export class WorldCanvasRenderer {
     ctx.scale(this.camera.zoom, this.camera.zoom);
     ctx.translate(-this.camera.x, -this.camera.y);
 
+    if(this.visibilityRevision!==this.sim.state.discoveryRevision){this.setSortedTiles();this.terrainCache.invalidate();}
+    // Project live changes to known tiles (roads/buildings/resources) without rebuilding geometry.
+    if(this.sim.options.discovery!=='all'){
+      this.sortedTiles=this.sortedTiles.map(t=>this.sim.getKnownTile(t)!);
+      this.knownTileMap=new Map(this.sortedTiles.map(t=>[hexKey(t),t]));
+    }
+    this.drawFog(ctx,rect.width,rect.height);
     const visibleTiles = this.collectVisibleTiles(rect.width, rect.height);
 
     // Resolve each visible tile once. The art system owns native terrain,
@@ -251,14 +317,14 @@ export class WorldCanvasRenderer {
     // stay fully playable through the old renderer.
     this.tileArt.resetFrame();
     const plans = visibleTiles.map(tile => {
-      const plan = this.tileArt.plan(tile, this.sim.state.tiles);
+      const plan = this.tileArt.plan(tile, this.knownTileMap);
       this.tileArt.count(plan);
       return plan;
     });
 
     // At overview scale, draw the complete native static terrain layer once;
     // road changes invalidate it, but camera movement and vehicles don't.
-    const cacheStatus=this.terrainCache.draw(ctx,this.camera.zoom,this.sortedTiles,this.sim.state.tiles,this.tileArt);
+    const cacheStatus=this.terrainCache.draw(ctx,this.camera.zoom,this.sortedTiles,this.knownTileMap,this.tileArt);
     this.tileArt.stats.terrainCache=cacheStatus;
     if(cacheStatus==='off'||cacheStatus==='oversize'){
     // Pass 1: terrain and atlas roads in painter order. Drawing the complete
@@ -266,16 +332,16 @@ export class WorldCanvasRenderer {
     for (let i=0; i<visibleTiles.length; i++) {
       const tile=visibleTiles[i], plan=plans[i];
       if (plan.template) {
-        this.tileArt.drawGround(ctx,tile,this.sim.state.tiles);
+        this.tileArt.drawGround(ctx,tile,this.knownTileMap);
         this.tileArt.drawTile(ctx,tile,plan);
-      } else {drawHexBase(ctx,tile,timeSec,this.sim.state.tiles);if(tile.water)drawWaterGeometry(ctx,tile);}
+      } else {drawHexBase(ctx,tile,timeSec,this.knownTileMap);if(tile.water)drawWaterGeometry(ctx,tile);}
     }
 
     // Pass 2: legacy roads and atlas elevation-seam connections.
     for (let i=0; i<visibleTiles.length; i++) {
       const tile=visibleTiles[i], plan=plans[i];
-      if (plan.template) this.tileArt.drawSeams(ctx,tile,plan,this.sim.state.tiles);
-      else if(tile.terrain!=='mountain') drawHexRoads(ctx,tile,this.tileArt.roadPaths(tile,this.sim.state.tiles));
+      if (plan.template) this.tileArt.drawSeams(ctx,tile,plan,this.knownTileMap);
+      else if(tile.terrain!=='mountain') drawHexRoads(ctx,tile,this.tileArt.roadPaths(tile,this.knownTileMap));
     }
 
     }
@@ -285,7 +351,7 @@ export class WorldCanvasRenderer {
     if (overlay.routePreview && overlay.routePreview.length >= 2) {
       this.drawRouteHighlight(ctx, overlay.routePreview, '#ffd85e');
     } else if (overlay.selectedVehicleId) {
-      const v = this.sim.state.vehicles.find((x) => x.id === overlay.selectedVehicleId);
+      const v = knownVehicles.find((x) => x.id === overlay.selectedVehicleId);
       if (v && v.route.length >= 2) {
         this.drawRouteHighlight(ctx, v.route, 'rgba(130, 224, 255, 0.85)',v.kind==='barge');
       }
@@ -298,9 +364,9 @@ export class WorldCanvasRenderer {
     for (let i=0; i<visibleTiles.length; i++) {
       const tile=visibleTiles[i];
       const placement=this.buildingArt.ready?this.buildingArt.placement(tile,plans[i]):null;
-      drawHexFeatureAndBuilding(ctx, tile, timeSec, this.sim.state.cities, this.sim.state.tiles, !!plans[i].template, !!placement);
+      drawHexFeatureAndBuilding(ctx, tile, timeSec, knownCities, this.knownTileMap, !!plans[i].template, !!placement);
       drawWharf(ctx,tile);
-      if(!plans[i].template&&tile.terrain==='mountain')drawHexRoads(ctx,tile,this.tileArt.roadPaths(tile,this.sim.state.tiles));
+      if(!plans[i].template&&tile.terrain==='mountain')drawHexRoads(ctx,tile,this.tileArt.roadPaths(tile,this.knownTileMap));
       if (placement) {
         this.buildingArt.draw(ctx,placement);
         this.tileArt.stats.pixelBuildings++;
@@ -310,12 +376,12 @@ export class WorldCanvasRenderer {
       }
     }
     // Labels stay readable over neighbouring sprites.
-    for(const {tile,placement} of buildingLabels) drawPixelBuildingLabels(ctx,tile,placement,this.sim.state.cities);
+    for(const {tile,placement} of buildingLabels) drawPixelBuildingLabels(ctx,tile,placement,knownCities);
 
     // Pass 3.5: Active city construction scaffolding
-    for (const city of this.sim.state.cities) {
+    for (const city of knownCities) {
       if (city.activeProject && city.activeProject.kind !== 'public_road') {
-        const pt = this.sim.getTile(city.activeProject.targetCoord);
+        const pt = this.sim.getKnownTile(city.activeProject.targetCoord);
         if (pt) {
           const p = hexToWorld(pt.q, pt.r, pt.elevation);
           const ratio = Math.min(
@@ -359,15 +425,15 @@ export class WorldCanvasRenderer {
     // Pass 5: Animated transporters
     this.vehicleScreenPositions.clear();
     this.tileArt.stats.transportState=this.transportArt.state;
-    for (const v of this.sim.state.vehicles) {
-      const ta=this.sim.getTile(v.pos), tb=v.nextPos?this.sim.getTile(v.nextPos)??null:null;
+    for (const v of knownVehicles) {
+      const ta=this.sim.getKnownTile(v.pos), tb=v.nextPos?this.sim.getKnownTile(v.nextPos)??null:null;
       const dir=tb?directionBetween(v.pos,tb):v.facingDir;
       const selected=v.id===overlay.selectedVehicleId;
       if(!ta)continue;
       const a=hexToWorld(ta.q,ta.r,ta.elevation),b=tb?hexToWorld(tb.q,tb.r,tb.elevation):a;
       const {position:pos,facing}=v.kind==='barge'?
         {position:{x:a.x+(b.x-a.x)*v.edgeProgress,y:a.y+(b.y-a.y)*v.edgeProgress},facing:dir}:
-        this.tileArt.samplePose(ta,tb,dir,v.edgeProgress,this.sim.state.tiles,v.facingDir);
+        this.tileArt.samplePose(ta,tb,dir,v.edgeProgress,this.knownTileMap,v.facingDir);
       const loaded=v.cargoAmount>0;
       const pixelDrawn=!!pos&&this.transportArt.draw(ctx,{kind:v.kind,position:pos,direction:facing,
         loaded,phase:transportMovementPhase(v),selected,moving:!v.paused&&!!v.nextPos&&v.actualSpeed>0});
@@ -386,9 +452,20 @@ export class WorldCanvasRenderer {
       }
     }
 
+    this.expeditionPositions.clear();
+    for(const g of this.sim.knownExpeditions){
+      const a=this.sim.getKnownTile(g.pos),b=g.nextPos?this.sim.getKnownTile(g.nextPos):a;if(!a||!b)continue;
+      const p=hexToWorld(a.q,a.r,a.elevation),q=hexToWorld(b.q,b.r,b.elevation);
+      const pos={x:p.x+(q.x-p.x)*g.progress,y:p.y+(q.y-p.y)*g.progress};
+      // Keep the party slightly off the carriage line, including when it passes a vehicle.
+      pos.x+=7;pos.y+=4;
+      drawExpedition(ctx,g,pos,g.id===overlay.selectedVehicleId,this.transportArt);
+      this.expeditionPositions.set(g.id,pos);
+    }
+
     // Screen-sized bars drawn after all sprites so following traffic cannot
     // paint over them. No extra DOM or pathfinding work.
-    for(const v of this.sim.state.vehicles){
+    for(const v of knownVehicles){
       if(!overlay.showTransportBars && v.id!==overlay.hoveredVehicleId && v.id!==overlay.selectedVehicleId)continue;
       const pos=this.vehicleScreenPositions.get(v.id);if(!pos)continue;
       const zoom=this.camera.zoom,bounds=this.transportArt.ready?transportHitBounds(v.kind):getVehicleHitBounds(v.kind);
@@ -423,7 +500,7 @@ export class WorldCanvasRenderer {
         const d=pop.delivery,zoom=this.camera.zoom;
         const above=(id:string):Point2D|undefined=>{
           const pos=this.vehicleScreenPositions.get(id);
-          const vehicle=this.sim.state.vehicles.find(v=>v.id===id);
+          const vehicle=knownVehicles.find(v=>v.id===id);
           if(!pos||!vehicle)return undefined;
           const bounds=this.transportArt.ready?transportHitBounds(vehicle.kind):getVehicleHitBounds(vehicle.kind);
           return {x:pos.x,y:pos.y-bounds.top-16/zoom};
@@ -472,7 +549,7 @@ export class WorldCanvasRenderer {
 
   /** Draws each city's area-of-control: a soft tint over its territory + a dashed boundary ring. */
   private drawTerritoryBoundaries(ctx: CanvasRenderingContext2D, tiles: HexTile[]): void {
-    const cities = this.sim.state.cities;
+    const cities = this.sim.knownCities;
     if (cities.length === 0) return;
 
     const ownerIndexAt = (coord: HexCoord): number => {
@@ -510,7 +587,7 @@ export class WorldCanvasRenderer {
       // Boundary edges facing non-owned hexes
       for (let d = 0; d < 6; d++) {
         const n = hexNeighbor(tile, d);
-        if (ownerIndexAt(n) === oi) continue;
+        if (!this.sim.isDiscovered(n) || ownerIndexAt(n) === oi) continue;
         const k1 = `${tile.q},${tile.r}`;
         const k2 = `${n.q},${n.r}`;
         const edgeKey = k1 < k2 ? `${k1}|${k2}` : `${k2}|${k1}`;
@@ -535,7 +612,7 @@ export class WorldCanvasRenderer {
     color: string,
     width: number
   ): void {
-    const tile = this.sim.getTile(coord);
+    const tile = this.sim.getKnownTile(coord);
     if (!tile) return;
     const center = hexToWorld(tile.q, tile.r, tile.elevation);
     const corners = hexCorners(center.x, center.y, HEX_RADIUS - 2 * ART_SCALE);
@@ -556,13 +633,13 @@ export class WorldCanvasRenderer {
   ): void {
     const coord = path.at(-1);
     if (!coord) return;
-    const tile = quote.tiles.get(hexKey(coord)) ?? this.sim.getTile(coord);
+    const tile = quote.tiles.get(hexKey(coord)) ?? this.sim.getKnownTile(coord);
     if (!tile || !mountainTopology(tile)) return;
     const radius = 3.1 / Math.max(.85, this.camera.zoom);
     ctx.save();
     for (let d = 0; d < 6; d++) {
       const p = this.tileArt.edgePort(tile, d);
-      const n = this.sim.getTile(hexNeighbor(tile, d));
+      const n = this.sim.getKnownTile(hexNeighbor(tile, d));
       if (!n) continue;
       const projected = quote.tiles.get(hexKey(n)) ?? n;
       const connected = (tile.roadMask & (1 << d)) !== 0 && (projected.roadMask & (1 << oppositeDir(d))) !== 0;
@@ -591,10 +668,11 @@ export class WorldCanvasRenderer {
     const candidate = draft.candidate;
     const extending = !!hovered && !!candidate?.valid;
     const path = extending ? [...draft.path, hovered!] : draft.path;
+    if(path.some(c=>!this.sim.isDiscovered(c)))return;
     const quote = extending ? candidate! : draft.quote;
     this.drawHexOutline(ctx, anchor, '#63d8ff', 2.2);
     if (hovered && candidate && !candidate.ok) this.drawHexOutline(ctx, hovered, '#ff8c8c', 2.8);
-    const links = roadDraftGeometry(this.tileArt, this.sim.state.tiles, path, quote);
+    const links = roadDraftGeometry(this.tileArt, this.knownTileMap, path, quote);
     ctx.save();
     const lineWidth = Math.max(1.6, 3 / this.camera.zoom);
     const portRadius = Math.max(1.4, 3.2 / this.camera.zoom);
@@ -621,7 +699,7 @@ export class WorldCanvasRenderer {
     this.drawMountainAccess(ctx, draft.path, draft.quote, draft.surface);
     // Label hover feedback even when optional tooltips are switched off.
     if (!hovered || !candidate) return;
-    const t = this.sim.getTile(hovered);
+    const t = this.sim.getKnownTile(hovered);
     if (!t) return;
     const p = hexToWorld(t.q, t.r, t.elevation);
     const label = candidate.valid
@@ -653,10 +731,10 @@ export class WorldCanvasRenderer {
     ctx.beginPath();
     let connected=false;
     for (let i=1; i<route.length; i++) {
-      const a=this.sim.getTile(route[i-1]), b=this.sim.getTile(route[i]);
+      const a=this.sim.getKnownTile(route[i-1]), b=this.sim.getKnownTile(route[i]);
       const dir=directionBetween(route[i-1],route[i]);
       if(!a||!b||dir<0){connected=false;continue;}
-      const path=water?[hexToWorld(a.q,a.r,a.elevation),hexToWorld(b.q,b.r,b.elevation)]:this.tileArt.edgePath(a,b,dir,this.sim.state.tiles);
+      const path=water?[hexToWorld(a.q,a.r,a.elevation),hexToWorld(b.q,b.r,b.elevation)]:this.tileArt.edgePath(a,b,dir,this.knownTileMap);
       path.forEach((p,j)=>j||connected?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));
       connected=true;
     }

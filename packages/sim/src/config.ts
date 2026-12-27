@@ -10,6 +10,9 @@ import type {
 } from './types.js';
 
 export const SIM_CONFIG = {
+  INITIAL_DISCOVERY_RADIUS: 5,
+  /** A physically founded town surveys three rings around its centre. */
+  SETTLEMENT_DISCOVERY_RADIUS: 3,
   // ─── Pacing ────────────────────────────────────────────────────────
   SECONDS_PER_MONTH: 12,
   MONTHS_PER_YEAR: 12,
@@ -129,6 +132,19 @@ export const SIM_CONFIG = {
   POP_PER_EXTRA_FARM: 25,
 
   // ─── Settlement founding ───────────────────────────────────────────
+  // Provisional autonomous expeditions; no player funds or orders involved.
+  ADVENTURER_PEOPLE: 5,
+  ADVENTURER_MIN_REMAINING: 18,
+  ADVENTURER_MIN_WEALTH: 25,
+  ADVENTURER_MIN_RESILIENCE: 1,
+  ADVENTURER_COOLDOWN_MONTHS: 8,
+  ADVENTURER_ENDURANCE: 26,
+  EXPEDITION_SPEED: .55,
+  EXPEDITION_RETRY_SECONDS: 12,
+  MAX_ADVENTURERS_PER_CITY: 1,
+  SETTLER_PEOPLE: 10,
+  SETTLER_MIN_REMAINING: 30,
+  SETTLER_MIN_RESILIENCE: 2,
   MAX_CITIES: 5,
   FOUNDING_MIN_POP: 48,
   FOUNDING_MIN_WEALTH: 85,

@@ -35,7 +35,7 @@ try{
     cities:s.state.cities.map(({id,name,totalDeliveriesReceived,foodDeliveredThisMonth,wealth})=>({id,name,totalDeliveriesReceived,foodDeliveredThisMonth,wealth})),
     vehicles:vs.map(v=>({details:vehicleDetails(s,v),vehicle:structuredClone(v)})),events:structuredClone(deliveries(s))});
   // Real seed-42 terrain/industries and ordinary player construction.
-  const sim=new GameSimulation(42);sim.state.playerMoney=10000;
+  const sim=new GameSimulation(42,undefined,{discovery:'all'});sim.state.playerMoney=10000;
   const cap={q:0,r:0},foodSite={q:-3,r:1},woodSite={q:-1,r:-3};
   const paths=[[cap,{q:-1,r:0},{q:-2,r:1},foodSite],[cap,{q:0,r:-1},{q:0,r:-2},{q:-1,r:-2},woodSite]];
   for(const path of paths)for(let i=1;i<path.length;i++)assert(sim.connectHexes(path[i-1],path[i]).ok);

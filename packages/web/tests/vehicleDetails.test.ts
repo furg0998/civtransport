@@ -11,7 +11,7 @@ describe('selected vehicle details',()=>{
     expect(cargoWeightDescription('stone')).toBe('Stone: very heavy, weight 4 per unit');
   });
   it('reads only the selected vehicle, with repeat, cargo and human-readable locations',()=>{
-    const sim=new GameSimulation(42,undefined,{geography:'legacy'});sim.state.playerMoney=10000;
+    const sim=new GameSimulation(42,undefined,{discovery:'all',geography:'legacy'});sim.state.playerMoney=10000;
     const hall={q:0,r:0},farm={q:-3,r:1},wood={q:-1,r:-3};
     const paths=[[hall,{q:-1,r:0},{q:-2,r:1},farm],[hall,{q:0,r:-1},{q:0,r:-2},{q:-1,r:-2},wood]];
     for(const p of paths)for(let i=1;i<p.length;i++)expect(sim.connectHexes(p[i-1],p[i]).ok).toBe(true);
@@ -33,7 +33,7 @@ describe('selected vehicle details',()=>{
     expect(vehicleDetails(sim,a).repeat).toBe('Continuous');expect(vehicleDetails(sim,b)).toEqual(bd);
   });
   it('a blocked vehicle has a persistent reason, not a generic travelling label',()=>{
-    const sim=new GameSimulation(42,undefined,{geography:'legacy'});sim.state.playerMoney=10000;
+    const sim=new GameSimulation(42,undefined,{discovery:'all',geography:'legacy'});sim.state.playerMoney=10000;
     const origin={q:-3,r:1},hall={q:0,r:0};
     const path=[hall,{q:-1,r:0},{q:-2,r:1},origin];
     for(let i=1;i<path.length;i++)expect(sim.connectHexes(path[i-1],path[i]).ok).toBe(true);
@@ -46,7 +46,7 @@ describe('selected vehicle details',()=>{
 });
 
 it('exposes clone purchase price and disables cloning without an active order or sufficient cash',()=>{
-  const sim=new GameSimulation(42,undefined,{geography:'legacy'});sim.state.playerMoney=1000;
+  const sim=new GameSimulation(42,undefined,{discovery:'all',geography:'legacy'});sim.state.playerMoney=1000;
   const hall={q:0,r:0},farm={q:-3,r:1};
   const path=[hall,{q:-1,r:0},{q:-2,r:1},farm];
   for(let i=1;i<path.length;i++)expect(sim.connectHexes(path[i-1],path[i]).ok).toBe(true);
@@ -59,7 +59,7 @@ it('exposes clone purchase price and disables cloning without an active order or
 });
 
 it('shows pause status and actual resale quote only if empty',()=>{
-  const sim=new GameSimulation(42,undefined,{geography:'legacy'});sim.state.playerMoney=1000;
+  const sim=new GameSimulation(42,undefined,{discovery:'all',geography:'legacy'});sim.state.playerMoney=1000;
   const v=sim.buyVehicle('donkey',{q:0,r:0}).vehicle!;
   expect(vehicleDetails(sim,v).sale).toEqual({proceeds:37,reason:null});
   sim.setVehiclePaused(v.id,true);expect(vehicleDetails(sim,v).state).toBe('Paused');

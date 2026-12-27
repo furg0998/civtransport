@@ -13,7 +13,7 @@ export class RoadPlanner {
 
   get anchor(): HexCoord | null { return this.path.at(-1) ?? null; }
 
-  start(coord: HexCoord): void { this.path = [{ ...coord }]; }
+  start(coord: HexCoord): void { if(this.sim.isDiscovered(coord))this.path = [{ ...coord }]; }
 
   quote(): RoadRoutePreview { return this.sim.previewRoadRoute(this.path, this.surface); }
 
@@ -23,6 +23,7 @@ export class RoadPlanner {
   }
 
   append(coord: HexCoord): ActionResult {
+    if(!this.sim.isDiscovered(coord))return {ok:false,reason:'Undiscovered terrain'};
     if (!this.anchor) {
       if (!this.sim.getTile(coord)) return { ok: false, reason: 'Tile out of bounds' };
       this.start(coord);
