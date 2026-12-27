@@ -10,7 +10,7 @@ const PAD = 96;
 /** Only static terrain/road inputs. Building animation, stockpile, time,
  * vehicles, selection and camera changes must not invalidate this layer. */
 export function terrainCacheKey(tiles: readonly HexTile[]): string {
-  return tiles.map(t => [t.q,t.r,t.terrain,t.elevation,t.decorSeed,t.roadMask,t.roadSurface].join(':')).join('|');
+  return tiles.map(t => [t.q,t.r,t.terrain,t.elevation,t.decorSeed,t.roadMask,t.roadSurface,t.water?.kind,t.water?.mask,t.water?.downstream,t.water?.freshwater].join(':')).join('|');
 }
 
 export interface TerrainBounds { left:number; top:number; width:number; height:number }

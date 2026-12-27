@@ -27,7 +27,7 @@ function buildPath(sim: GameSimulation, coords: HexCoord[]): number {
 
 describe('Branch 2: Simulation Variables, Economy & Tech Tree Scenarios', () => {
   it('Scenario A: Civilisation develops independently without any player input', () => {
-    const sim = new GameSimulation(42);
+    const sim = new GameSimulation(42,undefined,{geography:'legacy'});
     const startPop = sim.state.cities[0].population;
     const startHouses = sim.state.cities[0].houseCount;
 
@@ -44,11 +44,11 @@ describe('Branch 2: Simulation Variables, Economy & Tech Tree Scenarios', () => 
 
   it('Scenario B: Player delivering Food, Wood & Stone accelerates city growth, triggers new settlements, and turns a healthy profit', () => {
     // Baseline without player
-    const baseline = new GameSimulation(42);
+    const baseline = new GameSimulation(42,undefined,{geography:'legacy'});
     baseline.simulateMonths(120); // 10 game years
 
     // Player-assisted run
-    const assisted = new GameSimulation(42);
+    const assisted = new GameSimulation(42,undefined,{geography:'legacy'});
 
     // Connect Capital (0,0) -> Farm (-3,1)
     buildPath(assisted, [
@@ -133,7 +133,7 @@ describe('Branch 2: Simulation Variables, Economy & Tech Tree Scenarios', () => 
     const results: Record<string, { trips: number; revenue: number; net: number }> = {};
 
     for (const kind of kinds) {
-      const sim = new GameSimulation(42,DEFAULT_MAP_RADIUS,{neutralWeights:true,legacyPayout:true});
+      const sim = new GameSimulation(42,DEFAULT_MAP_RADIUS,{geography:'legacy',neutralWeights:true,legacyPayout:true});
       // Connect Capital (0,0) -> Farm (-3,1) over plains
       buildPath(sim, [
         { q: 0, r: 0 },
@@ -168,7 +168,7 @@ describe('Branch 2: Simulation Variables, Economy & Tech Tree Scenarios', () => 
   });
 
   it('Scenario D: Tech tree effects (Pack Saddles, Cobblestone Roads on mountains, Granaries resilience cap)', () => {
-    const sim = new GameSimulation(42);
+    const sim = new GameSimulation(42,undefined,{geography:'legacy'});
     sim.state.playerMoney = 1200;
 
     // Build a mountain road to (4,-2) which is guaranteed mountain in worldgen
@@ -207,7 +207,7 @@ describe('Branch 2: Simulation Variables, Economy & Tech Tree Scenarios', () => 
   });
 
   it('Scenario E: 6-bit hex road connectivity always agrees across neighboring tiles', () => {
-    const sim = new GameSimulation(42);
+    const sim = new GameSimulation(42,undefined,{geography:'legacy'});
     buildPath(sim, [
       { q: 0, r: 0 },
       { q: 1, r: 0 },
@@ -228,7 +228,7 @@ describe('Branch 2: Simulation Variables, Economy & Tech Tree Scenarios', () => 
   });
 
   it('Scenario F: Terrain road restrictions and speed tiers (Donkey Trail vs Dirt Road vs Cobblestone Road)', () => {
-    const sim = new GameSimulation(42);
+    const sim = new GameSimulation(42,undefined,{geography:'legacy'});
     sim.state.playerMoney = 1500;
 
     // Build Dirt Road up to quarry (3,-2)
@@ -313,7 +313,7 @@ describe('Branch 2: Simulation Variables, Economy & Tech Tree Scenarios', () => 
   });
 
   it('World scale: default radius-15 map is deterministic with a continuous one-hex river channel', () => {
-    const sim = new GameSimulation(42);
+    const sim = new GameSimulation(42,undefined,{geography:'legacy'});
     const R = DEFAULT_MAP_RADIUS;
     expect(R).toBe(15);
     expect(sim.state.radius).toBe(R);
@@ -331,7 +331,7 @@ describe('Branch 2: Simulation Variables, Economy & Tech Tree Scenarios', () => 
     // Capital surroundings stay dry
     for (const c of river) expect(hexDistance(c, { q: 0, r: 0 })).toBeGreaterThan(3);
 
-    const again = new GameSimulation(42);
+    const again = new GameSimulation(42,undefined,{geography:'legacy'});
     for (const [key, tile] of sim.state.tiles) {
       const other = again.state.tiles.get(key)!;
       expect(other.terrain).toBe(tile.terrain);
@@ -342,7 +342,7 @@ describe('Branch 2: Simulation Variables, Economy & Tech Tree Scenarios', () => 
   });
 
   it('World scale: every fixed resource site and terrain feature survives the river carve', () => {
-    const sim = new GameSimulation(42);
+    const sim = new GameSimulation(42,undefined,{geography:'legacy'});
     const riverKeys = new Set(riverCorridor().map(hexKey));
     const expectedProduction = { farm: 'food', lumber_camp: 'wood', quarry: 'stone' } as const;
 

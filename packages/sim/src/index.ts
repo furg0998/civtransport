@@ -11,3 +11,7 @@ export * from './cargoLots.js';
 export * from './payments.js';
 export * from './operatingCosts.js';
 export * from './profitability.js';
+export * from './hydrology.js';
+export * from './waterRoutes.js';
+export * from './loadingPolicy.js';
+export * from './wharfThroughput.js';

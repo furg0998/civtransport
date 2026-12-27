@@ -12,6 +12,7 @@ import {
   hexNeighbor,
   SIM_CONFIG,
   type GameSimulation,
+  type DeliveryCredit,
   type HexCoord,
   type HexTile,
 } from '@civtransport/sim';
@@ -24,6 +25,8 @@ import {
   sortTilesForPainter,
   type Point2D,
 } from './geometry.js';
+import { deliveryCreditLabels, DELIVERY_CREDIT_SECONDS, DELIVERY_PREVIEW_SECONDS } from './deliveryPopups.js';
+import { drawWaterGeometry, drawWaterRipples, drawWharf } from './waterArt.js';
 import { drawHexBase, drawHexFeatureAndBuilding, drawHexRoads, drawPixelBuildingLabels } from './terrainArt.js';
 import { drawVehicleSprite, getVehicleHitBounds } from './sprites.js';
 import { pickVehicleInWorld } from './vehiclePicking.js';
@@ -82,6 +85,7 @@ interface FloatingPopup {
   text: string;
   color: string;
   age: number;
+  delivery?: {vehicleId:string; amount:number; credits:DeliveryCredit[]; splitOrigin?:Point2D};
 }
 
 export class WorldCanvasRenderer {
@@ -228,6 +232,8 @@ export class WorldCanvasRenderer {
                   ? '#9effa8'
                   : '#b7e3ff',
             age: 0,
+            delivery: ev.kind==='delivery'&&ev.transport&&ev.amount!==undefined
+              ? {vehicleId:ev.transport.vehicleId,amount:ev.amount,credits:ev.transport.credits??[{vehicleId:ev.transport.vehicleId,amount:ev.amount}]}:undefined,
           });
         }
       }
@@ -262,7 +268,7 @@ export class WorldCanvasRenderer {
       if (plan.template) {
         this.tileArt.drawGround(ctx,tile,this.sim.state.tiles);
         this.tileArt.drawTile(ctx,tile,plan);
-      } else drawHexBase(ctx,tile,timeSec,this.sim.state.tiles);
+      } else {drawHexBase(ctx,tile,timeSec,this.sim.state.tiles);if(tile.water)drawWaterGeometry(ctx,tile);}
     }
 
     // Pass 2: legacy roads and atlas elevation-seam connections.
@@ -274,13 +280,14 @@ export class WorldCanvasRenderer {
 
     }
 
+    for(const tile of visibleTiles)drawWaterRipples(ctx,tile,timeSec);
     // Pass 2.5: Route preview & active vehicle route highlight
     if (overlay.routePreview && overlay.routePreview.length >= 2) {
       this.drawRouteHighlight(ctx, overlay.routePreview, '#ffd85e');
     } else if (overlay.selectedVehicleId) {
       const v = this.sim.state.vehicles.find((x) => x.id === overlay.selectedVehicleId);
       if (v && v.route.length >= 2) {
-        this.drawRouteHighlight(ctx, v.route, 'rgba(130, 224, 255, 0.85)');
+        this.drawRouteHighlight(ctx, v.route, 'rgba(130, 224, 255, 0.85)',v.kind==='barge');
       }
     }
 
@@ -292,6 +299,7 @@ export class WorldCanvasRenderer {
       const tile=visibleTiles[i];
       const placement=this.buildingArt.ready?this.buildingArt.placement(tile,plans[i]):null;
       drawHexFeatureAndBuilding(ctx, tile, timeSec, this.sim.state.cities, this.sim.state.tiles, !!plans[i].template, !!placement);
+      drawWharf(ctx,tile);
       if(!plans[i].template&&tile.terrain==='mountain')drawHexRoads(ctx,tile,this.tileArt.roadPaths(tile,this.sim.state.tiles));
       if (placement) {
         this.buildingArt.draw(ctx,placement);
@@ -356,11 +364,13 @@ export class WorldCanvasRenderer {
       const dir=tb?directionBetween(v.pos,tb):v.facingDir;
       const selected=v.id===overlay.selectedVehicleId;
       if(!ta)continue;
-      const {position:pos,facing}=this.tileArt.samplePose(ta,tb,dir,v.edgeProgress,
-        this.sim.state.tiles,v.facingDir);
-      const loaded=!!v.cargoKind&&v.cargoAmount>0;
+      const a=hexToWorld(ta.q,ta.r,ta.elevation),b=tb?hexToWorld(tb.q,tb.r,tb.elevation):a;
+      const {position:pos,facing}=v.kind==='barge'?
+        {position:{x:a.x+(b.x-a.x)*v.edgeProgress,y:a.y+(b.y-a.y)*v.edgeProgress},facing:dir}:
+        this.tileArt.samplePose(ta,tb,dir,v.edgeProgress,this.sim.state.tiles,v.facingDir);
+      const loaded=v.cargoAmount>0;
       const pixelDrawn=!!pos&&this.transportArt.draw(ctx,{kind:v.kind,position:pos,direction:facing,
-        loaded,phase:transportMovementPhase(v),selected});
+        loaded,phase:transportMovementPhase(v),selected,moving:!v.paused&&!!v.nextPos&&v.actualSpeed>0});
       if(pixelDrawn){
         this.tileArt.stats.pixelTransporters++;
         this.tileArt.stats.pixelTransportersByKind[v.kind]++;
@@ -369,6 +379,11 @@ export class WorldCanvasRenderer {
       }
       const wpos=pixelDrawn?pos!:drawVehicleSprite(ctx,v,timeSec,selected,pos,facing);
       this.vehicleScreenPositions.set(v.id,wpos);
+      if(v.paused){
+        const z=this.camera.zoom,w=14/z,h=12/z,x=wpos.x-w/2,y=wpos.y-25*ART_SCALE-16/z;
+        ctx.fillStyle='#342d22';ctx.fillRect(x,y,w,h);
+        ctx.fillStyle='#ffe08b';ctx.fillRect(x+4/z,y+3/z,2/z,6/z);ctx.fillRect(x+8/z,y+3/z,2/z,6/z);
+      }
     }
 
     // Screen-sized bars drawn after all sprites so following traffic cannot
@@ -389,7 +404,7 @@ export class WorldCanvasRenderer {
       // Green stamina, cyan recovery; gold cargo value remaining (red when old).
       bar(v.stamina,v.recovering?'#69c9ff':'#8de585');
       if(v.cargoAmount>0){
-        const t=cargoTransitStatus(v.cargoLots,this.sim.state.elapsedSeconds);
+        const t=cargoTransitStatus(v.cargoLots);
         bar(t.retention,t.retention!==null&&t.retention<.5?'#ff8a65':'#ffd76e');
       }
     }
@@ -400,8 +415,33 @@ export class WorldCanvasRenderer {
     for (let i = this.popups.length - 1; i >= 0; i--) {
       const pop = this.popups[i];
       pop.age += dtSec;
-      if (pop.age > 2.2) {
+      if (pop.age > (pop.delivery?DELIVERY_CREDIT_SECONDS:2.2)) {
         this.popups.splice(i, 1);
+        continue;
+      }
+      if(pop.delivery){
+        const d=pop.delivery,zoom=this.camera.zoom;
+        const above=(id:string):Point2D|undefined=>{
+          const pos=this.vehicleScreenPositions.get(id);
+          const vehicle=this.sim.state.vehicles.find(v=>v.id===id);
+          if(!pos||!vehicle)return undefined;
+          const bounds=this.transportArt.ready?transportHitBounds(vehicle.kind):getVehicleHitBounds(vehicle.kind);
+          return {x:pos.x,y:pos.y-bounds.top-16/zoom};
+        };
+        const current=above(d.vehicleId)??{x:pop.x,y:pop.y};
+        // Anchor on the delivering vehicle until the split, then keep a fixed
+        // departure point while chasing the intermediate vehicles' live positions.
+        if(pop.age>=DELIVERY_PREVIEW_SECONDS&&!d.splitOrigin)d.splitOrigin=current;
+        const targets=new Map<string,Point2D>();
+        for(const credit of d.credits){const target=above(credit.vehicleId);if(target)targets.set(credit.vehicleId,target);}
+        const splits=d.credits.some(c=>c.vehicleId!==d.vehicleId&&c.amount>0);
+        const soldIds=new Set(d.credits.filter(c=>!!this.sim.state.retiredVehicles[c.vehicleId]).map(c=>c.vehicleId));
+        const labels=deliveryCreditLabels(pop.age,d.amount,d.credits,d.vehicleId,splits?(d.splitOrigin??current):current,targets,zoom,soldIds);
+        for(const l of labels){
+          ctx.save();ctx.globalAlpha=l.alpha;ctx.font=`700 ${14/zoom}px system-ui, sans-serif`;ctx.textAlign='center';
+          ctx.lineWidth=3/zoom;ctx.strokeStyle='#332818';ctx.strokeText(l.text,l.x,l.y);
+          ctx.fillStyle='#ffe074';ctx.fillText(l.text,l.x,l.y);ctx.restore();
+        }
         continue;
       }
       const alpha = Math.max(0, 1 - pop.age / 2.2);
@@ -602,7 +642,7 @@ export class WorldCanvasRenderer {
   private drawRouteHighlight(
     ctx: CanvasRenderingContext2D,
     route: HexCoord[],
-    color: string
+    color: string, water=false
   ): void {
     ctx.save();
     ctx.strokeStyle = color;
@@ -616,7 +656,7 @@ export class WorldCanvasRenderer {
       const a=this.sim.getTile(route[i-1]), b=this.sim.getTile(route[i]);
       const dir=directionBetween(route[i-1],route[i]);
       if(!a||!b||dir<0){connected=false;continue;}
-      const path=this.tileArt.edgePath(a,b,dir,this.sim.state.tiles);
+      const path=water?[hexToWorld(a.q,a.r,a.elevation),hexToWorld(b.q,b.r,b.elevation)]:this.tileArt.edgePath(a,b,dir,this.sim.state.tiles);
       path.forEach((p,j)=>j||connected?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));
       connected=true;
     }

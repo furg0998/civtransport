@@ -7,7 +7,7 @@ import { TileSystem } from '../src/renderer/tileSystem.js';
 const route = [{ q: 3, r: -2 }, { q: 4, r: -2 }, { q: 5, r: -2 }];
 const roads = (s: GameSimulation) => [...s.state.tiles.values()].map(t => [t.roadMask, t.roadSurface, t.roadOwner]);
 const setup = () => {
-  const sim = new GameSimulation(42), planner = new RoadPlanner(sim);
+  const sim = new GameSimulation(42,undefined,{geography:'legacy'}), planner = new RoadPlanner(sim);
   planner.setSurface('trail');
   planner.start(route[0]);
   return { sim, planner };

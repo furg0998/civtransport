@@ -41,7 +41,8 @@ describe('06d operating ledger',()=>{
     expect(a.operating.distance.assessed).toBe(1);expect(b.operating.distance.assessed).toBe(2);
     expect(s.researchPlayerTech('pack_saddles').ok).toBe(true);expect(s.sponsorCivTech().ok).toBe(true);
     const f=companyFinancials(s.state);
-    expect(f.revenue).toBe(b.totalEarned);expect(f.research).toBe(120+SIM_CONFIG.SPONSOR_CIV_TECH_COST);
+    expect(a.totalEarned).toBeGreaterThan(0);expect(b.totalEarned).toBeGreaterThan(0);
+    expect(f.revenue).toBe(a.totalEarned+b.totalEarned);expect(f.research).toBe(120+SIM_CONFIG.SPONSOR_CIV_TECH_COST);
     expect(s.state.playerMoney-start).toBeCloseTo(f.netCashChange-initial,5);
   });
 });

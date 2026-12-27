@@ -9,7 +9,7 @@ export function makeTile(coord:HexCoord,building:HexTile['building']='none',city
 }
 
 export function orderFixture(surface:'trail'|'dirt'|'cobble'='dirt',options:SimulationOptions={}) {
-  const s=new GameSimulation(42,undefined,options),template=s.state.cities[0];
+  const s=new GameSimulation(42,undefined,{geography:'legacy',...options}),template=s.state.cities[0];
   const city=(id:string,name:string,center:HexCoord,tiles:HexCoord[]):City=>({
     ...structuredClone(template),id,name,center:{...center},tiles:tiles.map(t=>({...t})),wealth:0,
     population:20,housingCapacity:34,foodLastSurplus:5,foodDeliveredThisMonth:0,totalDeliveriesReceived:0,

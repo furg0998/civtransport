@@ -18,9 +18,10 @@ export type BuildingKind =
   | 'lumber_camp'
   | 'quarry'
   | 'station'
+  | 'wharf'
   | 'workshop';
 
-export type VehicleKind = 'runner' | 'donkey' | 'horse' | 'horse_cart' | 'ox_cart';
+export type VehicleKind = 'runner' | 'donkey' | 'horse' | 'horse_cart' | 'ox_cart' | 'barge';
 
 export type VehicleState =
   | 'idle'
@@ -30,7 +31,16 @@ export type VehicleState =
   | 'unloading'
   | 'blocked';
 
+/** Hydrology is independent of terrain artwork. A shore has dry centre and wet edge sectors. */
+export interface WaterGeometry {
+  kind: 'river' | 'lake' | 'sea' | 'shore';
+  mask: number;
+  freshwater: boolean;
+  downstream?: number;
+}
 export interface HexTile {
+  water?: WaterGeometry;
+  dockEdge?: number;
   q: number;
   r: number;
   terrain: TerrainType;
@@ -78,11 +88,15 @@ export interface City {
   settlerProgress: number; // 0..100, founds new city at 100
 }
 
+export interface LoadingPolicy { mode:'available'|'full'|'percent'; percent?:number; timeoutSeconds?:number }
 export interface VehicleOrder {
+  loading?:LoadingPolicy;
   origin: HexCoord;
   destination: HexCoord;
   cargo: ResourceKind;
   repeat: boolean;
+  /** Required for Mail staged at a wharf, never inferred from a relay. */
+  finalCity?: HexCoord;
 }
 
 /** Live holder is determined by the containing vehicle or station inventory. */
@@ -94,10 +108,16 @@ export interface CargoLot {
   source: HexCoord | null;
   sourceCityId: string | null;
   pickedUpAt: number | null;
+  /** Effective ageing seconds, excluding relay dwell and weighted by transport mode. */
+  transitAgeSeconds: number | null;
+  /** Physical distance travelled per carrier, per unit of this lot. Split children own copies. */
+  carriedHexes: Record<string,number>;
   stationUsed: boolean;
+  finalCity?: HexCoord;
   /** Older scalar station inventory has explicitly unknown provenance. */
   legacyUnknown: boolean;
 }
+export interface DeliveryCredit { vehicleId: string; amount: number }
 export interface CargoDelivery {
   vehicleId: string;
   destination: HexCoord;
@@ -105,8 +125,10 @@ export interface CargoDelivery {
   lots: CargoLot[];
   units: number;
   payout: number;
+  /** Shares of the one city payment; sum exactly to payout, not extra cash. */
+  credits: DeliveryCredit[];
   /** Per-lot settlement calculation; legacy comparator records rounded total only. */
-  settlement?: {lotId:string;distance:number;elapsed:number|null;retention:number;stationBonus:number;payout:number}[];
+  settlement?: {lotId:string;distance:number;elapsed:number|null;wallElapsed:number|null;retention:number;stationBonus:number;payout:number}[];
 }
 
 export interface CostAccount {
@@ -123,7 +145,18 @@ export interface VehicleOperatingCosts {
   seconds: number;
 }
 
+export interface BargeStop {
+  wharf: HexCoord;
+  load: ResourceKind[];
+  unload: ResourceKind[];
+}
+export interface BargeOrder { stops: BargeStop[]; repeat:boolean; finalCity?:HexCoord; loading?:LoadingPolicy }
 export interface Vehicle {
+  bargeOrder?: BargeOrder;
+  bargeStopIndex?: number;
+  loadingStartedAt?:number;
+  /** Parked; preserve the route and progress, charge upkeep but do not move/load. */
+  paused:boolean;
   id: string;
   kind: VehicleKind;
   name: string;
@@ -184,15 +217,31 @@ export interface SimEvent {
   text: string;
   amount?: number;
   /** Attribution for the existing bounded recent-event list, not a cargo history. */
-  transport?: { vehicleId: string; cargo: ResourceKind; units: number };
+  transport?: { vehicleId: string; cargo: ResourceKind; units: number; credits?: DeliveryCredit[] };
 }
 
+/** Sold vehicles are absent from the active fleet but can receive later
+ * credits for previously carried cargo, and incur no further costs. */
+export interface RetiredVehicle {
+  id:string; name:string; kind:VehicleKind; pos:HexCoord;
+  soldAt:number; saleProceeds:number; totalEarned:number; purchaseCost:number;
+  operating:VehicleOperatingCosts; tripsCompleted:number;
+}
+export interface WharfFlowPeriod {
+  incoming:Record<ResourceKind,number>;
+  outgoing:Record<ResourceKind,number>;
+}
+export interface WharfFlow {
+  current:WharfFlowPeriod;
+  last:WharfFlowPeriod|null;
+}
 export interface EconomyMetrics {
   totalDeliveries: number;
   totalUnitsDelivered: Record<ResourceKind, number>;
   totalRevenue: number;
   totalInfrastructureSpent: number;
   totalVehicleSpent: number;
+  totalVehicleSales: number;
   totalUpkeepSpent: number; // actual cash paid
   totalOperatingAssessed: number;
   totalOperatingPaid: number;
@@ -211,6 +260,8 @@ export interface SimState {
   tiles: Map<string, HexTile>;
   cities: City[];
   vehicles: Vehicle[];
+  retiredVehicles: Record<string,RetiredVehicle>;
+  wharfFlows: Record<string,WharfFlow>;
   civTechsUnlocked: CivTechId[];
   civResearchPoints: number;
   civActiveResearch: CivTechId | null;

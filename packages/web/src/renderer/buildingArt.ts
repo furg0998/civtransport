@@ -3,7 +3,7 @@ import manifest from '../../../../artwork/00b/building_manifest.json';
 import { hexEdgeMidpoint, hexToWorld, type Point2D } from './geometry.js';
 import type { TileRenderPlan } from './tileSystem.js';
 
-type OccupiedBuilding = Exclude<BuildingKind, 'none'>;
+type OccupiedBuilding = Exclude<BuildingKind, 'none'|'wharf'>;
 type Rect = [number, number, number, number];
 type Pixel = [number, number];
 interface Variant { rect: Rect; bounds: Rect }
@@ -42,7 +42,7 @@ function segmentDistance(p: Point2D, a: Point2D, b: Point2D, rx: number, ry: num
  * Existing road centerlines are read, never changed. Dense junctions may still
  * pass in front of or behind a projected roof; occupancy remains tile-based. */
 export function buildingOffset(tile: HexTile, plan: TileRenderPlan): Point2D {
-  if (tile.building === 'none' || tile.roadMask === 0) return { x: 0, y: 0 };
+  if ((tile.building === 'none' || tile.building==='wharf') || tile.roadMask === 0) return { x: 0, y: 0 };
   const [rx, ry] = catalog.kinds[tile.building].footprint;
   const x = 25-rx, y = 21-ry;
   const candidates = [
@@ -65,7 +65,7 @@ export function buildingOffset(tile: HexTile, plan: TileRenderPlan): Point2D {
 }
 
 export function buildingPlacement(tile: HexTile, plan: TileRenderPlan): BuildingPlacement | null {
-  if (tile.building === 'none') return null;
+  if (tile.building === 'none'||tile.building==='wharf') return null;
   const center=hexToWorld(tile.q,tile.r,tile.elevation), offset=buildingOffset(tile,plan);
   return {kind:tile.building,variant:buildingVariant(tile.building,tile),
     position:{x:center.x+offset.x,y:center.y+offset.y}};
@@ -84,7 +84,7 @@ export class BuildingAtlas {
   }
   public get ready(): boolean { return this.state === 'ready' && this.image !== null; }
   public placement(tile: HexTile, plan: TileRenderPlan): BuildingPlacement | null {
-    if(tile.building==='none') return null;
+    if(tile.building==='none'||tile.building==='wharf') return null;
     const key=[tile.building,tile.q,tile.r,tile.elevation,tile.decorSeed,tile.roadMask].join(':');
     const cached=this.placements.get(tile);
     if(cached?.plan===plan && cached.key===key) return cached.placement;

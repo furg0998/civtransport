@@ -19,7 +19,7 @@ describe('terrain access is a simulation rule, not an artwork hint',()=>{
   });
 
   it('allows construction of a named pass and rejects cliff or a third port without charging money',()=>{
-    const sim=new GameSimulation(42);
+    const sim=new GameSimulation(42,undefined,{geography:'legacy'});
     sim.state.playerMoney=10000;
     const mountain=sim.getTile({q:4,r:-2})!;
     const west=hexNeighbor(mountain,3),east=hexNeighbor(mountain,0),north=hexNeighbor(mountain,2),se=hexNeighbor(mountain,5);
@@ -53,7 +53,7 @@ describe('terrain access is a simulation rule, not an artwork hint',()=>{
     // Potential road reachability is direction-aware: entering a pass through
     // one edge does not permit exiting along an unrelated access edge.
     for(const seed of [1,2,3,4,5,21,42,99,12345]){
-      const sim=new GameSimulation(seed),todo=[{q:0,r:0,enter:-1}];
+      const sim=new GameSimulation(seed,undefined,{geography:'legacy'}),todo=[{q:0,r:0,enter:-1}];
       const seen=new Set<string>(),reached=new Set<string>();
       for(let i=0;i<todo.length;i++){
         const p=todo[i],key=hexKey(p)+':'+p.enter;
@@ -75,7 +75,7 @@ describe('terrain access is a simulation rule, not an artwork hint',()=>{
   });
 
   it('cannot route through a malformed pre-existing cliff or multi-port mountain mask',()=>{
-    const sim=new GameSimulation(42);
+    const sim=new GameSimulation(42,undefined,{geography:'legacy'});
     const mountain=sim.getTile({q:4,r:-2})!;
     const A=sim.getTile(hexNeighbor(mountain,3))!,B=sim.getTile(hexNeighbor(mountain,0))!;
     // Isolate the three tiles so there is no alternate route.

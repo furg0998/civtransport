@@ -26,15 +26,17 @@ describe('06c shared payment curves',()=>{
     expect(preciseMoney(sum)).toBe(whole.payout);
     expect(cargoPayment('food',10,10,50).payout).toBeLessThan(cargoPayment('food',10,10,27).payout);
   });
-  it('cargo transit status counts age from original pickup and handles unknown legacy stock',()=>{
+  it('cargo transit status counts effective simulation age and handles unknown legacy stock',()=>{
     const s=orderFixture(),v=buy(s,'donkey',FARM);
     order(s,v,FARM,RELAY,'food');
     until(s,()=>v.cargoAmount>0);
-    const first=cargoTransitStatus(v.cargoLots,s.state.elapsedSeconds);
+    const first=cargoTransitStatus(v.cargoLots);
     expect(first.retention).toBe(1);expect(first.oldestSeconds).toBe(0);
-    const later=cargoTransitStatus(v.cargoLots,s.state.elapsedSeconds+100);
-    expect(later.oldestSeconds).toBe(100);expect(later.retention).toBeLessThan(1);
-    const unknown=cargoTransitStatus(v.cargoLots.map(l=>({...l,pickedUpAt:null})),s.state.elapsedSeconds);
+    s.step(1);
+    const later=cargoTransitStatus(v.cargoLots);
+    expect(later.oldestSeconds).toBeCloseTo(1);
+    expect(later.retention).toBe(paymentRetention("food",later.oldestSeconds!));
+    const unknown=cargoTransitStatus(v.cargoLots.map(l=>({...l,pickedUpAt:null})));
     expect(unknown.retention).toBeNull();expect(unknown.unknownUnits).toBe(v.cargoAmount);
   });
   it('real relay uses original distance and age, station bonus once, same city benefits',()=>{
@@ -50,7 +52,9 @@ describe('06c shared payment curves',()=>{
       return {rec,units:s.state.cities[0].totalDeliveriesReceived};
     };
     const direct=run(0,false),quick=run(0,true),late=run(48,true);
-    expect(late.rec.payout).toBeLessThan(quick.rec.payout);
+    expect(late.rec.payout).toBe(quick.rec.payout);
+    expect(late.rec.settlement![0].elapsed).toBeCloseTo(quick.rec.settlement![0].elapsed!);
+    expect(late.rec.settlement![0].wallElapsed!-quick.rec.settlement![0].wallElapsed!).toBeCloseTo(48);
     expect(late.rec.settlement![0].elapsed!).toBeGreaterThan(direct.rec.settlement![0].elapsed!);
     expect(direct.units).toBe(quick.units);expect(late.units).toBe(quick.units);
   });

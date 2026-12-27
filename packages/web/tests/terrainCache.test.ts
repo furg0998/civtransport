@@ -4,7 +4,7 @@ import { terrainCacheBounds, terrainCacheKey, CACHE_MAX_ZOOM } from '../src/rend
 
 describe('static terrain layer cache inputs',()=>{
   it('invalidates for changes that affect artwork, not time or dynamic buildings',()=>{
-    const sim=new GameSimulation(42),tiles=[...sim.state.tiles.values()];
+    const sim=new GameSimulation(42,undefined,{geography:'legacy'}),tiles=[...sim.state.tiles.values()];
     const t=sim.getTile({q:0,r:0})!;
     const original=terrainCacheKey(tiles);
     t.stockpile.food=20;t.building='station';sim.state.elapsedSeconds=5;
@@ -18,11 +18,11 @@ describe('static terrain layer cache inputs',()=>{
     const elevated=terrainCacheKey(tiles);road.terrain='forest';expect(terrainCacheKey(tiles)).not.toBe(elevated);
   });
   it('bounds the complete 721-tile world and rejects oversized worlds',()=>{
-    const sim=new GameSimulation(42),tiles=[...sim.state.tiles.values()];
+    const sim=new GameSimulation(42,undefined,{geography:'legacy'}),tiles=[...sim.state.tiles.values()];
     const bounds=terrainCacheBounds(tiles)!;
     expect(bounds.width*bounds.height).toBeLessThan(6_000_000);
     expect(bounds.width).toBeGreaterThan(1600);
-    expect(terrainCacheBounds([...new GameSimulation(42,100).state.tiles.values()])).toBeNull();
+    expect(terrainCacheBounds([...new GameSimulation(42,100,{geography:'legacy'}).state.tiles.values()])).toBeNull();
     expect(CACHE_MAX_ZOOM).toBeGreaterThan(.45);
   });
 });

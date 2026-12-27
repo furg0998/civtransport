@@ -6,7 +6,7 @@ import { hexToWorld } from '../src/renderer/geometry.js';
 import manifest from '../../../artwork/00b/building_manifest.json';
 
 const kinds: Exclude<BuildingKind,'none'>[] = ['house','city_hall','farm','lumber_camp','quarry','station','workshop'];
-const sim = new GameSimulation(42);
+const sim = new GameSimulation(42,undefined,{geography:'legacy'});
 function tile(kind: BuildingKind, roadMask=0): HexTile {
   return {...sim.getTile({q:0,r:0})!, q:-2,r:1,decorSeed:11,building:kind,roadMask,roadSurface:roadMask?'dirt':'none'};
 }

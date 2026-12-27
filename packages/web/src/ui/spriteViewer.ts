@@ -2,7 +2,7 @@ import { DIRECTION_NAMES, VEHICLE_DEFS, type VehicleKind } from '@civtransport/s
 import { drawTransporterSprite } from '../renderer/sprites.js';
 import { getTransportAtlas, transportHitBounds, transportPreviewPhase, type TransportAtlas } from '../renderer/transportArt.js';
 
-const VEHICLE_ORDER: VehicleKind[] = ['runner', 'donkey', 'horse', 'horse_cart', 'ox_cart'];
+const VEHICLE_ORDER: VehicleKind[] = ['runner', 'donkey', 'horse', 'horse_cart', 'ox_cart', 'barge'];
 type DirectionMode = number | 'both';
 
 /** Preview the same native atlas decoded by the map, at a common magnification. */
@@ -100,7 +100,7 @@ export class SpriteViewerController {
     if(this.atlas.state!==this.lastState){
       this.lastState=this.atlas.state;
       const status=this.root.querySelector('[data-art-status]');
-      if(status)status.textContent=this.atlas.ready?'Native pixel art · 1.5× world size · six directions · four phases':
+      if(status)status.textContent=this.atlas.ready?'Native pixel art · six directions · four animation phases':
         this.atlas.state==='loading'?'Loading native transporter sprites…':'Legacy vector fallback · left/right facing';
     }
     const dpr=Math.min(window.devicePixelRatio||1,2);
@@ -122,19 +122,21 @@ export class SpriteViewerController {
     // one common magnification, including the 1.5x production world scale.
     const dirs=this.direction==='both'?[0,3]:[this.direction];
     const y=Math.round(h*.69);
-    const bounds=VEHICLE_ORDER.map(transportHitBounds);
+    const bounds=kind==='barge'?[transportHitBounds(kind)]:VEHICLE_ORDER.filter(k=>k!=='barge').map(transportHitBounds);
     const halfW=Math.max(...bounds.map(b=>b.halfW));
     const top=Math.max(...bounds.map(b=>b.top));
     const bottom=Math.max(...bounds.map(b=>b.bottom));
     const scale=Math.max(1,Math.min(this.zoom,Math.floor((w/dirs.length/2-4)/halfW),Math.floor((y-4)/top),Math.floor((h-y-4)/bottom)));
     const roadHeight=Math.max(14,scale*3);
-    ctx.fillStyle='#80974e';ctx.fillRect(0,0,w,h);
-    ctx.fillStyle='#a78758';ctx.fillRect(0,y-roadHeight/2,w,roadHeight);
-    ctx.fillStyle='#b99b66';ctx.fillRect(0,y-roadHeight/2+2,w,roadHeight-4);
+    ctx.fillStyle=kind==='barge'?'#397e9e':'#80974e';ctx.fillRect(0,0,w,h);
+    if(kind!=='barge'){
+      ctx.fillStyle='#a78758';ctx.fillRect(0,y-roadHeight/2,w,roadHeight);
+      ctx.fillStyle='#b99b66';ctx.fillRect(0,y-roadHeight/2+2,w,roadHeight-4);
+    }
     const phase=this.moving?transportPreviewPhase(kind,timeSec,true):this.fixedFrame;
     for(let i=0;i<dirs.length;i++){
       const x=Math.round(w*(i+.5)/dirs.length),dir=dirs[i];
-      if(!this.atlas.draw(ctx,{kind,position:{x,y},direction:dir,loaded,phase,scale})){
+      if(!this.atlas.draw(ctx,{kind,position:{x,y},direction:dir,loaded,phase,scale,moving:this.moving})){
         ctx.save();ctx.translate(x,y);
         drawTransporterSprite(ctx,{kind,cargoKind:loaded?'wood':null,facingLeft:[2,3,4].includes(dir),
           isMoving:this.moving,timeSec,scale:Math.min(2,scale/4),showDust:true});ctx.restore();

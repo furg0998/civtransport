@@ -35,3 +35,11 @@ export function cargoFatigueMultiplier(kind:VehicleKind,cargo:ResourceKind,amoun
   const ratio=weightLimit>0?Math.min(1,amount*unitWeight/weightLimit):1;
   return MIN_LOADED_FATIGUE_MULTIPLIER+(1-MIN_LOADED_FATIGUE_MULTIPLIER)*ratio;
 }
+
+/** Hold capacity is shared across every cargo lot, not one budget per cargo. */
+export function mixedHold(lots:readonly {cargo:ResourceKind;units:number}[],kind:VehicleKind='barge',techs:readonly PlayerTechId[]=[]){
+  const space=nominalCapacity(kind,techs),limit=capacityForWeight(kind,1,techs).weightLimit;
+  const units=lots.reduce((n,l)=>n+l.units,0),weight=lots.reduce((n,l)=>n+l.units*CARGO_WEIGHTS[l.cargo],0);
+  return {space,limit,units,weight,freeSpace:Math.max(0,space-units),freeWeight:Math.max(0,limit-weight),
+    fits:(cargo:ResourceKind)=>Math.max(0,weightCapacity(Math.max(0,space-units),Math.max(0,limit-weight),CARGO_WEIGHTS[cargo]))};
+}
