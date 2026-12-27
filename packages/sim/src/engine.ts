@@ -40,13 +40,14 @@ import type {
   VehicleKind,
   VehicleOrder,
 } from './types.js';
-import { monthlyUpkeep, newOperatingCosts, operatingRates, type OperatingRateOverrides, type CostCategory } from './operatingCosts.js';
+import { monthlyUpkeep, newOperatingCosts, operatingRates, vehicleSaleQuote, type OperatingRateOverrides, type CostCategory } from './operatingCosts.js';
 import { allocateDeliveryCredits, cargoPayment, preciseMoney } from './payments.js';
 import { lotUnits, newCargoLot, withdrawLots, sortLots } from './cargoLots.js';
 import { cargoCapacity, nominalCapacity, cargoFatigueMultiplier, mixedHold } from './capacity.js';
 import { restEndurance, travelEnduranceSpeed, travelEndurance, arrivalEndurance } from './endurance.js';
 import { shouldDepart,validLoadingPolicy } from './loadingPolicy.js';
 import { WaterRouter, waterSpeedMultiplier } from './waterRoutes.js';
+import { newWharfFlow,recordWharfTransfer,rolloverWharfFlows } from './wharfThroughput.js';
 import { nearFreshwater, navigableWater } from './hydrology.js';
 import { DEFAULT_MAP_RADIUS, generateWorld, type WorldOptions } from './worldgen.js';
 
@@ -88,6 +89,8 @@ export class GameSimulation {
       tiles: world.tiles,
       cities: world.cities,
       vehicles: [],
+      retiredVehicles: {},
+      wharfFlows: {},
       civTechsUnlocked: [],
       civResearchPoints: 0,
       civActiveResearch: 'granaries',
@@ -98,6 +101,7 @@ export class GameSimulation {
         totalRevenue: 0,
         totalInfrastructureSpent: 0,
         totalVehicleSpent: 0,
+        totalVehicleSales: 0,
         totalUpkeepSpent: 0,
         totalOperatingAssessed: 0,
         totalOperatingPaid: 0,
@@ -493,6 +497,7 @@ export class GameSimulation {
     const result=this.previewWharf(coord,edge);if(!result.ok)return result;
     const tile=this.getTile(coord)!;
     tile.building='wharf';tile.dockEdge=edge??this.wharfDockEdges(coord)[0];
+    this.state.wharfFlows[hexKey(tile)]=newWharfFlow();
     this.state.playerMoney-=SIM_CONFIG.WHARF_BUILD_COST;
     this.state.metrics.totalInfrastructureSpent+=SIM_CONFIG.WHARF_BUILD_COST;
     this.pushEvent('info','Built transport wharf',coord);
@@ -531,6 +536,7 @@ export class GameSimulation {
     const id = `v-${this.nextVehicleId}`;
     const vehicle: Vehicle = {
       id,
+      paused:false,
       kind,
       name: `${def.label} #${this.nextVehicleId}`,
       pos: { ...(dock??spawnCoord) },
@@ -584,6 +590,36 @@ export class GameSimulation {
     if(!assigned.ok||clone.state==='blocked')return {ok:false,reason:assigned.reason??clone.blockedReason??'Cannot clone an invalid route'};
     this.commitVehiclePurchase(clone,spawn);
     return purchase;
+  }
+
+  /** Pause parks a transporter in place without changing its itinerary, cargo
+   * or financial history. It is bypassable by other traffic while parked. */
+  public setVehiclePaused(id:string,paused:boolean):ActionResult {
+    const v=this.state.vehicles.find(x=>x.id===id);
+    if(!v)return {ok:false,reason:'Transporter not found'};
+    v.paused=paused;
+    if(paused)v.actualSpeed=0;
+    else if(v.state==='blocked'){
+      if(v.kind==='barge'&&v.bargeOrder)this.routeBarge(v,true);
+      else if(v.order)this.routeVehicleTo(v,v.cargoAmount?v.order.destination:v.order.origin,v.cargoAmount?'to_destination':'to_origin',true);
+    }
+    return {ok:true};
+  }
+
+  /** An empty vehicle may be sold anywhere. Keep its archival ledger because
+   * already-staged cargo can earn a share of a later city delivery. */
+  public sellVehicle(id:string):ActionResult & {proceeds?:number} {
+    const index=this.state.vehicles.findIndex(v=>v.id===id);
+    if(index<0)return {ok:false,reason:'Transporter not found'};
+    const v=this.state.vehicles[index],quote=vehicleSaleQuote(v);
+    if(quote.reason)return {ok:false,reason:quote.reason};
+    this.state.retiredVehicles[id]={id:v.id,name:v.name,kind:v.kind,pos:{...v.pos},soldAt:this.state.elapsedSeconds,
+      saleProceeds:quote.proceeds,totalEarned:v.totalEarned,purchaseCost:v.purchaseCost,operating:structuredClone(v.operating),tripsCompleted:v.tripsCompleted};
+    this.state.vehicles.splice(index,1);
+    this.state.playerMoney=preciseMoney(this.state.playerMoney+quote.proceeds);
+    this.state.metrics.totalVehicleSales=preciseMoney(this.state.metrics.totalVehicleSales+quote.proceeds);
+    this.pushEvent('info',`Sold ${v.name} for $${quote.proceeds}`,v.pos,quote.proceeds);
+    return {ok:true,proceeds:quote.proceeds};
   }
 
   /** Mail is produced at a real city hall and must reach a different city,
@@ -776,7 +812,7 @@ export class GameSimulation {
 
   private repathBlockedVehicles(): void {
     for (const v of this.state.vehicles) {
-      if (v.state === 'blocked' && v.order) {
+      if (!v.paused && v.state === 'blocked' && v.order) {
         if (v.cargoAmount > 0) {
           this.routeVehicleTo(v, v.order.destination, 'to_destination', true);
         } else {
@@ -853,7 +889,7 @@ export class GameSimulation {
   private followingLimits(): Map<string, number> {
     const groups = new Map<string, Vehicle[]>();
     for (const v of this.state.vehicles) {
-      if (!v.nextPos) continue;
+      if (v.paused || !v.nextPos) continue;
       const a = this.getTile(v.pos), b = this.getTile(v.nextPos);
       if (a?.roadSurface === 'cobble' && b?.roadSurface === 'cobble') continue;
       const key = hexKey(v.pos) + '>' + hexKey(v.nextPos);
@@ -904,7 +940,7 @@ export class GameSimulation {
 
   private advanceCargoAge(v:Vehicle,dt:number):void {
     if(!v.cargoLots.length)return;
-    const travelling=v.edgeProgress>0||((v.state==='to_origin'||v.state==='to_destination')&&!!v.nextPos);
+    const travelling=v.edgeProgress>0||(!v.paused&&(v.state==='to_origin'||v.state==='to_destination')&&!!v.nextPos);
     if(!travelling){
       if(v.kind==='barge'){
         if(hexNeighbors(v.pos).some(n=>{const dock=this.dockWater(n);return dock&&hexEquals(dock,v.pos);}))return;
@@ -930,6 +966,11 @@ export class GameSimulation {
       const rates=operatingRates(v.kind,this.options.operatingCosts);
       v.operating.seconds+=dt;
       this.chargeOperating(v,'time',dt*rates.perSecond);
+      if(v.paused){
+        Object.assign(v,restEndurance(v.kind,v,dt));
+        if(v.loadingStartedAt!==undefined)v.loadingStartedAt+=dt;
+        continue;
+      }
       if(v.kind==='barge'){this.stepBarge(v,dt,rates.perHex);continue;}
       const moving = !!v.order && (v.state === 'to_origin' || v.state === 'to_destination') &&
         !!v.nextPos && this.canTraverseVehicleEdge(v,this.getTile(v.pos),this.getTile(v.nextPos));
@@ -1130,7 +1171,7 @@ export class GameSimulation {
         const moved=withdrawLots(this.state,selected,Math.min(free,lotUnits(selected)));
         // withdrawLots mutates split remainders; remove whole lots from hold by identity.
         const other=v.cargoLots.filter(l=>l.cargo!==cargo);v.cargoLots=[...other,...selected];
-        const target=this.stationLots(tile,cargo);target.push(...moved);sortLots(target);tile.stockpile[cargo]+=lotUnits(moved);
+        const target=this.stationLots(tile,cargo);target.push(...moved);sortLots(target);tile.stockpile[cargo]+=lotUnits(moved);recordWharfTransfer(this.state,tile,"incoming",cargo,lotUnits(moved));
       }
       this.syncBargeHold(v);
       if(v.cargoLots.some(l=>stop.unload.includes(l.cargo))){v.blockedReason='Wharf storage full';v.stateTimer=SIM_CONFIG.WAIT_RETRY_SECONDS;return;}
@@ -1143,7 +1184,7 @@ export class GameSimulation {
         const cap=mixedHold(v.cargoLots).fits(cargo),amount=Math.min(cap,Math.floor(tile.stockpile[cargo]));
         if(amount>0){
           const moved=cargo==='mail'?(order.finalCity?this.withdrawMail(tile,order.finalCity,amount):[]):withdrawLots(this.state,this.stationLots(tile,cargo),amount);
-          v.cargoLots.push(...moved);tile.stockpile[cargo]-=lotUnits(moved);
+          v.cargoLots.push(...moved);tile.stockpile[cargo]-=lotUnits(moved);recordWharfTransfer(this.state,tile,"outgoing",cargo,lotUnits(moved));
         }
       }
       this.syncBargeHold(v);
@@ -1204,6 +1245,7 @@ export class GameSimulation {
       }
     }
     vehicle.cargoLots.push(...lots);
+    recordWharfTransfer(this.state,tile,"outgoing",cargo,taken);
     return taken;
   }
 
@@ -1279,7 +1321,7 @@ export class GameSimulation {
       if(this.state.cargoHistory.length>SIM_CONFIG.MAX_CARGO_DELIVERY_HISTORY)this.state.cargoHistory.shift();
       this.state.playerMoney = preciseMoney(this.state.playerMoney+payout);
       for(const credit of credits){
-        const carrier=this.state.vehicles.find(v=>v.id===credit.vehicleId);
+        const carrier=this.state.vehicles.find(v=>v.id===credit.vehicleId)??this.state.retiredVehicles[credit.vehicleId];
         if(carrier)carrier.totalEarned=preciseMoney(carrier.totalEarned+credit.amount);
       }
       vehicle.tripsCompleted += 1;
@@ -1317,6 +1359,7 @@ export class GameSimulation {
       const staged=this.stationLots(destTile,cargo);
       staged.push(...acceptedLots.map(l=>({...l,stationUsed:l.stationUsed||destTile.building==='station'})));sortLots(staged);
       destTile.stockpile[cargo] += units;
+      recordWharfTransfer(this.state,destTile,"incoming",cargo,units);
       if (units === vehicle.cargoAmount) vehicle.tripsCompleted += 1;
       this.pushEvent(
         'info',
@@ -1338,6 +1381,7 @@ export class GameSimulation {
   }
 
   private stepMonth(): void {
+    rolloverWharfFlows(this.state);
     this.state.monthIndex += 1;
     this.state.year = Math.floor(this.state.monthIndex / SIM_CONFIG.MONTHS_PER_YEAR) + 1;
     this.state.monthOfYear = (this.state.monthIndex % SIM_CONFIG.MONTHS_PER_YEAR) + 1;

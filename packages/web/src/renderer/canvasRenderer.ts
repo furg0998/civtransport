@@ -297,9 +297,9 @@ export class WorldCanvasRenderer {
     const buildingLabels: {tile:HexTile; placement:BuildingPlacement}[]=[];
     for (let i=0; i<visibleTiles.length; i++) {
       const tile=visibleTiles[i];
-      drawWharf(ctx,tile);
       const placement=this.buildingArt.ready?this.buildingArt.placement(tile,plans[i]):null;
       drawHexFeatureAndBuilding(ctx, tile, timeSec, this.sim.state.cities, this.sim.state.tiles, !!plans[i].template, !!placement);
+      drawWharf(ctx,tile);
       if(!plans[i].template&&tile.terrain==='mountain')drawHexRoads(ctx,tile,this.tileArt.roadPaths(tile,this.sim.state.tiles));
       if (placement) {
         this.buildingArt.draw(ctx,placement);
@@ -379,6 +379,11 @@ export class WorldCanvasRenderer {
       }
       const wpos=pixelDrawn?pos!:drawVehicleSprite(ctx,v,timeSec,selected,pos,facing);
       this.vehicleScreenPositions.set(v.id,wpos);
+      if(v.paused){
+        const z=this.camera.zoom,w=14/z,h=12/z,x=wpos.x-w/2,y=wpos.y-25*ART_SCALE-16/z;
+        ctx.fillStyle='#342d22';ctx.fillRect(x,y,w,h);
+        ctx.fillStyle='#ffe08b';ctx.fillRect(x+4/z,y+3/z,2/z,6/z);ctx.fillRect(x+8/z,y+3/z,2/z,6/z);
+      }
     }
 
     // Screen-sized bars drawn after all sprites so following traffic cannot
@@ -430,7 +435,8 @@ export class WorldCanvasRenderer {
         const targets=new Map<string,Point2D>();
         for(const credit of d.credits){const target=above(credit.vehicleId);if(target)targets.set(credit.vehicleId,target);}
         const splits=d.credits.some(c=>c.vehicleId!==d.vehicleId&&c.amount>0);
-        const labels=deliveryCreditLabels(pop.age,d.amount,d.credits,d.vehicleId,splits?(d.splitOrigin??current):current,targets,zoom);
+        const soldIds=new Set(d.credits.filter(c=>!!this.sim.state.retiredVehicles[c.vehicleId]).map(c=>c.vehicleId));
+        const labels=deliveryCreditLabels(pop.age,d.amount,d.credits,d.vehicleId,splits?(d.splitOrigin??current):current,targets,zoom,soldIds);
         for(const l of labels){
           ctx.save();ctx.globalAlpha=l.alpha;ctx.font=`700 ${14/zoom}px system-ui, sans-serif`;ctx.textAlign='center';
           ctx.lineWidth=3/zoom;ctx.strokeStyle='#332818';ctx.strokeText(l.text,l.x,l.y);

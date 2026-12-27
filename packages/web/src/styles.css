@@ -136,6 +136,10 @@ body,
   z-index: 30;
   min-width: 228px;
   max-width: 270px;
+  max-height: calc(100dvh - var(--menu-top, 66px) - 72px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  box-sizing: border-box;
   background: var(--bg-panel);
   border: 1px solid var(--border-warm);
   border-radius: 14px;
@@ -934,3 +938,17 @@ body,
 .barge-stop{flex:0 0 auto;padding:7px;border:1px solid #53686d;border-radius:5px;background:#20343a}
 .barge-stop .hud-btn{padding:4px;margin:2px;font-size:12px}
 .mode-banner select{max-width:180px;color:#f5e9d0;background:#20343a;border:1px solid #65787c;border-radius:4px;padding:4px}
+
+/* Actual stock and calendar-month wharf flows, compact enough for the mobile tile panel. */
+.wharf-storage { height: 7px; overflow: hidden; background: #323a3b; border-radius: 4px; margin: 2px 0 6px; }
+.wharf-storage > span { display: block; height: 100%; background: #5da58c; }
+.wharf-storage > .wharf-full { background: #e8a354; }
+.wharf-flow-table { width:100%; border-collapse:collapse; font-size:11px; margin: 4px 0; font-variant-numeric:tabular-nums; }
+.wharf-flow-table caption { text-align:left; opacity:.8; padding-bottom:3px; }
+.wharf-flow-table th,.wharf-flow-table td { text-align:right; padding:4px 3px; border-bottom:1px solid rgba(255,255,255,.12); }
+.wharf-flow-table th:first-child { text-align:left; font-weight:500; }
+.wharf-accumulating { color:#f2c078; }
+.wharf-clearing { color:#86cdb3; }
+.sell-vehicle:not(:disabled) { border-color:#a66d54; }
+
+@media(max-width: 760px) { .wharf-flow-table { font-size:12px; } }

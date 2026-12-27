@@ -15,7 +15,10 @@ export function operatingRates(kind:VehicleKind,overrides:OperatingRateOverrides
   if(!Number.isFinite(r.perHex)||r.perHex<0||!Number.isFinite(r.perSecond)||r.perSecond<0)throw new RangeError('Invalid operating cost rate');
   return r;
 }
-export function operatingTotals(v:Vehicle){
+export function vehicleSaleQuote(v:Vehicle){
+  return {proceeds:Math.floor(v.purchaseCost*SIM_CONFIG.VEHICLE_RESALE_MULT),reason:v.cargoAmount>0||v.cargoLots.length>0?'Unload cargo before selling':null};
+}
+export function operatingTotals(v:Pick<Vehicle,'operating'|'totalEarned'|'purchaseCost'>){
   const assessed=preciseMoney(costCategories.reduce((n,k)=>n+v.operating[k].assessed,0));
   const paid=preciseMoney(costCategories.reduce((n,k)=>n+v.operating[k].paid,0));
   return {revenue:v.totalEarned,assessed,paid,unpaid:preciseMoney(assessed-paid),
@@ -24,7 +27,7 @@ export function operatingTotals(v:Vehicle){
 export function companyFinancials(state:SimState) {
   const m=state.metrics;
   return {revenue:m.totalRevenue,assessed:m.totalOperatingAssessed,paid:m.totalOperatingPaid,unpaid:m.totalOperatingUnpaid,
-    profit:preciseMoney(m.totalRevenue-m.totalOperatingAssessed),vehiclePurchases:m.totalVehicleSpent,
+    profit:preciseMoney(m.totalRevenue-m.totalOperatingAssessed),vehiclePurchases:m.totalVehicleSpent,vehicleSales:m.totalVehicleSales,
     infrastructure:m.totalInfrastructureSpent,research:m.totalResearchSpent,
-    netCashChange:preciseMoney(m.totalRevenue-m.totalOperatingPaid-m.totalVehicleSpent-m.totalInfrastructureSpent-m.totalResearchSpent)};
+    netCashChange:preciseMoney(m.totalRevenue+m.totalVehicleSales-m.totalOperatingPaid-m.totalVehicleSpent-m.totalInfrastructureSpent-m.totalResearchSpent)};
 }

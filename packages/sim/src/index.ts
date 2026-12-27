@@ -14,3 +14,4 @@ export * from './profitability.js';
 export * from './hydrology.js';
 export * from './waterRoutes.js';
 export * from './loadingPolicy.js';
+export * from './wharfThroughput.js';

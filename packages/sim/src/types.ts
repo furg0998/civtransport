@@ -155,6 +155,8 @@ export interface Vehicle {
   bargeOrder?: BargeOrder;
   bargeStopIndex?: number;
   loadingStartedAt?:number;
+  /** Parked; preserve the route and progress, charge upkeep but do not move/load. */
+  paused:boolean;
   id: string;
   kind: VehicleKind;
   name: string;
@@ -218,12 +220,28 @@ export interface SimEvent {
   transport?: { vehicleId: string; cargo: ResourceKind; units: number; credits?: DeliveryCredit[] };
 }
 
+/** Sold vehicles are absent from the active fleet but can receive later
+ * credits for previously carried cargo, and incur no further costs. */
+export interface RetiredVehicle {
+  id:string; name:string; kind:VehicleKind; pos:HexCoord;
+  soldAt:number; saleProceeds:number; totalEarned:number; purchaseCost:number;
+  operating:VehicleOperatingCosts; tripsCompleted:number;
+}
+export interface WharfFlowPeriod {
+  incoming:Record<ResourceKind,number>;
+  outgoing:Record<ResourceKind,number>;
+}
+export interface WharfFlow {
+  current:WharfFlowPeriod;
+  last:WharfFlowPeriod|null;
+}
 export interface EconomyMetrics {
   totalDeliveries: number;
   totalUnitsDelivered: Record<ResourceKind, number>;
   totalRevenue: number;
   totalInfrastructureSpent: number;
   totalVehicleSpent: number;
+  totalVehicleSales: number;
   totalUpkeepSpent: number; // actual cash paid
   totalOperatingAssessed: number;
   totalOperatingPaid: number;
@@ -242,6 +260,8 @@ export interface SimState {
   tiles: Map<string, HexTile>;
   cities: City[];
   vehicles: Vehicle[];
+  retiredVehicles: Record<string,RetiredVehicle>;
+  wharfFlows: Record<string,WharfFlow>;
   civTechsUnlocked: CivTechId[];
   civResearchPoints: number;
   civActiveResearch: CivTechId | null;

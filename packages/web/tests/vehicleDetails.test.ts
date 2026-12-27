@@ -57,3 +57,12 @@ it('exposes clone purchase price and disables cloning without an active order or
   sim.state.playerMoney=74;
   expect(vehicleDetails(sim,v).clone).toEqual({cost:75,disabledReason:'Not enough money'});
 });
+
+it('shows pause status and actual resale quote only if empty',()=>{
+  const sim=new GameSimulation(42,undefined,{geography:'legacy'});sim.state.playerMoney=1000;
+  const v=sim.buyVehicle('donkey',{q:0,r:0}).vehicle!;
+  expect(vehicleDetails(sim,v).sale).toEqual({proceeds:37,reason:null});
+  sim.setVehiclePaused(v.id,true);expect(vehicleDetails(sim,v).state).toBe('Paused');
+  expect(vehicleDetails(sim,v).paused).toBe(true);
+  v.cargoAmount=1;expect(vehicleDetails(sim,v).sale.reason).toMatch(/Unload cargo/);
+});

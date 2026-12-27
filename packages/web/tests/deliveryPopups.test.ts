@@ -18,3 +18,8 @@ describe('delivery credit labels',()=>{
     expect(deliveryCreditLabels(1,20,[{vehicleId:'final',amount:20}],'final',source,targets,1)[0].text).toBe('+$20');
   });
 });
+
+it('labels a share attributed to a sold intermediary rather than suggesting an active carrier',()=>{
+  const labels=deliveryCreditLabels(1.9,10,[{vehicleId:'sold',amount:7},{vehicleId:'final',amount:3}],'final',{x:0,y:0},new Map(),1,new Set(['sold']));
+  expect(labels.map(l=>l.text)).toEqual(['$7 · sold','$3']);
+});

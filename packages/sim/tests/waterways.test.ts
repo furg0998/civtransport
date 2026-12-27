@@ -346,3 +346,53 @@ describe('clone barge with multi-stop orders',()=>{
     const snapshot=structuredClone(s.state);expect(s.cloneVehicle(v.id).ok).toBe(false);expect(s.state).toEqual(snapshot);
   });
 });
+
+import {wharfThroughput, WHARF_CARGOS} from '../src/index.js';
+describe('actual wharf throughput, pausing and selling barges',()=>{
+  it('counts accepted land and water transfers by cargo, rolls the completed month, and excludes blocked units',()=>{
+    const {s,farm,W1,W3,B}=relayFixture();
+    const source=s.getTile(W1)!,dest=s.getTile(W3)!;
+    const feeder=s.buyVehicle('donkey',farm).vehicle!;
+    expect(s.assignOrder(feeder.id,{origin:farm,destination:W1,cargo:'food',repeat:false}).ok).toBe(true);
+    waitIdle(s,feeder);
+    const initial=wharfThroughput(s.state,W1)!;
+    expect(initial.stock).toBe(10);expect(initial.current).toMatchObject({incoming:10,outgoing:0,net:10});
+    source.stockpile.wood=20;s.state.stationCargoLots[hexKey(W1)].wood=[newCargoLot(s.state,'wood',20,farm,null,0,false)];
+    dest.stockpile.stone=115;s.state.stationCargoLots[hexKey(W3)]={stone:[newCargoLot(s.state,'stone',115,farm,null,0,false)]};
+    const v=s.buyVehicle('barge',W1).vehicle!;
+    expect(s.assignBargeOrder(v.id,{stops:[{wharf:W1,load:['food','wood'],unload:[]},{wharf:W3,load:[],unload:['food','wood']}],repeat:false}).ok).toBe(true);
+    for(let i=0;i<5000&&v.blockedReason!=='Wharf storage full';i++)s.step(.025);
+    expect(v.blockedReason).toBe('Wharf storage full');expect(v.cargoAmount).toBe(25);
+    const total=(coord:HexCoord,direction:'incoming'|'outgoing')=>{const f=wharfThroughput(s.state,coord)!;return f.current[direction]+(f.last?.[direction]??0);};
+    expect(total(W1,'outgoing')).toBe(30);expect(total(W3,'incoming')).toBe(5);
+    // Actual accepted units only; blocked retries and paused ticks do not count.
+    const flow=structuredClone(s.state.wharfFlows[hexKey(W3)]),age=v.cargoLots[0].transitAgeSeconds;
+    s.setVehiclePaused(v.id,true);s.step(1);expect(v.cargoLots[0].transitAgeSeconds).toBe(age);
+    expect(s.state.wharfFlows[hexKey(W3)]).toEqual(flow);
+    expect(s.sellVehicle(v.id).ok).toBe(false);
+    s.setVehiclePaused(v.id,false);
+    const cart=s.buyVehicle('horse_cart',W3).vehicle!;
+    expect(s.assignOrder(cart.id,{origin:W3,destination:B,cargo:'stone',repeat:true}).ok).toBe(true);waitIdle(s,v);
+    expect(dest.stockpile.food+dest.stockpile.wood).toBe(30);expect(v.cargoAmount).toBe(0);
+    expect(s.state.wharfFlows[hexKey(W3)].current.incoming.food+s.state.wharfFlows[hexKey(W3)].current.incoming.wood+s.state.wharfFlows[hexKey(W3)].last!.incoming.food+s.state.wharfFlows[hexKey(W3)].last!.incoming.wood).toBe(30);
+    const before=s.state.playerMoney;expect(s.sellVehicle(v.id)).toMatchObject({ok:true,proceeds:250});expect(s.state.playerMoney).toBe(before+250);
+    s.setVehiclePaused(cart.id,true);const month=structuredClone(s.state.wharfFlows[hexKey(W3)].current);
+    const time=12-(s.state.elapsedSeconds%12)+.025;s.step(time);
+    expect(s.state.wharfFlows[hexKey(W3)].last).toEqual(month);
+    expect(wharfThroughput(s.state,W3)!.current).toMatchObject({incoming:0,outgoing:0,net:0});
+    expect(wharfThroughput(s.state,farm)).toBeNull();
+    expect(WHARF_CARGOS.map(c=>wharfThroughput(s.state,W3)!.stockByCargo[c])).toEqual([10,20,dest.stockpile.stone,0]);
+  });
+  it('pauses a travelling barge in place and resumes the same directed journey',()=>{
+    const {s,W1,W3,farm}=relayFixture();const a=s.getTile(W1)!;
+    a.stockpile.food=3;s.state.stationCargoLots[hexKey(W1)]={food:[newCargoLot(s.state,'food',3,farm,null,0,false)]};
+    const v=s.buyVehicle('barge',W1).vehicle!;expect(s.assignOrder(v.id,{origin:W1,destination:W3,cargo:'food',repeat:false}).ok).toBe(true);
+    for(let i=0;i<5000&&!(v.cargoAmount&&v.edgeProgress>.1);i++)s.step(.025);
+    expect(v.cargoAmount).toBe(3);const prior=structuredClone(v);
+    s.setVehiclePaused(v.id,true);s.step(12);
+    expect(v.pos).toEqual(prior.pos);expect(v.edgeProgress).toBe(prior.edgeProgress);expect(v.bargeOrder).toEqual(prior.bargeOrder);
+    expect(v.cargoLots[0].transitAgeSeconds!-prior.cargoLots[0].transitAgeSeconds!).toBeCloseTo(6);
+    expect(v.operating.upkeep.assessed).toBeGreaterThan(prior.operating.upkeep.assessed);
+    s.setVehiclePaused(v.id,false);waitIdle(s,v);expect(s.getTile(W3)!.stockpile.food).toBe(3);
+  });
+});

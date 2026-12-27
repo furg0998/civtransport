@@ -1,6 +1,7 @@
 import {
   CARGO_DEFS,
   cargoTransitStatus,
+  wharfThroughput,
   monthlyUpkeep,
   canVehicleEnterTile,
   DIRECTION_NAMES,
@@ -37,6 +38,7 @@ import { SpriteViewerController } from './spriteViewer.js';
 import { RoadPlanner } from './roadPlanner.js';
 import { cargoWeightLabel, cargoWeightDescription, cargoWeightClass, WEIGHT_CLASSES, weightClassCapacities } from './cargoLabels.js';
 import { EconomicsDialog } from './economicsDialog.js';
+import { wharfDetailsHtml } from './wharfDetails.js';
 import { initialOrderDraft, vehicleDetails } from './vehicleDetails.js';
 import { MapGestures, transformCamera, type CameraTransform, type Point } from './mapGestures.js';
 
@@ -102,6 +104,7 @@ export class AppController {
   private showTransportBars=false;
   private selectedHex: HexCoord | null = null;
   private selectedVehicleId: string | null = null;
+  private sellConfirmId:string|null=null;
   private menuSubtab: 'main' | 'buy_vehicle' = 'main';
   private showTechDrawer = false;
 
@@ -534,7 +537,7 @@ export class AppController {
 
     if (vehicle) {
       title = `${VEHICLE_ICONS[vehicle.kind]} ${vehicle.name}`;
-      chip('⏱️', labelize(vehicle.state));
+      chip('⏱️', vehicle.paused?'Paused':labelize(vehicle.state));
       chip(
         vehicle.cargoKind && vehicle.cargoAmount > 0 ? CARGO_ICONS[vehicle.cargoKind] : '📦',
         vehicle.cargoKind && vehicle.cargoAmount > 0 ? `${vehicle.cargoAmount} · ${cargoWeightClass(vehicle.cargoKind).icon} ${cargoWeightClass(vehicle.cargoKind).label}` : 'Empty'
@@ -578,6 +581,11 @@ export class AppController {
             `🔨 ${proj.kind.replace('_', ' ')} ${Math.round((proj.progressMonths / proj.totalMonths) * 100)}% — needs ${remaining}`
           );
         }
+      } else if(tile.building==='wharf'){
+        title='Wharf';const flow=wharfThroughput(this.sim.state,tile)!;
+        chip('📦',`${Math.floor(flow.stock)}/${flow.capacity}`);
+        const recent=flow.last??flow.current;chip('⇄',`${recent.incoming} in / ${recent.outgoing} out`);
+        hints.push('Click for cargo throughput');
       } else if (isProducer) {
         const kind: ResourceKind =
           tile.building === 'farm' ? 'food' : tile.building === 'lumber_camp' ? 'wood' : 'stone';
@@ -872,6 +880,7 @@ export class AppController {
 
   private renderContextMenu(): void {
     if (this.mode !== 'inspect') {
+      this.sellConfirmId=null;
       this.clearMenu();
       return;
     }
@@ -886,6 +895,7 @@ export class AppController {
       return;
     }
 
+    this.sellConfirmId=null;
     if (!this.selectedHex) {
       this.clearMenu();
       return;
@@ -900,7 +910,7 @@ export class AppController {
     const worldPos = hexToWorld(tile.q, tile.r, tile.elevation);
     const screenPos = this.renderer.worldToScreen(worldPos.x, worldPos.y);
     const left = Math.min(window.innerWidth - 280, Math.max(12, screenPos.x + 56));
-    const top = Math.max(66,Math.min(window.innerHeight - (this.menuSubtab==='buy_vehicle'?500:320), Math.max(66, screenPos.y - 60)));
+    const top = Math.max(66,Math.min(window.innerHeight - (this.menuSubtab==='buy_vehicle'?500:tile.building==='wharf'?440:320), Math.max(66, screenPos.y - 60)));
 
     const terrainDef = TERRAIN_DEFS[tile.terrain];
     const terrainName=tile.water?.kind==='lake'?'Freshwater Lake':tile.water?.kind==='sea'?'Sea':tile.water?.kind==='shore'?terrainDef.label+' Shore':terrainDef.label;
@@ -924,8 +934,7 @@ export class AppController {
         </div>
       `;
     } else if(tile.building==='wharf'){
-      const stock=Object.values(tile.stockpile).reduce((a,b)=>a+b,0);
-      statsHtml=`<div class="tile-stats"><div class="stat-row"><span>Wharf storage</span><strong>${stock}/${SIM_CONFIG.WHARF_STORAGE}</strong></div>${(['food','wood','stone','mail'] as ResourceKind[]).map(c=>`<div class="stat-row"><span>${cargoWeightLabel(c)}</span><strong>${Math.floor(tile.stockpile[c])}</strong></div>`).join('')}</div>`;
+      statsHtml=wharfDetailsHtml(this.sim,tile);
     } else if (tile.building === 'farm'  || tile.building === 'lumber_camp' || tile.building === 'quarry') {
       const kind: ResourceKind =
         tile.building === 'farm' ? 'food' : tile.building === 'lumber_camp' ? 'wood' : 'stone';
@@ -1148,19 +1157,21 @@ export class AppController {
   }
 
   private renderVehicleMenu(v: Vehicle): void {
+    if(this.sellConfirmId!==v.id||v.cargoAmount>0)this.sellConfirmId=null;
     const tile = this.sim.getTile(v.pos);
     const wp = tile ? hexToWorld(tile.q, tile.r, tile.elevation) : { x: 0, y: 0 };
     const sp = this.renderer.worldToScreen(wp.x, wp.y);
     const left = Math.min(window.innerWidth - 280, Math.max(12, sp.x + 36));
-    const top = Math.min(window.innerHeight - 260, Math.max(66, sp.y - 60));
+    const top = Math.max(66,Math.min(window.innerHeight - 480, Math.max(66, sp.y - 60)));
 
     const details = vehicleDetails(this.sim, v);
-    const signature = JSON.stringify(details);
+    const signature = JSON.stringify([details,this.sellConfirmId]);
     if (signature === this.menuSignature) {
       const el = this.menuEl.querySelector<HTMLElement>('.tile-menu');
       if (el) {
         el.style.left = `${left}px`;
         el.style.top = `${top}px`;
+        el.style.setProperty('--menu-top',`${top}px`);
         return;
       }
     }
@@ -1168,7 +1179,7 @@ export class AppController {
     const previousScroll = this.menuEl.querySelector('.tile-menu')?.scrollTop ?? 0;
 
     this.menuEl.innerHTML = `
-      <div class="tile-menu" style="left:${left}px; top:${top}px">
+      <div class="tile-menu" style="left:${left}px; top:${top}px; --menu-top:${top}px">
         <div class="tile-menu-header">
           <div>
             <div class="tile-menu-title">${v.name}</div>
@@ -1194,6 +1205,7 @@ export class AppController {
           ${details.blockedReason ? `<div class="vehicle-blocked" role="status">${details.blockedReason}</div>` : ''}
         </div>
         <div class="context-actions">
+          <button class="action-btn" data-vctx="pause"><span>${v.paused?'Resume transporter':'Pause transporter'}</span><span class="action-cost">${v.paused?'Continue orders':'Keep orders · upkeep continues'}</span></button>
           <button class="action-btn" data-vctx="economics">Compare economics</button>
           <button class="action-btn" data-vctx="clone" ${details.clone.disabledReason?'disabled':''} title="${details.clone.disabledReason??'Buy a fresh empty transporter with the same orders at the first stop'}">
             <span>Clone transporter</span>
@@ -1203,6 +1215,8 @@ export class AppController {
             <span>Assign Delivery Route</span>
             <span class="action-cost">${v.kind==='barge'?'Choose ordered wharves':'Pick Origin → Dest'}</span>
           </button>
+          ${this.sellConfirmId===v.id?'<button class="action-btn" data-vctx="cancel-sell">Cancel sale</button>':''}
+          <button class="action-btn sell-vehicle" data-vctx="sell" ${details.sale.reason?'disabled':''} title="${details.sale.reason??'Sell empty transporter for half the original purchase price'}"><span>${this.sellConfirmId===v.id?'Confirm sale?':'Sell transporter'}</span><span class="action-cost">${details.sale.reason??'+$'+details.sale.proceeds}</span></button>
         </div>
       </div>
     `;
@@ -1210,7 +1224,26 @@ export class AppController {
     this.menuEl.querySelector('.tile-menu')?.scrollTo(0, previousScroll);
     this.menuEl.querySelector('[data-vctx="close"]')?.addEventListener('click', () => {
       this.selectedVehicleId = null;
+      this.sellConfirmId=null;
       this.clearMenu();
+    });
+    this.menuEl.querySelector('[data-vctx="pause"]')?.addEventListener('click',()=>{
+      this.sellConfirmId=null;
+      const paused=!v.paused,result=this.sim.setVehiclePaused(v.id,paused);
+      this.showToast(result.ok?(paused?'Transporter paused (upkeep continues)':'Transporter resumed'):result.reason??'Could not change pause state');
+      this.refreshUI();
+    });
+    this.menuEl.querySelector('[data-vctx="cancel-sell"]')?.addEventListener('click',()=>{this.sellConfirmId=null;this.renderVehicleMenu(v);});
+    this.menuEl.querySelector('[data-vctx="sell"]')?.addEventListener('click',()=>{
+      // A second, explicit click protects against selling by accidental tap.
+      if(!this.sellConfirmId||this.sellConfirmId!==v.id){
+        this.sellConfirmId=v.id;this.menuSignature='';this.renderVehicleMenu(v);return;
+      }
+      const result=this.sim.sellVehicle(v.id);
+      this.sellConfirmId=null;
+      if(result.ok){this.selectedVehicleId=null;this.clearMenu();this.showToast(`Sold ${v.name} for $${result.proceeds}`);}
+      else this.showToast(result.reason??'Could not sell transporter');
+      this.refreshUI();
     });
     this.menuEl.querySelector('[data-vctx="economics"]')?.addEventListener('click',()=>{this.keysPressed.clear();this.economics.show(v.id);});
     this.menuEl.querySelector('[data-vctx="clone"]')?.addEventListener('click',()=>{
@@ -1406,7 +1439,7 @@ export class AppController {
       el.setAttribute('aria-pressed', String(selected));
       const pill = el.querySelector('.cargo-pill')!;
       const cargo=v.cargoKind??v.order?.cargo;
-      const label = `${v.state === 'blocked' ? 'Blocked · ' : ''}${v.kind==='barge'?v.cargoAmount+'/60 mixed cargo':cargo ? v.cargoAmount+'/'+this.sim.getCargoCapacity(v.kind,cargo).units+' '+cargoWeightLabel(cargo) : 'Idle'} • $${Math.round(v.totalEarned)}`;
+      const label = `${v.paused?'Paused · ':v.state === 'blocked' ? 'Blocked · ' : ''}${v.kind==='barge'?v.cargoAmount+'/60 mixed cargo':cargo ? v.cargoAmount+'/'+this.sim.getCargoCapacity(v.kind,cargo).units+' '+cargoWeightLabel(cargo) : 'Idle'} • $${Math.round(v.totalEarned)}`;
       if (pill.textContent !== label) pill.textContent = label;
     });
   }

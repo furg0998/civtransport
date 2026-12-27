@@ -90,11 +90,14 @@ export class EconomicsDialog {
     }).join('');
     const actual=companyFinancials(this.sim.state),vehicle=this.sim.state.vehicles.find(v=>v.id===this.selectedId);
     const vf=vehicle?operatingTotals(vehicle):null;
+    const retired=Object.values(this.sim.state.retiredVehicles).sort((a,b)=>b.soldAt-a.soldAt);
+    const soldRows=retired.slice(0,20).map(v=>{const f=operatingTotals(v);return `<tr><th>${v.name}</th><td>${money(v.saleProceeds)}</td><td>${money(f.revenue)}</td><td>${money(f.assessed)}</td><td>${money(f.profit)}</td></tr>`;}).join('');
     this.el.querySelector('[data-econ-results]')!.innerHTML=`
       <div class="econ-actual"><h3>Company ledger (actual)</h3>
         <div class="econ-metrics">${metric("💰","Revenue",money(actual.revenue))}${metric("−","Assessed costs",money(actual.assessed))}${metric("✓","Paid",money(actual.paid))}${metric("!","Unpaid",money(actual.unpaid))}${metric("↗","Operating profit",money(actual.profit))}</div>
-        <div class="econ-metrics">${metric("🐴","Purchases",money(actual.vehiclePurchases))}${metric("🛣","Infrastructure",money(actual.infrastructure))}${metric("⚗","Research",money(actual.research))}${metric("⇄","Net cash change",money(actual.netCashChange))}</div>
+        <div class="econ-metrics">${metric("🐴","Purchases",money(actual.vehiclePurchases))}${metric("↗","Vehicle sales",money(actual.vehicleSales))}${metric("🛣","Infrastructure",money(actual.infrastructure))}${metric("⚗","Research",money(actual.research))}${metric("⇄","Net cash change",money(actual.netCashChange))}</div>
         ${vf?`<div><strong>Selected</strong> <span class="econ-metrics">${metric("💰","Credited earnings",money(vf.revenue))}${metric("−","Costs",money(vf.assessed))}${metric("↗","Profit",money(vf.profit))}${metric("🐴","Purchase",money(vf.purchase))}</span></div>`:''}
+        ${soldRows?`<details class="econ-note"><summary>Sold transporters (${retired.length})</summary><p>Most recent 20 · final delivery credits still accrue to their historical accounts.</p><div class="econ-table-wrap"><table><thead><tr><th>Name</th><th>Sale</th><th>Credited</th><th>Costs</th><th>Profit</th></tr></thead><tbody>${soldRows}</tbody></table></div></details>`:''}
         <button class="hud-btn" data-econ-refresh>↻ Refresh</button></div>
       <details class="econ-note"><summary>Estimate assumptions</summary>Rested start, empty return. Supply estimates use steady production and partial loads/waiting; actual stock varies. Ongoing profit uses cumulative costs, payback covers transporter purchase only (not roads). Excludes traffic, city bonuses and stations. Uniform terrain; mountain assumes a legal pass. ${surface==='cobble'&&!this.sim.hasPlayerTech('cobblestone_roads')?'Cobblestone is hypothetical until researched.':''}</details>
       <h3>Water network comparison · ${current}</h3>

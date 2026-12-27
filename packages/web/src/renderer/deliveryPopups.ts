@@ -10,7 +10,7 @@ export interface CreditLabel extends Point2D { text:string; alpha:number }
 /** Pure presentation: a single company payment, then the already-booked shares
  * fly to current transporter positions. The animation never changes the ledger. */
 export function deliveryCreditLabels(age:number,amount:number,credits:readonly DeliveryCredit[],
-  finalId:string,source:Point2D,targets:ReadonlyMap<string,Point2D>,zoom:number):CreditLabel[] {
+  finalId:string,source:Point2D,targets:ReadonlyMap<string,Point2D>,zoom:number,soldIds:ReadonlySet<string>=new Set()):CreditLabel[] {
   const active=credits.filter(c=>c.amount>0);
   const split=active.some(c=>c.vehicleId!==finalId);
   if(!split){
@@ -26,6 +26,6 @@ export function deliveryCreditLabels(age:number,amount:number,credits:readonly D
     const target=targets.get(credit.vehicleId)??source;
     const arc=Math.sin(Math.PI*t)*(12+Math.min(i,4)*5)/zoom;
     return {x:source.x+(target.x-source.x)*ease,y:source.y+(target.y-source.y)*ease-arc-after*16/zoom,
-      text:'$'+credit.amount,alpha:Math.max(0,alpha)};
+      text:'$'+credit.amount+(soldIds.has(credit.vehicleId)?' · sold':''),alpha:Math.max(0,alpha)};
   });
 }
