@@ -370,7 +370,7 @@ export class WorldCanvasRenderer {
         this.tileArt.samplePose(ta,tb,dir,v.edgeProgress,this.sim.state.tiles,v.facingDir);
       const loaded=v.cargoAmount>0;
       const pixelDrawn=!!pos&&this.transportArt.draw(ctx,{kind:v.kind,position:pos,direction:facing,
-        loaded,phase:transportMovementPhase(v),selected});
+        loaded,phase:transportMovementPhase(v),selected,moving:!v.paused&&!!v.nextPos&&v.actualSpeed>0});
       if(pixelDrawn){
         this.tileArt.stats.pixelTransporters++;
         this.tileArt.stats.pixelTransportersByKind[v.kind]++;

@@ -710,7 +710,7 @@ body,
 
 /* Native fleet catalogue: comparable sprites at identical pixel magnification. */
 .sv-native-grid {
-  grid-template-columns: repeat(5, minmax(180px, 1fr));
+  grid-template-columns: repeat(6, minmax(160px, 1fr));
   align-content: start;
 }
 .sv-native-grid .sv-col-summary { min-height: 42px; }

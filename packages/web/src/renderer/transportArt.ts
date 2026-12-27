@@ -2,6 +2,7 @@ import { type Vehicle, type VehicleKind } from '@civtransport/sim';
 import catalog from '../../../../artwork/00b/transport_manifest.json';
 import type { Point2D } from './geometry.js';
 import type { VehicleHitBounds } from './sprites.js';
+import { bargeFrame, bargePixelBounds, wakeFrame, getWaterwayAtlas } from './waterwayAtlas.js';
 
 type Rect = [number,number,number,number];
 interface DirectionFrames { empty: Rect[]; loaded: Rect[] }
@@ -18,6 +19,7 @@ export const TRANSPORT_WORLD_SCALE=1.5;
 export type TransportAssetState='loading'|'ready'|'legacy'|'error';
 
 export function transportFrameRect(kind:VehicleKind,direction:number,loaded:boolean,phase:number):Rect {
+  if(kind==='barge')return bargeFrame(direction,loaded);
   const directionFrames=data.kinds[kind].directions[mod(Math.trunc(direction),6)];
   return (loaded?directionFrames.loaded:directionFrames.empty)[mod(Math.trunc(phase),data.phaseCount)];
 }
@@ -38,7 +40,7 @@ export function transportPreviewPhase(kind:VehicleKind,timeSec:number,moving:boo
 
 /** Conservative union over frame/direction/load silhouettes, in scaled world pixels. */
 export function transportHitBounds(kind:VehicleKind):VehicleHitBounds {
-  if(kind==='barge')return {halfW:16,top:13,bottom:8};
+  if(kind==='barge')return bargePixelBounds;
   const [left,top,right,bottom]=data.kinds[kind].bounds;
   return {halfW:Math.max(-left,right)*TRANSPORT_WORLD_SCALE,top:Math.max(0,-top)*TRANSPORT_WORLD_SCALE,bottom:Math.max(0,bottom)*TRANSPORT_WORLD_SCALE};
 }
@@ -52,7 +54,7 @@ export function transportDestinationRect(position:Point2D,magnification=1):Rect 
 
 export interface PixelTransportOptions {
   kind:VehicleKind; position:Point2D; direction:number; loaded:boolean; phase:number;
-  selected?:boolean; scale?:number;
+  selected?:boolean; scale?:number; moving?:boolean;
 }
 
 export class TransportAtlas {
@@ -69,9 +71,15 @@ export class TransportAtlas {
   public draw(ctx:CanvasRenderingContext2D,opts:PixelTransportOptions):boolean {
     const {kind,position:p,direction,loaded,phase,selected=false,scale=1}=opts;
     if(kind==='barge'){
+      const atlas=getWaterwayAtlas();
+      if(atlas.ready){
+        if(selected){ctx.save();ctx.strokeStyle='#ffdf6b';ctx.lineWidth=1;ctx.beginPath();ctx.ellipse(p.x,p.y,18*scale,12*scale,0,0,Math.PI*2);ctx.stroke();ctx.restore();}
+        if(opts.moving)atlas.draw(ctx,wakeFrame(direction,phase),p,scale);
+        return atlas.draw(ctx,bargeFrame(direction,loaded),p,scale);
+      }
       ctx.save();ctx.translate(Math.round(p.x),Math.round(p.y));ctx.scale(scale,scale);ctx.rotate(-direction*Math.PI/3);
       if(selected){ctx.strokeStyle='#ffdf6b';ctx.beginPath();ctx.ellipse(0,0,18,9,0,0,Math.PI*2);ctx.stroke();}
-      if(phase){ctx.fillStyle='#b2e1df';ctx.fillRect(-18-phase,-4,6,1);ctx.fillRect(-18-phase,3,6,1);}
+      if(opts.moving){ctx.fillStyle='#b2e1df';ctx.fillRect(-18-phase,-4,6,1);ctx.fillRect(-18-phase,3,6,1);}
       ctx.fillStyle='#352d25';ctx.fillRect(-12,-5,23,10);ctx.fillRect(-15,-3,29,6);
       ctx.fillStyle='#9c673b';ctx.fillRect(-11,-4,21,8);ctx.fillRect(-13,-2,26,4);
       ctx.fillStyle='#d2a46a';ctx.fillRect(-10,-2,19,4);

@@ -1,5 +1,6 @@
 import { listEdges, SIM_CONFIG, WHARF_CARGOS, type HexTile, type ResourceKind } from '@civtransport/sim';
-import { hexCorners, hexEdgeMidpoint, hexToWorld } from './geometry.js';
+import { hexCorners, hexEdgeMidpoint, hexToWorld, HEX_Y_SCALE } from './geometry.js';
+import { getWaterwayAtlas, wharfFrame, wharfCargoFrame } from './waterwayAtlas.js';
 
 /** Small palette, stepped highlights and exact canonical ports. Static layer is cached with terrain. */
 export function drawWaterGeometry(ctx:CanvasRenderingContext2D,tile:HexTile) {
@@ -79,26 +80,33 @@ function drawCargoPile(ctx:CanvasRenderingContext2D,cargo:ResourceKind,x:number,
   }
 }
 
-/** Original compact wooden dock, with planks facing the actual water edge. */
+/** Native projected dock and dynamic cargo; retain procedural fallback while loading. */
 export function drawWharf(ctx:CanvasRenderingContext2D,tile:HexTile) {
   if(tile.building!=='wharf'||tile.dockEdge===undefined)return;
   const p=hexToWorld(tile.q,tile.r,tile.elevation);
   const e=hexEdgeMidpoint(p.x,p.y,tile.dockEdge);
   const dx=e.x-p.x,dy=e.y-p.y,n=Math.hypot(dx,dy);
-  ctx.save();ctx.translate(p.x,p.y);ctx.rotate(Math.atan2(dy,dx));
-  // Storage yard sits on the landward side of the timber deck.
-  ctx.fillStyle='#806b50';ctx.fillRect(-22,-13,24,26);
-  ctx.fillStyle='#a9946a';ctx.fillRect(-21,-12,22,24);
-  ctx.fillStyle='#9b845e';for(let i=-20;i<0;i+=6)ctx.fillRect(i,-12,1,24);
-  ctx.fillStyle='#513b29';ctx.fillRect(5,-6,n+5,12);ctx.fillStyle='#c99353';ctx.fillRect(7,-4,n+1,8);
-  ctx.fillStyle='#83552e';for(let i=8;i<n+6;i+=4)ctx.fillRect(i,-4,1,8);
-  ctx.fillStyle='#432d20';ctx.fillRect(n+3,-6,3,3);ctx.fillRect(n+3,3,3,3);
-  ctx.restore();
+  const atlas=getWaterwayAtlas();
+  if(!atlas.draw(ctx,wharfFrame(tile.dockEdge),p)){
+    ctx.save();ctx.translate(p.x,p.y);ctx.rotate(Math.atan2(dy,dx));
+    // Storage yard sits on the landward side of the timber deck.
+    ctx.fillStyle='#806b50';ctx.fillRect(-22,-13,24,26);
+    ctx.fillStyle='#a9946a';ctx.fillRect(-21,-12,22,24);
+    ctx.fillStyle='#9b845e';for(let i=-20;i<0;i+=6)ctx.fillRect(i,-12,1,24);
+    ctx.fillStyle='#513b29';ctx.fillRect(5,-6,n+5,12);ctx.fillStyle='#c99353';ctx.fillRect(7,-4,n+1,8);
+    ctx.fillStyle='#83552e';for(let i=8;i<n+6;i+=4)ctx.fillRect(i,-4,1,8);
+    ctx.fillStyle='#432d20';ctx.fillRect(n+3,-6,3,3);ctx.fillRect(n+3,3,3,3);
+    ctx.restore();
+  }
+  // The authored sprite uses a foreshortened ground plane, not a rotated screen rect.
+  const angle=-tile.dockEdge*Math.PI/3,cs=Math.cos(angle),sn=Math.sin(angle);
   const ux=dx/n,uy=dy/n;
   const positions=wharfCargoPiles(tile.stockpile).map((cargo,i)=>{
     // A compact 3 by 4 yard; painter sort keeps the near piles in front.
-    const a=-17+(i%3)*7,b=-9+Math.floor(i/3)*6;
-    return {cargo,x:Math.round(p.x+a*ux-b*uy),y:Math.round(p.y+a*uy+b*ux)};
+    const a=-18+(i%3)*8,b=-9+Math.floor(i/3)*6;
+    const x=atlas.ready?p.x+a*cs-b*sn:p.x+a*ux-b*uy;
+    const y=atlas.ready?p.y+HEX_Y_SCALE*(a*sn+b*cs):p.y+a*uy+b*ux;
+    return {cargo,x:Math.round(x),y:Math.round(y)};
   }).sort((a,b)=>a.y-b.y||a.x-b.x);
-  for(const pile of positions)drawCargoPile(ctx,pile.cargo,pile.x,pile.y);
+  for(const pile of positions)if(!atlas.draw(ctx,wharfCargoFrame(pile.cargo),pile))drawCargoPile(ctx,pile.cargo,pile.x,pile.y);
 }
