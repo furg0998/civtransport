@@ -1,0 +1,90 @@
+{
+  "seed": 42,
+  "viewport": [
+    1440,
+    900
+  ],
+  "dpr": 1,
+  "backend": "production renderer + native Canvas2D (not browser)",
+  "initial": [
+    {
+      "name": "01-start-normal",
+      "zoom": 1.3,
+      "known": 91,
+      "cache": "off",
+      "hash": "27c39443e7a68c647cc69f9b6349ed178fbe44ef164c920ffb3723e5579a7ebe"
+    },
+    {
+      "name": "02-start-overview",
+      "zoom": 0.62,
+      "known": 91,
+      "cache": "rebuild",
+      "hash": "193dab57eab079af33fad1e594976a564233b807718e572052723f645d4282c6"
+    }
+  ],
+  "invariant": {
+    "hidden": "6,0",
+    "stableHash": "193dab57eab079af33fad1e594976a564233b807718e572052723f645d4282c6",
+    "mutatedHash": "193dab57eab079af33fad1e594976a564233b807718e572052723f645d4282c6",
+    "hiddenPick": null,
+    "hiddenFleetPick": null
+  },
+  "reveal": {
+    "previous": 91,
+    "added": [
+      "5,1",
+      "6,-1",
+      "6,0",
+      "6,1",
+      "7,-1",
+      "7,0"
+    ],
+    "count": 97,
+    "cacheAfterReveal": "rebuild",
+    "cacheSubsequent": "hit",
+    "revealedPick": {
+      "q": 6,
+      "r": 0
+    }
+  },
+  "images": [
+    {
+      "name": "03-revealed-overview",
+      "zoom": 0.62,
+      "known": 97,
+      "cache": "rebuild",
+      "hash": "030a021cafaee3887360675ba04d81c806384c032f8558491cf4768f46c3d1c1"
+    },
+    {
+      "name": "04-revealed-normal",
+      "zoom": 1.3,
+      "known": 97,
+      "cache": "off",
+      "hash": "818fc16832c03599ab952524af3348e9c8a7209aff09386907e3423af43da0ee"
+    }
+  ],
+  "benchmarks": [
+    {
+      "fullReveal": false,
+      "tiles": 721,
+      "known": 91,
+      "active": 25,
+      "frames": 303,
+      "simulationSeconds": 10.225000000000078,
+      "meanMs": 8.191810884488472,
+      "p95Ms": 11.01281199999994,
+      "cacheHits": 303
+    },
+    {
+      "fullReveal": true,
+      "tiles": 721,
+      "known": 721,
+      "active": 25,
+      "frames": 303,
+      "simulationSeconds": 10.225000000000078,
+      "meanMs": 6.565809168316684,
+      "p95Ms": 24.33243500000026,
+      "cacheHits": 303
+    }
+  ]
+}

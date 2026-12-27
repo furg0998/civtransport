@@ -47,7 +47,7 @@ with sync_playwright() as p:
     pt = focus(page, 6, 0, False)
     page.mouse.move(pt['x'], pt['y'])
     page.wait_for_timeout(100)
-    assert 'Unexplored territory' in page.locator('.tooltip').inner_text() if page.locator('.tooltip').count() else page.get_by_text('Unexplored territory').is_visible()
+    assert 'Unexplored territory' in page.locator('#hex-tooltip').inner_text()
     page.mouse.click(pt['x'], pt['y'])
     assert page.locator('.tile-menu').count() == 0
     pt = focus(page, 5, 0, True)

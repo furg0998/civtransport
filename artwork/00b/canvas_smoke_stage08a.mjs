@@ -95,6 +95,9 @@ try {
       const t=performance.now(),dt=Math.min(.1,(t-previous)/1000);previous=t;
       s.step(dt);render.render((t-start)/1000,dt,overlay);
       samples.push(performance.now()-t);if(render.stats.art.terrainCache==='hit')hit++;frames++;
+      // Pace to the target 30 FPS rather than saturating the native allocator.
+      // Measured frame cost excludes the wait, both scenarios have comparable sim time.
+      await new Promise(resolve=>setTimeout(resolve,Math.max(0,1000/30-(performance.now()-t))));
     }
     samples.sort((a,b)=>a-b);
     const result={fullReveal:full,tiles:s.state.tiles.size,known:Object.keys(s.state.discovered).length,active:s.state.vehicles.length,frames,simulationSeconds:s.state.elapsedSeconds,
