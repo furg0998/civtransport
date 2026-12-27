@@ -47,7 +47,7 @@ async def main():
                     content_type=mimetypes.guess_type(f)[0] or 'application/octet-stream',
                     body=f.read_bytes() if f.is_file() else b'')
             await page.route('http://civ.test/**',asset)
-            await page.goto('http://civ.test/?debug=1',wait_until='networkidle')
+            await page.goto('http://civ.test/?debug=1&discovery=all',wait_until='networkidle')
             await page.wait_for_function("__civ?.renderer?.stats?.art?.assetState==='ready' && __civ.renderer.stats.art.transportState==='ready'")
             v=await page.evaluate(SETUP)
             await page.screenshot(path=str(OUT/('touch-before.png' if touch else 'mouse-before.png')))

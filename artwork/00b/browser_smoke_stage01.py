@@ -78,7 +78,7 @@ async def run():
         await page.route('http://civ.test/**',asset)
         logs={}
         for mode,suffix,expected in [('native','','ready'),('fallback','&art=legacy','legacy')]:
-            await page.goto('http://civ.test/?debug=1'+suffix,wait_until='networkidle')
+            await page.goto('http://civ.test/?debug=1&discovery=all'+suffix,wait_until='networkidle')
             await page.wait_for_function(f"__civ?.renderer?.stats?.art?.assetState==='{expected}'")
             if mode=='native': await page.wait_for_function("__civ.renderer.stats.art.transportState==='ready' && __civ.renderer.stats.art.buildingState==='ready'")
             data=await page.evaluate(SETUP)

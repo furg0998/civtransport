@@ -5,6 +5,7 @@ const signed=(n:number)=>n>0?'+'+n:String(n);
 /** Selected wharf: actual previous-month transfer counts, not estimated rate.
  * Current-month counters are always visible for immediate feedback. */
 export function wharfDetailsHtml(sim:GameSimulation,coord:HexCoord):string {
+  if(!sim.isDiscovered(coord))return '';
   const f=wharfThroughput(sim.state,coord);if(!f)return '';
   const period=f.last??f.current;
   const label=f.last?'Last month':'This month so far';

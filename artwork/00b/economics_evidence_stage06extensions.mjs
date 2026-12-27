@@ -25,7 +25,7 @@ const haul=(s,kind,origin,destination,cargo,repeat=false)=>{
 };
 const until=(s,fn,seconds=200)=>{for(let i=0;i<seconds/.025;i++){if(fn())return;s.step(.025);}assert(fn(),'fixture timed out');};
 const economy=(options={})=>{
- const s=new GameSimulation(42,undefined,options);
+ const s=new GameSimulation(42,undefined,{discovery:'all',...options});
  route(s,farmRoute);route(s,woodRoute);route(s,stoneRoute);
  haul(s,'donkey',farm,capital,'food',true);haul(s,'donkey',wood,capital,'wood',true);
  s.simulateMonths(12);haul(s,'donkey',stone,capital,'stone',true);s.simulateMonths(108);
@@ -33,12 +33,12 @@ const economy=(options={})=>{
 };
 // Scenario C matches original starting city and route, preserves historical comparator.
 const unitEconomics=options=>kinds.filter(k=>k!=='ox_cart').map(kind=>{
- const s=new GameSimulation(42,undefined,options);route(s,farmRoute);
+ const s=new GameSimulation(42,undefined,{discovery:'all',...options});route(s,farmRoute);
  const b=s.buyVehicle(kind,capital);assert(b.ok);assert(s.assignOrder(b.vehicle.id,{origin:farm,destination:capital,cargo:'food',repeat:true}).ok);
  s.simulateMonths(24);const v=b.vehicle,f=operatingTotals(v);return {kind,trips:v.tripsCompleted,units:s.state.metrics.totalUnitsDelivered.food,...f,afterPurchase:f.profit-f.purchase};
 });
 // Real partial staging with known original cargo. Use isolated real map station not next to a city.
-const relay=new GameSimulation(42,undefined,{operatingCosts:{donkey:{perHex:.7,perSecond:.01}}});relay.state.playerMoney=10000;
+const relay=new GameSimulation(42,undefined,{discovery:'all',operatingCosts:{donkey:{perHex:.7,perSecond:.01}}});relay.state.playerMoney=10000;
 route(relay,farmRoute);const station={q:-3,r:2};assert(relay.connectHexes(farm,station).ok);assert(relay.buildStation(station).ok);
 relay.getTile(station).stockpile.food=77;
 const feeder=haul(relay,'donkey',farm,station,'food');
@@ -51,13 +51,13 @@ const retry={vehicle:structuredClone(feeder.cargoLots),station:structuredClone(r
 const collector=haul(relay,'donkey',station,capital,'food');until(relay,()=>collector.cargoAmount>0);
 const reload=structuredClone(collector.cargoLots);until(relay,()=>collector.state==='idle');
 const relayEvidence={pickup,partial,retry,reload,deliveries:relay.state.cargoHistory,feeder:operatingTotals(feeder),collector:operatingTotals(collector),company:companyFinancials(relay.state)};
-const known=new GameSimulation(42,undefined,{operatingCosts:{donkey:{perHex:.7,perSecond:.01}}});known.state.playerMoney=10000;
+const known=new GameSimulation(42,undefined,{discovery:'all',operatingCosts:{donkey:{perHex:.7,perSecond:.01}}});known.state.playerMoney=10000;
 route(known,farmRoute);assert(known.connectHexes(farm,station).ok);assert(known.buildStation(station).ok);
 const f=haul(known,'donkey',farm,station,'food');until(known,()=>f.cargoAmount>0);const knownPickup=structuredClone(f.cargoLots);
 until(known,()=>f.state==='idle');const knownStage=structuredClone(known.state.stationCargoLots[hexKey(station)]);known.step(24);
 const c=haul(known,'donkey',station,capital,'food');until(known,()=>c.cargoAmount>0);const knownReload=structuredClone(c.cargoLots);
 until(known,()=>c.state==='idle');const knownRelay={pickup:knownPickup,staged:knownStage,reloaded:knownReload,delivery:known.state.cargoHistory[0],company:companyFinancials(known.state),feeder:operatingTotals(f),collector:operatingTotals(c)};
-const shortCash=new GameSimulation(42);const v=shortCash.buyVehicle('donkey',capital).vehicle;assert(v);shortCash.state.playerMoney=.2;shortCash.step(12);
+const shortCash=new GameSimulation(42,undefined,{discovery:'all'});const v=shortCash.buyVehicle('donkey',capital).vehicle;assert(v);shortCash.state.playerMoney=.2;shortCash.step(12);
 const cashShortage={cash:shortCash.state.playerMoney,upkeep:v.operating.upkeep,company:companyFinancials(shortCash.state)};
 const estimates=cargos.flatMap(cargo=>kinds.flatMap(kind=>['plains','hills'].flatMap(terrain=>[2,10,25].map(distance=>({
  cargo,kind,terrain,distance,result:estimateRoundTrip({kind,cargo,terrain,distance,surface:'cobble',techs:[]})})))));

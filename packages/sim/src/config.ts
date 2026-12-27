@@ -10,6 +10,7 @@ import type {
 } from './types.js';
 
 export const SIM_CONFIG = {
+  INITIAL_DISCOVERY_RADIUS: 5,
   // ─── Pacing ────────────────────────────────────────────────────────
   SECONDS_PER_MONTH: 12,
   MONTHS_PER_YEAR: 12,

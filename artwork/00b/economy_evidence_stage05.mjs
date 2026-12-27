@@ -45,7 +45,7 @@ function tracker(s){
     if(s.state.monthIndex%C.MONTHS_PER_YEAR===0)annual.push(summary(s));
   },result(){return {annual,projects,settlements,deliveryCount:deliveries.length,firstDeliveries:deliveries.slice(0,8),lastDeliveries:deliveries.slice(-8)}}};
 }
-const base=new GameSimulation(42),help=new GameSimulation(42),bt=tracker(base),ht=tracker(help);
+const base=new GameSimulation(42,undefined,{discovery:'all'}),help=new GameSimulation(42,undefined,{discovery:'all'}),bt=tracker(base),ht=tracker(help);
 const farm={q:-3,r:1},wood={q:-1,r:-3},stone={q:3,r:-2};
 route(help,[capital,{q:-1,r:0},{q:-2,r:1},farm]);
 route(help,[capital,{q:0,r:-1},{q:0,r:-2},{q:-1,r:-2},wood]);

@@ -79,8 +79,10 @@ export function findRoadRoute(
   origin: HexCoord,
   destination: HexCoord,
   vehicleKind: VehicleKind,
-  playerTechs: PlayerTechId[]
+  playerTechs: PlayerTechId[],
+  known: (coord: HexCoord) => boolean = () => true
 ): RouteResult | null {
+  if (!known(origin) || !known(destination)) return null;
   if (hexEquals(origin, destination)) {
     const tile = tiles.get(hexKey(origin));
     if (!tile || !canVehicleEnterTile(tile, vehicleKind)) return null;
@@ -134,7 +136,7 @@ export function findRoadRoute(
       const nextCoord = hexNeighbor(currentTile, dir);
       const nextKey = hexKey(nextCoord);
       const nextTile = tiles.get(nextKey);
-      if (!nextTile) continue;
+      if (!nextTile || !known(nextCoord)) continue;
       if (!hasEdge(nextTile.roadMask, oppositeDir(dir))) continue;
       if (!canVehicleEnterTile(nextTile, vehicleKind)) continue;
       if(currentTile.water?.kind==='river'&&nextTile.water?.kind==='river')continue;

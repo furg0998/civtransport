@@ -64,7 +64,7 @@ export interface RoadRoutePreview extends ActionResult {
   tiles: Map<string, HexTile>;
 }
 
-export interface SimulationOptions extends WorldOptions { neutralWeights?: boolean; legacyPayout?: boolean; operatingCosts?: OperatingRateOverrides }
+export interface SimulationOptions extends WorldOptions { neutralWeights?: boolean; legacyPayout?: boolean; operatingCosts?: OperatingRateOverrides; /** Explicit test/debug fixture only. */ discovery?: 'all' }
 
 export class GameSimulation {
   public state: SimState;
@@ -77,10 +77,12 @@ export class GameSimulation {
 
   constructor(seed = 42, radius = DEFAULT_MAP_RADIUS, public readonly options: SimulationOptions = {}) {
     const world = generateWorld(seed, radius, options);
-    this.waterRouter=new WaterRouter(world.tiles);
+    this.waterRouter=new WaterRouter(world.tiles, this.isDiscovered);
     this.state = {
       seed,
       radius,
+      discovered: {},
+      discoveryRevision: 0,
       elapsedSeconds: 0,
       monthIndex: 0,
       year: 1,
@@ -113,6 +115,88 @@ export class GameSimulation {
       cargoHistory: [],
       nextCargoLotId: 1,
     };
+    this.revealFromObservation(world.cities[0].center, options.discovery==='all'?radius*2:SIM_CONFIG.INITIAL_DISCOVERY_RADIUS);
+  }
+
+  /** Knowledge is a simulation rule, not only a rendering effect. Full reveal
+   * is an explicit QA option, including tiles replaced by deterministic fixtures. */
+  public readonly isDiscovered = (coord: HexCoord): boolean => {
+    const key = hexKey(coord);
+    return this.state.tiles.has(key) && (this.options.discovery === 'all' || this.state.discovered[key] === true);
+  };
+
+  /** Called by simulation observation (future civilisation units), never UI.
+   * Radius zero is one tile. Returns only newly observed tiles in stable order. */
+  public revealFromObservation(center: HexCoord, radius = 1): string[] {
+    if (!this.getTile(center) || !Number.isInteger(radius) || radius < 0) return [];
+    const added: string[] = [];
+    for (const [key,tile] of this.state.tiles) {
+      if (!this.state.discovered[key] && hexDistance(center,tile) <= radius) {
+        this.state.discovered[key] = true;
+        added.push(key);
+      }
+    }
+    if (added.length) {
+      this.state.discoveryRevision++;
+      this.waterRouter.invalidate();
+      this.repathBlockedVehicles();
+    }
+    return added;
+  }
+
+  public get knownCities(): City[] {
+    return this.state.cities.filter(c => this.isDiscovered(c.center));
+  }
+  public isVehicleDiscovered(v: Vehicle): boolean {
+    return this.isDiscovered(v.pos) && (!v.nextPos || this.isDiscovered(v.nextPos));
+  }
+  public get knownVehicles(): Vehicle[] {
+    return this.state.vehicles.filter(v=>this.isVehicleDiscovered(v));
+  }
+
+  /** Project only discovered edges for presentation. Never expose a hidden
+   * neighbour's connection, elevation, water direction or city identity. */
+  public getKnownTile(coord: HexCoord): HexTile | undefined {
+    if (!this.isDiscovered(coord)) return undefined;
+    return this.projectKnownTile(this.getTile(coord)!);
+  }
+
+  private projectKnownTile(tile:HexTile):HexTile {
+    if (this.options.discovery==='all') return tile;
+    let mask=0;
+    for (let d=0;d<6;d++) if(this.isDiscovered(hexNeighbor(tile,d)))mask|=1<<d;
+    const roadMask=tile.roadMask&mask;
+    const water=tile.water?{...tile.water,mask:tile.water.mask&mask,
+      downstream:tile.water.downstream!==undefined&&(mask&(1<<tile.water.downstream))?tile.water.downstream:undefined}:undefined;
+    const city=this.getCityById(tile.cityId);
+    if(roadMask===tile.roadMask&&water?.mask===tile.water?.mask&&water?.downstream===tile.water?.downstream&&
+      (!city||this.isDiscovered(city.center))&&(tile.dockEdge===undefined||!!(mask&(1<<tile.dockEdge))))return tile;
+    return {...tile,roadMask,water,cityId:city&&this.isDiscovered(city.center)?tile.cityId:null,
+      roadSurface:tile.roadMask&&!roadMask?'none':tile.roadSurface,
+      roadOwner:tile.roadMask&&!roadMask?'none':tile.roadOwner,
+      dockEdge:tile.dockEdge!==undefined&&(mask&(1<<tile.dockEdge))?tile.dockEdge:undefined};
+  }
+  public getKnownCityAt(coord: HexCoord): City | undefined {
+    if(!this.isDiscovered(coord))return undefined;
+    const tile=this.getTile(coord)!;
+    if(tile.building==='wharf')return undefined;
+    const city=this.getCityById(tile.cityId);
+    if(city&&this.isDiscovered(city.center))return city;
+    if(tile.building==='station')for(const n of hexNeighbors(coord)){
+      if(!this.isDiscovered(n))continue;
+      const c=this.getCityById(this.getTile(n)?.cityId??null);
+      if(c&&this.isDiscovered(c.center))return c;
+    }
+    return undefined;
+  }
+  public getKnownTerritoryOwner(coord:HexCoord):City|null {
+    if(!this.isDiscovered(coord))return null;
+    let owner:City|null=null,best=Infinity;
+    for(const c of this.knownCities){
+      const d=hexDistance(coord,c.center);
+      if(d<=SIM_CONFIG.TERRITORY_RADIUS&&d<best){owner=c;best=d;}
+    }
+    return owner;
   }
 
   public getTile(coord: HexCoord): HexTile | undefined {
@@ -170,6 +254,11 @@ export class GameSimulation {
     to: HexCoord,
     requestedSurface?: BuildableRoadSurface
   ): ActionResult {
+    if(!this.isDiscovered(from)||!this.isDiscovered(to))return {ok:false,reason:'Undiscovered terrain'};
+    return this.checkCompleteRoadSegment(from,to,requestedSurface);
+  }
+
+  private checkCompleteRoadSegment(from:HexCoord,to:HexCoord,requestedSurface?:BuildableRoadSurface):ActionResult {
     const dir = directionBetween(from, to);
     if (dir === -1) return { ok: false, reason: 'Tiles are not adjacent' };
     const ta = this.getTile(from);
@@ -219,6 +308,7 @@ export class GameSimulation {
     to: HexCoord,
     requestedSurface?: BuildableRoadSurface
   ): number {
+    if(!this.isDiscovered(from)||!this.isDiscovered(to))return Infinity;
     const dir = directionBetween(from, to);
     if (dir === -1) return Infinity;
     const ta = this.getTile(from);
@@ -268,6 +358,7 @@ export class GameSimulation {
     freePublic = false,
     requestedSurface?: BuildableRoadSurface
   ): ActionResult {
+    if(!freePublic&&(!this.isDiscovered(from)||!this.isDiscovered(to)))return {ok:false,reason:'Undiscovered terrain'};
     const dir = directionBetween(from, to);
     if (dir === -1) return { ok: false, reason: 'Tiles are not adjacent' };
     const ta = this.getTile(from);
@@ -284,7 +375,7 @@ export class GameSimulation {
     }
 
     // Public construction waives payment, never terrain or access rules.
-    const check = this.canBuildRoadSegment(from, to, requestedSurface);
+    const check = this.checkCompleteRoadSegment(from, to, requestedSurface);
     if (!check.ok) return check;
 
     const cost = freePublic ? 0 : this.getRoadSegmentCost(from, to, requestedSurface);
@@ -340,6 +431,11 @@ export class GameSimulation {
   /** Simulate the entire chain on copies of touched tiles, in click order.
    * Reuse the single-edge rules, including accumulated mountain masks and costs. */
   public previewRoadRoute(path: readonly HexCoord[], surface?: BuildableRoadSurface): RoadRoutePreview {
+    const quote=this.planRoadRoute(path,surface);
+    return {...quote,tiles:new Map([...quote.tiles].map(([key,tile])=>[key,this.projectKnownTile(tile)]))};
+  }
+
+  private planRoadRoute(path: readonly HexCoord[], surface?: BuildableRoadSurface): RoadRoutePreview {
     const tiles = new Map<string, HexTile>();
     const copyTile = (coord: HexCoord): HexTile | undefined => {
       const key = hexKey(coord);
@@ -354,6 +450,7 @@ export class GameSimulation {
     const invalid = (reason: string): RoadRoutePreview => ({
       ok: false, valid: false, reason, cost: 0, tiles: new Map(),
     });
+    if (path.some(c=>!this.isDiscovered(c))) return invalid('Undiscovered terrain');
     if (!path.length || !copyTile(path[0])) return invalid('Select a start tile');
     let cost = 0;
     for (let i = 1; i < path.length; i++) {
@@ -378,7 +475,7 @@ export class GameSimulation {
    * expectedCost is the last quoted total accepted by the player. */
   public buildRoadRoute(path: readonly HexCoord[], surface: BuildableRoadSurface, expectedCost: number): ActionResult {
     if (path.length < 2) return { ok: false, reason: 'Select at least two adjacent hexes' };
-    const plan = this.previewRoadRoute(path, surface);
+    const plan = this.planRoadRoute(path, surface);
     if (!plan.ok) return { ok: false, reason: plan.reason, cost: plan.cost };
     if (plan.cost !== expectedCost) {
       return { ok: false, reason: 'Road cost changed — review the new total', cost: plan.cost };
@@ -405,6 +502,7 @@ export class GameSimulation {
   }
 
   public upgradeRoad(coord: HexCoord, targetSurface: 'dirt' | 'cobble'): ActionResult {
+    if(!this.isDiscovered(coord))return {ok:false,reason:'Undiscovered terrain'};
     const tile = this.getTile(coord);
     if (!tile || tile.roadMask === 0) {
       return { ok: false, reason: 'No road on this tile' };
@@ -447,13 +545,14 @@ export class GameSimulation {
   }
 
   public buildStation(coord: HexCoord): ActionResult {
+    if(!this.isDiscovered(coord))return {ok:false,reason:'Undiscovered terrain'};
     const tile = this.getTile(coord);
     if (!tile) return { ok: false, reason: 'Invalid tile' };
     if (tile.building !== 'none') {
       return { ok: false, reason: 'Tile already has a building' };
     }
     if (this.isReservedByCityProject(coord)) {
-      return { ok: false, reason: 'Tile is reserved by an active city construction project' };
+      return { ok: false, reason: this.knownCities.some(c=>c.activeProject&&hexEquals(c.activeProject.targetCoord,coord))?'Tile is reserved by an active city construction project':'Site unavailable' };
     }
     if (tile.terrain === 'river' || tile.terrain === 'mountain') {
       return { ok: false, reason: 'Cannot build station on river or snow mountain' };
@@ -475,17 +574,20 @@ export class GameSimulation {
 
   /** Wharf land and water endpoints are distinct; the dock never creates road bits. */
   public dockWater(coord:HexCoord):HexCoord|null {
+    if(!this.isDiscovered(coord))return null;
     const t=this.getTile(coord);
     if(t?.building!=='wharf'||t.dockEdge===undefined)return null;
     const node=hexNeighbor(coord,t.dockEdge);
-    return navigableWater(this.getTile(node))?node:null;
+    return this.isDiscovered(node)&&navigableWater(this.getTile(node))?node:null;
   }
   public wharfDockEdges(coord:HexCoord):number[] {
+    if(!this.isDiscovered(coord))return [];
     const t=this.getTile(coord);
     if(!t||t.terrain==='river'||t.terrain==='mountain')return [];
-    return [0,1,2,3,4,5].filter(d=>!(t.roadMask&(1<<d))&&navigableWater(this.getTile(hexNeighbor(coord,d))));
+    return [0,1,2,3,4,5].filter(d=>!(t.roadMask&(1<<d))&&this.isDiscovered(hexNeighbor(coord,d))&&navigableWater(this.getTile(hexNeighbor(coord,d))));
   }
   public previewWharf(coord:HexCoord,edge?:number):ActionResult {
+    if(!this.isDiscovered(coord))return {ok:false,reason:'Undiscovered terrain'};
     const t=this.getTile(coord),cost=SIM_CONFIG.WHARF_BUILD_COST;
     if(!t||t.building!=='none'||this.isReservedByCityProject(coord))return {ok:false,reason:'Occupied or reserved site',cost};
     const choices=this.wharfDockEdges(coord);
@@ -515,7 +617,8 @@ export class GameSimulation {
   /** Prepare a fresh empty vehicle without spending cash or mutating any state.
    * This lets cloning validate copied orders before committing the purchase. */
   private prepareVehiclePurchase(kind:VehicleKind,spawnCoord:HexCoord):ActionResult & {vehicle?:Vehicle} {
-    const tile = this.getTile(spawnCoord);
+    if(!this.isDiscovered(spawnCoord))return {ok:false,reason:'Undiscovered terrain'};
+    const tile = this.getKnownTile(spawnCoord);
     if (!tile) return { ok: false, reason: 'Invalid tile' };
     const dock=kind==='barge'?this.dockWater(spawnCoord):null;
     if(kind==='barge'&&!dock)return {ok:false,reason:'Barges must be purchased at a freshwater wharf'};
@@ -578,7 +681,7 @@ export class GameSimulation {
    * order before charging; broken orders or insufficient funds leave no clone. */
   public cloneVehicle(sourceId:string):ActionResult & {vehicle?:Vehicle} {
     const source=this.state.vehicles.find(v=>v.id===sourceId);
-    if(!source)return {ok:false,reason:'Transporter not found'};
+    if(!source||!this.isVehicleDiscovered(source))return {ok:false,reason:'Transporter not found'};
     const bargeOrder=source.kind==='barge'?source.bargeOrder:undefined;
     const roadOrder=source.kind!=='barge'?source.order:undefined;
     const spawn=bargeOrder?.stops[0]?.wharf??roadOrder?.origin;
@@ -596,7 +699,7 @@ export class GameSimulation {
    * or financial history. It is bypassable by other traffic while parked. */
   public setVehiclePaused(id:string,paused:boolean):ActionResult {
     const v=this.state.vehicles.find(x=>x.id===id);
-    if(!v)return {ok:false,reason:'Transporter not found'};
+    if(!v||!this.isVehicleDiscovered(v))return {ok:false,reason:'Transporter not found'};
     v.paused=paused;
     if(paused)v.actualSpeed=0;
     else if(v.state==='blocked'){
@@ -630,7 +733,7 @@ export class GameSimulation {
     if (!originCity || !hexEquals(originCity.center, origin)) return 'Mail must be collected from a City Hall';
     const dest = this.getTile(destination);
     const destCity = dest && dest.building !== 'station' && dest.building!=='wharf' ? this.getCityById(dest.cityId) : undefined;
-    if (!destCity) return 'Mail must be delivered to a city, not a station';
+    if (!destCity || !this.isDiscovered(destCity.center)) return 'Mail must be delivered to a city, not a station';
     if (originCity.id === destCity.id) return 'Mail must be delivered to a different city';
     return null;
   }
@@ -670,6 +773,7 @@ export class GameSimulation {
   }
 
   private applyRoadOrder(vehicle:Vehicle,order:VehicleOrder,checkMailStock=true):ActionResult {
+    if(!this.isVehicleDiscovered(vehicle)||![order.origin,order.destination,...(order.finalCity?[order.finalCity]:[])].every(this.isDiscovered))return {ok:false,reason:'Undiscovered terrain'};
     if(!validLoadingPolicy(order.loading))return {ok:false,reason:'Invalid loading threshold or timeout'};
     if (this.getCargoCapacity(vehicle.kind,order.cargo).units === 0) return {ok:false,reason:'This transporter cannot carry one unit of this cargo'};
     if (hexEquals(order.origin, order.destination)) {
@@ -690,14 +794,14 @@ export class GameSimulation {
        !(originTile.stockpile[order.cargo] > 0))) {
       return { ok: false, reason: `Origin tile does not produce or store ${CARGO_DEFS[order.cargo].label}` };
     }
-    const destCity = this.getCityAt(order.destination);
+    const destCity = this.getKnownCityAt(order.destination);
     const destTile = this.getTile(order.destination);
     if (!destCity && destTile?.building !== 'station' && destTile?.building !== 'wharf') {
       return { ok: false, reason: 'Destination must be a city or transport station' };
     }
 
     const deliveryRoute = findRoadRoute(
-      this.state.tiles, order.origin, order.destination, vehicle.kind, this.state.playerTechsUnlocked
+      this.state.tiles, order.origin, order.destination, vehicle.kind, this.state.playerTechsUnlocked, this.isDiscovered
     );
     if (!deliveryRoute) {
       return {
@@ -773,7 +877,7 @@ export class GameSimulation {
       origin,
       destination,
       kind,
-      this.state.playerTechsUnlocked
+      this.state.playerTechsUnlocked, this.isDiscovered
     );
     return res ? res.path : null;
   }
@@ -829,7 +933,7 @@ export class GameSimulation {
   }
 
   private canTraverseVehicleEdge(vehicle: Vehicle, from?: HexTile, to?: HexTile): boolean {
-    if (!from || !to) return false;
+    if (!from || !to || !this.isDiscovered(from) || !this.isDiscovered(to)) return false;
     const dir = directionBetween(from, to);
     return dir >= 0 && !(from.water?.kind==='river'&&to.water?.kind==='river') && canVehicleEnterTile(from, vehicle.kind) && canVehicleEnterTile(to, vehicle.kind)
       && hasEdge(from.roadMask, dir) && hasEdge(to.roadMask, oppositeDir(dir));
@@ -853,7 +957,7 @@ export class GameSimulation {
         this.blockVehicle(vehicle, 'Current road link is unavailable; restore the connection');
         return;
       }
-      const suffix = findRoadRoute(this.state.tiles, vehicle.nextPos, target, vehicle.kind, this.state.playerTechsUnlocked);
+      const suffix = findRoadRoute(this.state.tiles, vehicle.nextPos, target, vehicle.kind, this.state.playerTechsUnlocked, this.isDiscovered);
       vehicle.route = [{ ...vehicle.pos }, ...(suffix?.path ?? [{ ...vehicle.nextPos }])];
       vehicle.routeIndex = 0;
       vehicle.state = nextState;
@@ -861,7 +965,7 @@ export class GameSimulation {
       return;
     }
 
-    const res = findRoadRoute(this.state.tiles, vehicle.pos, target, vehicle.kind, this.state.playerTechsUnlocked);
+    const res = findRoadRoute(this.state.tiles, vehicle.pos, target, vehicle.kind, this.state.playerTechsUnlocked, this.isDiscovered);
     vehicle.route = res?.path ?? [];
     vehicle.routeIndex = 0;
     vehicle.nextPos = null;
@@ -1011,7 +1115,7 @@ export class GameSimulation {
         const dest = this.getTile(v.pos);
         const invalid = v.cargoKind === 'mail'
           ? (v.order.finalCity||this.getTile(v.order.origin)?.building==='wharf'?this.mailOrderError(v.order,v):this.mailDestinationError(v.cargoLots[0]?.source ?? v.cargoOrigin ?? v.order.origin, v.pos))
-          : !this.getCityAt(v.pos) && dest?.building !== 'station' && dest?.building !== 'wharf'
+          : !this.getKnownCityAt(v.pos) && dest?.building !== 'station' && dest?.building !== 'wharf'
             ? 'Destination is no longer a city or station' : null;
         if (invalid) { this.blockVehicle(v, invalid); continue; }
         v.stateTimer -= dt;
@@ -1097,7 +1201,7 @@ export class GameSimulation {
   }
 
   private bargeBaseSpeed(){return VEHICLE_DEFS.barge.speedHexPerSec*SIM_CONFIG.VEHICLE_SPEED_SCALE;}
-  public invalidateWaterRoutes():void {this.waterRouter=new WaterRouter(this.state.tiles);}
+  public invalidateWaterRoutes():void {this.waterRouter=new WaterRouter(this.state.tiles,this.isDiscovered);}
   public bargeRouteSeconds(from:HexCoord,to:HexCoord):number|null {
     const a=this.dockWater(from),b=this.dockWater(to);
     return a&&b?this.waterRouter.find(a,b,this.bargeBaseSpeed())?.cost??null:null;
@@ -1108,6 +1212,7 @@ export class GameSimulation {
     return this.applyBargeOrder(v,order);
   }
   private applyBargeOrder(v:Vehicle,order:BargeOrder,checkMailStock=true):ActionResult {
+    if(!this.isVehicleDiscovered(v)||!order.stops.every(s=>this.isDiscovered(s.wharf))||(order.finalCity&&!this.isDiscovered(order.finalCity)))return {ok:false,reason:'Undiscovered terrain'};
     if(!validLoadingPolicy(order.loading))return {ok:false,reason:'Invalid loading threshold or timeout'};
     if(order.stops.length<2)return {ok:false,reason:'Choose at least two wharves for the barge'};
     const stops=order.stops;const nodes=stops.map(s=>this.dockWater(s.wharf));
@@ -1258,7 +1363,7 @@ export class GameSimulation {
     const actualOrigin = vehicle.cargoOrigin ?? vehicle.order.origin;
     const dist = Math.max(1, hexDistance(actualOrigin, vehicle.order.destination));
 
-    const destCity = this.getCityAt(vehicle.order.destination);
+    const destCity = this.getKnownCityAt(vehicle.order.destination);
     const originTile = this.getTile(actualOrigin);
     const destTile = this.getTile(vehicle.order.destination);
 
@@ -1628,7 +1733,7 @@ export class GameSimulation {
     const tile = this.getTile(proj.targetCoord);
     if (!tile) return;
     if (this.isForeignTerritory(proj.targetCoord, city)) {
-      this.pushEvent('info', `${city.name} stopped construction: site is now in foreign territory`, proj.targetCoord);
+      this.pushEvent('info', `${city.name} stopped construction: site is now in foreign territory`, proj.targetCoord, undefined, undefined, city);
       return;
     }
 
@@ -1642,7 +1747,7 @@ export class GameSimulation {
           ? SIM_CONFIG.URBAN_PLANNING_HOUSE_CAPACITY
           : SIM_CONFIG.HOUSE_HOUSING_CAPACITY;
         this.connectTileToCityRoad(city, proj.targetCoord);
-        this.pushEvent('construction', `${city.name} built a new house`, proj.targetCoord);
+        this.pushEvent('construction', `${city.name} built a new house`, proj.targetCoord, undefined, undefined, city);
       }
     } else if (proj.kind === 'workshop') {
       if (tile.building === 'none') {
@@ -1651,18 +1756,18 @@ export class GameSimulation {
         city.tiles.push({ ...proj.targetCoord });
         city.workshopCount += 1;
         this.connectTileToCityRoad(city, proj.targetCoord);
-        this.pushEvent('construction', `${city.name} built a workshop`, proj.targetCoord);
+        this.pushEvent('construction', `${city.name} built a workshop`, proj.targetCoord, undefined, undefined, city);
       }
     } else if (proj.kind === 'farm') {
       if (tile.building === 'none') {
         tile.building = 'farm';
         tile.productionRate = { food: SIM_CONFIG.FARM_PRODUCTION_RATE };
         tile.stockpile.food = SIM_CONFIG.FARM_INITIAL_STOCK;
-        this.pushEvent('construction', `New farm established near ${city.name}`, proj.targetCoord);
+        this.pushEvent('construction', `New farm established near ${city.name}`, proj.targetCoord, undefined, undefined, city);
       }
     } else if (proj.kind === 'public_road' && proj.roadFromCoord) {
       if (!this.connectHexes(proj.roadFromCoord, proj.targetCoord, true).ok) return;
-      this.pushEvent('construction', `${city.name} extended public road`, proj.targetCoord);
+      this.pushEvent('construction', `${city.name} extended public road`, proj.targetCoord, undefined, undefined, city);
     }
   }
 
@@ -1781,7 +1886,7 @@ export class GameSimulation {
           nt.cityId === null &&
           nt.roadMask === 0 &&
           (nt.terrain === 'plains' || nt.terrain === 'forest') &&
-          !this.isForeignTerritory(n, city) && this.canBuildRoadSegment(ct,n).ok
+          !this.isForeignTerritory(n, city) && this.checkCompleteRoadSegment(ct,n).ok
         ) {
           return { from: ct, to: n };
         }
@@ -1958,16 +2063,17 @@ export class GameSimulation {
     }
   }
 
-  public getProsperityScore(): number {
-    const totalPop = this.state.cities.reduce((sum, c) => sum + c.population, 0);
-    const totalWealth = this.state.cities.reduce((sum, c) => sum + c.wealth, 0);
+  public getProsperityScore(knownOnly=false): number {
+    const cities=knownOnly?this.knownCities:this.state.cities;
+    const totalPop = cities.reduce((sum, c) => sum + c.population, 0);
+    const totalWealth = cities.reduce((sum, c) => sum + c.wealth, 0);
     const avgResilience =
-      this.state.cities.reduce((sum, c) => sum + c.foodResilienceMonths, 0) /
-      Math.max(1, this.state.cities.length);
+      cities.reduce((sum, c) => sum + c.foodResilienceMonths, 0) /
+      Math.max(1, cities.length);
     return Math.round(
       totalPop * SIM_CONFIG.PROSPERITY_PER_POP +
         totalWealth * SIM_CONFIG.PROSPERITY_PER_WEALTH +
-        this.state.cities.length * SIM_CONFIG.PROSPERITY_PER_CITY +
+        cities.length * SIM_CONFIG.PROSPERITY_PER_CITY +
         avgResilience * SIM_CONFIG.PROSPERITY_PER_RESILIENCE +
         this.state.civTechsUnlocked.length * SIM_CONFIG.PROSPERITY_PER_CIV_TECH
     );
@@ -1978,7 +2084,8 @@ export class GameSimulation {
     text: string,
     coord?: HexCoord,
     amount?: number,
-    transport?: SimEvent['transport']
+    transport?: SimEvent['transport'],
+    sourceCity?: City
   ): void {
     this.state.recentEvents.push({
       id: this.nextEventId++,
@@ -1988,6 +2095,7 @@ export class GameSimulation {
       text,
       amount,
       ...(transport ? { transport } : {}),
+      ...((coord&&!this.isDiscovered(coord))||(sourceCity&&!this.isDiscovered(sourceCity.center))?{hiddenAtEmission:true}:{}),
     });
     if (this.state.recentEvents.length > SIM_CONFIG.MAX_RECENT_EVENTS) {
       this.state.recentEvents.shift();

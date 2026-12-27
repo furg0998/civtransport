@@ -32,7 +32,7 @@ describe('07a hydrography',()=>{
 });
 describe('07b bank crossings',()=>{
   it('quotes a half-crossing without allowing purchase, then commits a complete crossing atomically',()=>{
-    const sim=new GameSimulation(42);sim.state.playerMoney=10000;
+    const sim=new GameSimulation(42,undefined,{discovery:'all'});sim.state.playerMoney=10000;
     const river=[...sim.state.tiles.values()].find(t=>t.water?.kind==='river'&&t.water.mask===((1<<0)|(1<<3)))!;
     expect(river).toBeDefined();
     const a=hexNeighbor(river,1),b=hexNeighbor(river,4);
@@ -65,7 +65,7 @@ describe('07c independent water navigation',()=>{
 });
 describe('07d wharves',()=>{
   it('charges once and registers a separate dock node',()=>{
-    const sim=new GameSimulation(42);sim.state.playerMoney=1000;
+    const sim=new GameSimulation(42,undefined,{discovery:'all'});sim.state.playerMoney=1000;
     const bank=[...sim.state.tiles.values()].find(t=>sim.previewWharf(t).ok)!;
     expect(bank).toBeDefined();const before=sim.state.playerMoney;
     expect(sim.buildWharf(bank).ok).toBe(true);
@@ -80,7 +80,7 @@ describe('07d wharves',()=>{
 });
 import { mixedHold, newCargoLot } from '../src/index.js';
 function wharfPair(){
-  const sim=new GameSimulation(42);sim.state.playerMoney=10000;
+  const sim=new GameSimulation(42,undefined,{discovery:'all'});sim.state.playerMoney=10000;
   const banks=[...sim.state.tiles.values()].filter(t=>sim.previewWharf(t).ok);
   let a=banks[0],b=banks[1];
   sim.buildWharf(a);
@@ -115,7 +115,7 @@ describe('07e mixed cargo barge',()=>{
 import { makeTile } from './orderFixtures.js';
 import type {ResourceKind,HexCoord,Vehicle} from '../src/index.js';
 function relayFixture(){
-  const s=new GameSimulation(42,15,{geography:'legacy'});const template=s.state.cities[0];
+  const s=new GameSimulation(42,15,{discovery:'all',geography:'legacy'});const template=s.state.cities[0];
   s.state.tiles.clear();s.state.playerMoney=10000;
   const add=(c:HexCoord,b:Parameters<typeof makeTile>[1]='none',id:string|null=null)=>{const t=makeTile(c,b,id);s.state.tiles.set(hexKey(t),t);return t;};
   const A={q:-2,r:1},farm={q:-1,r:1},W1={q:0,r:1},W2={q:2,r:1},wood={q:2,r:2},W3={q:4,r:1},B={q:5,r:1};
@@ -185,7 +185,7 @@ describe('07g loading and economics',()=>{
   });
   it('preserves new-map freshwater city eligibility over 120 months',()=>{
     for(const seed of [42,43,44]){
-      const sim=new GameSimulation(seed);sim.step(120*12);
+      const sim=new GameSimulation(seed,undefined,{discovery:'all'});sim.step(120*12);
       for(const city of sim.state.cities)expect(nearFreshwater(sim.state.tiles,city.center)).toBe(true);
       expect(companyFinancials(sim.state).netCashChange).toBe(0);
     }
@@ -252,7 +252,7 @@ describe('runtime barge policy and current traces',()=>{
 });
 it('founds actual eligible settlements when growth preconditions are met',()=>{
   for(const seed of [41,42,43]){
-    const sim=new GameSimulation(seed);const capital=sim.state.cities[0];
+    const sim=new GameSimulation(seed,undefined,{discovery:'all'});const capital=sim.state.cities[0];
     capital.population=60;capital.housingCapacity=120;capital.wealth=500;capital.settlerProgress=100;
     sim.step(12);
     expect(sim.state.cities.length).toBeGreaterThan(1);

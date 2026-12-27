@@ -216,6 +216,8 @@ export interface SimEvent {
   coord?: HexCoord;
   text: string;
   amount?: number;
+  /** Prevent old hidden events from replaying on later discovery. */
+  hiddenAtEmission?: true;
   /** Attribution for the existing bounded recent-event list, not a cargo history. */
   transport?: { vehicleId: string; cargo: ResourceKind; units: number; credits?: DeliveryCredit[] };
 }
@@ -252,6 +254,9 @@ export interface EconomyMetrics {
 export interface SimState {
   seed: number;
   radius: number;
+  /** Shared, monotonic knowledge, separate from actual tiles; JSON-safe. */
+  discovered: Record<string, true>;
+  discoveryRevision: number;
   elapsedSeconds: number;
   monthIndex: number; // total elapsed game months
   year: number; // 1-based

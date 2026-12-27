@@ -19,9 +19,10 @@ export interface WaterRoute {path:HexCoord[];cost:number}
  * Topology is immutable after generation in milestone 07; call invalidate on edits/imports. */
 export class WaterRouter {
   private cache=new Map<string,WaterRoute|null>();
-  constructor(private tiles:Map<string,HexTile>){}
+  constructor(private tiles:Map<string,HexTile>, private known:(coord:HexCoord)=>boolean=()=>true){}
   invalidate(){this.cache.clear();}
   find(start:HexCoord,end:HexCoord,speed:number):WaterRoute|null{
+    if(!this.known(start)||!this.known(end))return null;
     if(!(speed>0)||!Number.isFinite(speed))return null;
     const key=hexKey(start)+'>'+hexKey(end)+'@'+speed;
     const cached=this.cache.get(key);if(cached!==undefined)return cached?{path:cached.path.map(c=>({...c})),cost:cached.cost}:null;
@@ -38,7 +39,7 @@ export class WaterRouter {
       }
       const a=this.tiles.get(k)!;
       for(let d=0;d<6;d++){
-        const nk=hexKey(hexNeighbor(a,d)),b=this.tiles.get(nk);if(!b)continue;
+        const nk=hexKey(hexNeighbor(a,d)),b=this.tiles.get(nk);if(!b||!this.known(b))continue;
         const mul=waterSpeedMultiplier(a,b);if(mul===null)continue;
         const next=dist.get(k)!+1/(speed*mul);
         if(next<(dist.get(nk)??Infinity)-1e-10){dist.set(nk,next);prev.set(nk,k);open.add(nk);}

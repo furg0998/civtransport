@@ -28,7 +28,7 @@ describe('native waterway pixel art',()=>{
       expect(getWaterwayAtlas().ready).toBe(true);
       const calls:number[][]=[];
       const ctx={imageSmoothingEnabled:true,drawImage(_image:unknown,...args:number[]){calls.push(args);}} as unknown as CanvasRenderingContext2D;
-      const sim=new GameSimulation(42),tile=[...sim.state.tiles.values()].find(t=>sim.previewWharf(t).ok)!;
+      const sim=new GameSimulation(42,undefined,{discovery:'all'}),tile=[...sim.state.tiles.values()].find(t=>sim.previewWharf(t).ok)!;
       sim.buildWharf(tile);
       const p=hexToWorld(tile.q,tile.r,tile.elevation);
       for(let dir=0;dir<6;dir++){

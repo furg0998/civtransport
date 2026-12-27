@@ -66,7 +66,7 @@ export class EconomicsDialog {
   get open(){return this.el.open;}
   show(selectedId:string|null){
     this.selectedId=selectedId;this.openFrom=document.activeElement as HTMLElement;
-    const v=this.sim.state.vehicles.find(v=>v.id===selectedId);
+    const v=this.sim.knownVehicles.find(v=>v.id===selectedId);
     if(v?.cargoKind||v?.order)this.select('cargo').value=v.cargoKind??v.order!.cargo;
     this.render();if(!this.el.open)this.el.showModal();
   }
@@ -88,7 +88,7 @@ export class EconomicsDialog {
       const result=estimateWaterwayTrip({distance:d,direction:current,cargos:[{cargo,supplyPerMonth:supply,units:30},{cargo:cargo==='stone'?'wood':'stone',supplyPerMonth:supply,units:30}],feederSeconds:land?land.cycleSeconds*2:0,feederLoadedSeconds:land?land.loadedSeconds*2:0,feederCosts:land?land.costs*2:0,feederDistance:land?4:0,feederCapital:land?VEHICLE_DEFS.horse_cart.cost*2:0});
       return `<tr><th>${d}</th>${result?[result.units+' / '+result.weight,result.outboundSeconds.toFixed(1),result.returnSeconds.toFixed(1),money(result.revenue),money(result.costs),money(result.profitPerMonth),money(result.capital),Math.round(result.roiPerYear)+'%',result.paybackMonths===null?'No payback':result.paybackMonths.toFixed(1)].map(x=>`<td>${x}</td>`).join(''):'<td colspan="9">Unavailable</td>'}</tr>`;
     }).join('');
-    const actual=companyFinancials(this.sim.state),vehicle=this.sim.state.vehicles.find(v=>v.id===this.selectedId);
+    const actual=companyFinancials(this.sim.state),vehicle=this.sim.knownVehicles.find(v=>v.id===this.selectedId);
     const vf=vehicle?operatingTotals(vehicle):null;
     const retired=Object.values(this.sim.state.retiredVehicles).sort((a,b)=>b.soldAt-a.soldAt);
     const soldRows=retired.slice(0,20).map(v=>{const f=operatingTotals(v);return `<tr><th>${v.name}</th><td>${money(v.saleProceeds)}</td><td>${money(f.revenue)}</td><td>${money(f.assessed)}</td><td>${money(f.profit)}</td></tr>`;}).join('');

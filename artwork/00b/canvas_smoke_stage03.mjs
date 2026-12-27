@@ -57,7 +57,7 @@ try {
     export { GameSimulation, directionBetween } from '@civtransport/sim';
   `,resolveDir:dir,sourcefile:'stage03-evidence.ts',loader:'ts'},outfile:bundle,bundle:true,format:'esm',platform:'node'});
   const {WorldCanvasRenderer,GameSimulation,directionBetween,transportHitBounds}=await import(pathToFileURL(bundle));
-  const s=new GameSimulation(42);s.state.playerMoney=100000;
+  const s=new GameSimulation(42,undefined,{discovery:'all'});s.state.playerMoney=100000;
   const path=[[0,0],[1,0],[2,-1],[3,-2],[4,-2],[5,-2],[5,-1],[6,-1],[7,-1],[8,-1]].map(([q,r])=>({q,r}));
   const actions=path.slice(1).map((b,i)=>s.connectHexes(path[i],b));
   assert(actions.every(a=>a.ok),JSON.stringify(actions));
@@ -118,7 +118,7 @@ try {
   }
   // Record a separate full real trip through the grade transition and
   // mountain curvature using the same fixture, without moving the vehicle by hand.
-  const s2=new GameSimulation(42);s2.state.playerMoney=100000;
+  const s2=new GameSimulation(42,undefined,{discovery:'all'});s2.state.playerMoney=100000;
   for(let i=1;i<path.length;i++)assert(s2.connectHexes(path[i-1],path[i]).ok);
   assert(s2.buildStation({q:8,r:-1}).ok);
   const v2=s2.buyVehicle('donkey',{q:3,r:-2}).vehicle;

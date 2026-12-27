@@ -52,7 +52,7 @@ async def run():
                 await route.fulfill(status=404,body='')
 
         await page.route('http://civ.test/**',asset)
-        await page.goto('http://civ.test/?debug=1',wait_until='networkidle')
+        await page.goto('http://civ.test/?debug=1&discovery=all',wait_until='networkidle')
         await page.wait_for_function("__civ?.renderer?.stats?.art?.assetState==='ready'")
         # Pause via the normal HUD and check the expected deterministic route.
         await page.locator('[data-action="pause"]').click()
