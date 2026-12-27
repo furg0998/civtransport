@@ -9,6 +9,7 @@ import {
   hexDistance,
   hexEquals,
   hexKey,
+  parseHexKey,
   hexNeighbor,
   SIM_CONFIG,
   type GameSimulation,
@@ -20,6 +21,7 @@ import {
   ART_SCALE,
   HEX_RADIUS,
   hexCorners,
+  hexCentresInBounds,
   hexToWorld,
   pickHexAtWorld,
   pointInPolygon,
@@ -102,7 +104,6 @@ export class WorldCanvasRenderer {
   public stats: RenderStats = { totalTiles: 0, visibleTiles: 0 };
   private sortedTiles: HexTile[] = [];
   private knownTileMap = new Map<string,HexTile>();
-  private unknownCells: {center:Point2D; corners:Point2D[]}[] = [];
   private visibilityRevision=-1;
   private tileCenters: Point2D[] = [];
   private popups: FloatingPopup[] = [];
@@ -126,11 +127,10 @@ export class WorldCanvasRenderer {
   private setSortedTiles(): void {
     this.visibilityRevision=this.sim.state.discoveryRevision;
     this.knownTileMap=new Map();
-    this.unknownCells=[];
-    for(const t of this.sim.state.tiles.values()){
+    const coords=this.sim.options.discovery==='all'?this.sim.state.tiles.values():Object.keys(this.sim.state.discovered).map(parseHexKey);
+    for(const t of coords){
       const known=this.sim.getKnownTile(t);
       if(known)this.knownTileMap.set(hexKey(t),known);
-      else {const center=hexToWorld(t.q,t.r,0);this.unknownCells.push({center,corners:hexCorners(center.x,center.y)});}
     }
     this.sortedTiles=sortTilesForPainter(this.knownTileMap.values());
     this.tileCenters=this.sortedTiles.map(t=>hexToWorld(t.q,t.r,t.elevation));
@@ -138,11 +138,14 @@ export class WorldCanvasRenderer {
 
   /** Fog is flat, untextured and independent of all true terrain data. */
   private drawFog(ctx:CanvasRenderingContext2D,width:number,height:number):void {
-    if(!this.unknownCells.length)return;
+    if(this.knownTileMap.size===this.sim.state.tiles.size)return;
     const xlim=width/2/this.camera.zoom+HEX_RADIUS,ylim=height/2/this.camera.zoom+HEX_RADIUS;
+    const {x,y}=this.camera;
     ctx.beginPath();
-    for(const {center:p,corners} of this.unknownCells){
-      if(Math.abs(p.x-this.camera.x)>xlim||Math.abs(p.y-this.camera.y)>ylim)continue;
+    for(const coord of hexCentresInBounds(this.sim.state.radius,x-xlim,y-ylim,x+xlim,y+ylim)){
+      const key=hexKey(coord);
+      if(this.knownTileMap.has(key)||!this.sim.state.tiles.has(key))continue;
+      const p=hexToWorld(coord.q,coord.r,0),corners=hexCorners(p.x,p.y);
       ctx.moveTo(corners[0].x,corners[0].y);
       for(let i=1;i<6;i++)ctx.lineTo(corners[i].x,corners[i].y);
       ctx.closePath();
@@ -175,6 +178,11 @@ export class WorldCanvasRenderer {
     this.terrainCache.invalidate();
     this.popups = [];
     this.lastSeenEventId = 0;
+  }
+
+  /** Loaded historical events are already reflected in the saved balances. */
+  public acknowledgeExistingEvents(): void {
+    for(const event of this.sim.state.recentEvents)this.lastSeenEventId=Math.max(this.lastSeenEventId,event.id);
   }
 
   public resize(): void {
@@ -215,8 +223,13 @@ export class WorldCanvasRenderer {
   public isFogAtScreen(sx:number,sy:number):boolean {
     if(this.visibilityRevision!==this.sim.state.discoveryRevision)this.setSortedTiles();
     const w=this.screenToWorld(sx,sy);
-    return this.unknownCells.some(({center,corners})=>Math.abs(w.x-center.x)<HEX_RADIUS&&
-      Math.abs(w.y-center.y)<HEX_RADIUS&&pointInPolygon(w.x,w.y,corners));
+    for(const coord of hexCentresInBounds(this.sim.state.radius,w.x-HEX_RADIUS,w.y-HEX_RADIUS,w.x+HEX_RADIUS,w.y+HEX_RADIUS)){
+      const key=hexKey(coord);
+      if(this.knownTileMap.has(key)||!this.sim.state.tiles.has(key))continue;
+      const p=hexToWorld(coord.q,coord.r,0);
+      if(pointInPolygon(w.x,w.y,hexCorners(p.x,p.y)))return true;
+    }
+    return false;
   }
 
   private expeditionPositions=new Map<string,Point2D>();

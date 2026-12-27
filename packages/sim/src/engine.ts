@@ -3,6 +3,7 @@ import {
   directionBetween,
   hasEdge,
   hexDistance,
+  hexDisk,
   hexEquals,
   hexKey,
   hexNeighbor,
@@ -51,7 +52,7 @@ import { newWharfFlow,recordWharfTransfer,rolloverWharfFlows } from './wharfThro
 import { chooseFrontier, expeditionEdge, expeditionRoutes, expeditionRestTile, expeditionTurn } from './expeditions.js';
 import type { Expedition, ExpeditionEvent } from './types.js';
 import { nearFreshwater, navigableWater } from './hydrology.js';
-import { DEFAULT_MAP_RADIUS, generateWorld, type WorldOptions } from './worldgen.js';
+import { DEFAULT_MAP_RADIUS, MAX_GAME_MAP_RADIUS, mapTileCount, isGameSeed, generateWorld, type WorldOptions } from './worldgen.js';
 
 export interface ActionResult {
   ok: boolean;
@@ -68,6 +69,51 @@ export interface RoadRoutePreview extends ActionResult {
 
 export interface SimulationOptions extends WorldOptions { neutralWeights?: boolean; legacyPayout?: boolean; operatingCosts?: OperatingRateOverrides; /** Explicit test/debug fixture only. */ discovery?: 'all'; /** Historical economy QA only; never set by the game UI. */ legacySettlement?: boolean }
 
+/** Versioned full-state save. No generator replay or cargo/ID reconstruction. */
+export interface SimulationSnapshot {
+  version:1;
+  options:SimulationOptions;
+  state:Omit<SimState,'tiles'>&{tiles:HexTile[]};
+  runtime:{
+    stepAccumulator:number;monthAccumulator:number;nextVehicleId:number;
+    nextProjectId:number;nextEventId:number;nextExpeditionId:number;
+    lastAdventureMonth:Record<string,number>;
+  };
+}
+
+function readSnapshot(input:unknown):SimulationSnapshot {
+  const bad=()=>{throw new Error('This save is incomplete or incompatible.');};
+  if(!input||typeof input!=='object')return bad();
+  const save=input as SimulationSnapshot;
+  if(save.version!==1)throw new Error('This save uses an unsupported game version.');
+  const s=save.state,r=save.runtime;
+  if(!s||!r||!save.options||typeof save.options!=='object'||
+    !isGameSeed(s.seed)||!Number.isInteger(s.radius)||s.radius<1||s.radius>MAX_GAME_MAP_RADIUS||
+    !Array.isArray(s.tiles)||s.tiles.length!==mapTileCount(s.radius)||
+    !Array.isArray(s.cities)||!s.cities.length||!Array.isArray(s.vehicles)||
+    !Array.isArray(s.expeditions)||!Array.isArray(s.expeditionEvents)||
+    !Array.isArray(s.cargoHistory)||!Array.isArray(s.recentEvents)||
+    !Array.isArray(s.civTechsUnlocked)||!Array.isArray(s.playerTechsUnlocked)||
+    !s.discovered||!s.settlementReservations||!s.populationLedger||!s.retiredVehicles||
+    !s.stationCargoLots||!s.wharfFlows||!s.metrics||!r.lastAdventureMonth)return bad();
+  const numbers=[s.elapsedSeconds,s.monthIndex,s.year,s.monthOfYear,s.playerMoney,s.discoveryRevision,s.nextCargoLotId,s.civResearchPoints];
+  if(numbers.some(n=>!Number.isFinite(n)||n<0)||
+    !(r.stepAccumulator>=0&&r.stepAccumulator<SIM_CONFIG.FIXED_STEP_SECONDS+1e-8)||
+    !(r.monthAccumulator>=0&&r.monthAccumulator<SIM_CONFIG.SECONDS_PER_MONTH+1e-8)||
+    [r.nextVehicleId,r.nextProjectId,r.nextEventId,r.nextExpeditionId].some(n=>!Number.isSafeInteger(n)||n<1))return bad();
+  const keys=new Set<string>();
+  for(const tile of s.tiles){
+    if(!tile||!Number.isInteger(tile.q)||!Number.isInteger(tile.r)||hexDistance(tile,{q:0,r:0})>s.radius||
+      !Object.prototype.hasOwnProperty.call(TERRAIN_DEFS,tile.terrain)||!tile.stockpile||!tile.productionRate||
+      !Number.isInteger(tile.roadMask)||tile.roadMask<0||tile.roadMask>63)return bad();
+    const key=hexKey(tile);if(keys.has(key))return bad();keys.add(key);
+  }
+  for(const [k,v] of Object.entries(s.discovered))if(v!==true||!keys.has(k))return bad();
+  for(const c of s.cities)if(!c?.center||!keys.has(hexKey(c.center))||!Number.isFinite(c.population))return bad();
+  for(const v of [...s.vehicles,...s.expeditions])if(!v?.pos||!keys.has(hexKey(v.pos))||v.nextPos&&!keys.has(hexKey(v.nextPos)))return bad();
+  return structuredClone(save);
+}
+
 export class GameSimulation {
   public state: SimState;
   private stepAccumulator = 0;
@@ -79,7 +125,17 @@ export class GameSimulation {
   private lastAdventureMonth:Record<string,number>={};
   private waterRouter: WaterRouter;
 
-  constructor(seed = 42, radius = DEFAULT_MAP_RADIUS, public readonly options: SimulationOptions = {}) {
+  constructor(seed = 42, radius = DEFAULT_MAP_RADIUS, public readonly options: SimulationOptions = {}, restored?:SimulationSnapshot) {
+    if(restored){
+      const {tiles,...state}=restored.state;
+      this.state={...state,tiles:new Map(tiles.map(t=>[hexKey(t),t]))};
+      const r=restored.runtime;
+      this.stepAccumulator=r.stepAccumulator;this.monthAccumulator=r.monthAccumulator;
+      this.nextVehicleId=r.nextVehicleId;this.nextProjectId=r.nextProjectId;this.nextEventId=r.nextEventId;
+      this.nextExpeditionId=r.nextExpeditionId;this.lastAdventureMonth=r.lastAdventureMonth;
+      this.waterRouter=new WaterRouter(this.state.tiles,this.isDiscovered);
+      return;
+    }
     const world = generateWorld(seed, radius, options);
     this.waterRouter=new WaterRouter(world.tiles, this.isDiscovered);
     this.state = {
@@ -126,6 +182,19 @@ export class GameSimulation {
     this.revealFromObservation(world.cities[0].center, options.discovery==='all'?radius*2:SIM_CONFIG.INITIAL_DISCOVERY_RADIUS);
   }
 
+  public snapshot():SimulationSnapshot {
+    const {tiles,...state}=this.state;
+    return structuredClone({version:1 as const,options:this.options,state:{...state,tiles:[...tiles.values()]},
+      runtime:{stepAccumulator:this.stepAccumulator,monthAccumulator:this.monthAccumulator,
+        nextVehicleId:this.nextVehicleId,nextProjectId:this.nextProjectId,nextEventId:this.nextEventId,
+        nextExpeditionId:this.nextExpeditionId,lastAdventureMonth:this.lastAdventureMonth}});
+  }
+
+  public static fromSnapshot(input:unknown):GameSimulation {
+    const snapshot=readSnapshot(input);
+    return new GameSimulation(snapshot.state.seed,snapshot.state.radius,snapshot.options,snapshot);
+  }
+
   /** Knowledge is a simulation rule, not only a rendering effect. Full reveal
    * is an explicit QA option, including tiles replaced by deterministic fixtures. */
   public readonly isDiscovered = (coord: HexCoord): boolean => {
@@ -138,10 +207,13 @@ export class GameSimulation {
   public revealFromObservation(center: HexCoord, radius = 1): string[] {
     if (!this.getTile(center) || !Number.isInteger(radius) || radius < 0) return [];
     const added: string[] = [];
-    for (const [key,tile] of this.state.tiles) {
-      if (!this.state.discovered[key] && hexDistance(center,tile) <= radius) {
-        this.state.discovered[key] = true;
-        added.push(key);
+    // Fast local survey on large maps; full-reveal QA still iterates map once.
+    const coords=mapTileCount(radius)<this.state.tiles.size
+      ?hexDisk(center,radius):this.state.tiles.values();
+    for (const coord of coords) {
+      const key=hexKey(coord);
+      if (!this.state.discovered[key]&&this.state.tiles.has(key)&&hexDistance(center,coord)<=radius) {
+        this.state.discovered[key]=true;added.push(key);
       }
     }
     if (added.length) {
@@ -1835,13 +1907,8 @@ export class GameSimulation {
 
   private countFarmsNear(center: HexCoord): number {
     let n = 0;
-    for (const tile of this.state.tiles.values()) {
-      if (
-        tile.building === 'farm' &&
-        hexDistance({ q: tile.q, r: tile.r }, center) <= SIM_CONFIG.FARM_SITE_MAX_DIST
-      ) {
-        n += 1;
-      }
+    for(const coord of hexDisk(center,SIM_CONFIG.FARM_SITE_MAX_DIST)){
+      if(this.getTile(coord)?.building==='farm')n++;
     }
     return n;
   }
@@ -1849,11 +1916,9 @@ export class GameSimulation {
   private findFarmSite(city: City): HexCoord | null {
     let best: HexCoord | null = null;
     let bestDist = Infinity;
-    for (const tile of this.state.tiles.values()) {
-      if (tile.terrain !== 'plains' || tile.building !== 'none' || tile.cityId !== null) {
-        continue;
-      }
-      const coord = { q: tile.q, r: tile.r };
+    for(const coord of hexDisk(city.center,SIM_CONFIG.FARM_SITE_MAX_DIST)){
+      const tile=this.getTile(coord);
+      if(!tile||tile.terrain!=='plains'||tile.building!=='none'||tile.cityId!==null)continue;
       const d = hexDistance(coord, city.center);
       if (d > SIM_CONFIG.FARM_SITE_MAX_DIST || d >= bestDist) continue;
       if (this.isForeignTerritory(coord, city) || this.isReservedByCityProject(coord)) continue;
@@ -1974,12 +2039,14 @@ export class GameSimulation {
       this.state.expeditions.some(g=>g.homeId===city.id&&g.kind==='settler'))return;
     const routes=expeditionRoutes(this.state.tiles,city.center,this.isDiscovered);
     let best:HexCoord|undefined,score=-Infinity;
-    for(const t of this.state.tiles.values()){
-      if(!this.validSettlementSite(t)||!routes.has(hexKey(t)))continue;
+    const candidates=[...routes.keys()].map(k=>this.state.tiles.get(k)!).sort((a,b)=>a.q-b.q||a.r-b.r);
+    for(const t of candidates){
+      if(!this.validSettlementSite(t))continue;
       let value=0;
-      for(const other of this.state.tiles.values()){
-        if(!this.isDiscovered(other))continue;
-        const d=hexDistance(t,other);if(d>C.SITE_SCORE_RADIUS)continue;
+      for(const coord of hexDisk(t,C.SITE_SCORE_RADIUS)){
+        const other=this.getTile(coord);
+        if(!other||!this.isDiscovered(other))continue;
+        const d=hexDistance(t,other);
         if(['farm','lumber_camp','quarry'].includes(other.building))value+=C.SITE_INDUSTRY_SCORE-d*C.SITE_INDUSTRY_DIST_PENALTY;
         if(other.water?.freshwater&&other.water.kind!=='shore'&&d<=C.SITE_RIVER_MAX_DIST)value+=C.SITE_RIVER_SCORE;
         if(other.terrain==='plains'&&d===1)value+=C.SITE_PLAINS_SCORE;

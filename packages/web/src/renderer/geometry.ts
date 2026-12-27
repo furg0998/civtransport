@@ -207,3 +207,15 @@ export function sortTilesForPainter(tiles: Iterable<HexTile>): HexTile[] {
 }
 
 export { HEX_DIRECTIONS };
+
+/** Axial centres within a world-space rectangle, clipped to the finite map.
+ * Work depends on viewport size, not the total area of an unexplored map. */
+export function* hexCentresInBounds(radius:number,left:number,top:number,right:number,bottom:number):Generator<HexCoord> {
+  const dx=HEX_RADIUS*SQRT3,dy=HEX_RADIUS*1.5*HEX_Y_SCALE;
+  const r0=Math.max(-radius,Math.ceil(top/dy)),r1=Math.min(radius,Math.floor(bottom/dy));
+  for(let r=r0;r<=r1;r++){
+    const q0=Math.max(-radius,-r-radius,Math.ceil(left/dx-r/2));
+    const q1=Math.min(radius,-r+radius,Math.floor(right/dx-r/2));
+    for(let q=q0;q<=q1;q++)yield {q,r};
+  }
+}

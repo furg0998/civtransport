@@ -85,3 +85,12 @@ export function listEdges(mask: number): number[] {
   }
   return dirs;
 }
+
+/** Iterate a complete axial disk in generated-map order (q, then r). */
+export function* hexDisk(center:HexCoord,radius:number):Generator<HexCoord> {
+  for(let dq=-radius;dq<=radius;dq++){
+    for(let dr=Math.max(-radius,-dq-radius);dr<=Math.min(radius,-dq+radius);dr++){
+      yield {q:center.q+dq,r:center.r+dr};
+    }
+  }
+}

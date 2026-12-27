@@ -41,6 +41,7 @@ import { cargoWeightLabel, cargoWeightDescription, cargoWeightClass, WEIGHT_CLAS
 import { EconomicsDialog } from './economicsDialog.js';
 import { wharfDetailsHtml } from './wharfDetails.js';
 import { initialOrderDraft, vehicleDetails } from './vehicleDetails.js';
+import type { SavedView } from './gameSave.js';
 import { MapGestures, transformCamera, type CameraTransform, type Point } from './mapGestures.js';
 
 type InteractionMode = 'inspect' | 'build_road' | 'pick_origin' | 'pick_destination' | 'barge_order';
@@ -125,8 +126,9 @@ export class AppController {
   private uiRefreshAccum = 0;
   private menuSignature = '';
   private tooltipsEnabled = true;
+  private readonly windowEvents=new AbortController();
 
-  constructor(root: HTMLElement, sim: GameSimulation) {
+  constructor(root: HTMLElement, sim: GameSimulation, private readonly onGameMenu?:()=>void, savedView?:SavedView) {
     this.root = root;
     this.sim = sim;
     this.roadPlanner = new RoadPlanner(sim);
@@ -162,8 +164,29 @@ export class AppController {
     this.economics = new EconomicsDialog(this.root,this.sim);
     this.renderer = new WorldCanvasRenderer(this.canvas, this.sim);
     this.renderer.resize();
+    if(savedView){
+      this.renderer.acknowledgeExistingEvents();
+      this.renderer.camera={...savedView.camera};this.speed=savedView.speed;this.paused=savedView.paused;
+      this.tooltipsEnabled=savedView.tooltipsEnabled;this.showTransportBars=savedView.showTransportBars;
+    }
     this.bindEvents();
     this.refreshUI();
+  }
+
+  /** Session owner stops ticking while its modal is open. */
+  public releaseInput():void {
+    this.keysPressed.clear();this.uiPointers.clear();this.gestures.reset();this.clearHover();
+    this.canvas.classList.remove('dragging');this.setMoreOpen(false);
+  }
+
+  public dispose():void {
+    this.windowEvents.abort();this.releaseInput();
+    if(this.spriteViewer)this.closeSpriteViewer();
+  }
+
+  public saveView():SavedView {
+    return {camera:{...this.renderer.camera},speed:this.speed,paused:this.paused,
+      tooltipsEnabled:this.tooltipsEnabled,showTransportBars:this.showTransportBars};
   }
 
   public tick(timeSec: number, dtSec: number): void {
@@ -248,10 +271,11 @@ export class AppController {
   }
 
   private bindEvents(): void {
-    window.addEventListener('resize', () => this.renderer.resize());
+    const signal=this.windowEvents.signal;
+    window.addEventListener('resize', () => this.renderer.resize(),{signal});
 
     window.addEventListener('keydown', (e) => {
-      if(this.economics.open)return; // native dialog keyboard handling; preserve current map/order mode
+      if(this.economics.open||this.root.querySelector('dialog.game-session-dialog[open]'))return; // native dialog keyboard handling; preserve current map/order mode
       const k = e.key.toLowerCase();
       if (this.spriteViewer) {
         if (k === 'escape') {
@@ -274,27 +298,27 @@ export class AppController {
           this.renderHud();
         }
       }
-    });
+    },{signal});
 
     window.addEventListener('keyup', (e) => {
       this.keysPressed.delete(e.key.toLowerCase());
-    });
+    },{signal});
 
     // Track UI contacts so periodic DOM refreshes cannot replace a button
     // between touch-down and touch-up or disrupt a scrolling panel.
     window.addEventListener('pointerdown', (e) => {
       if (e.target !== this.canvas) this.uiPointers.add(e.pointerId);
-    }, true);
+    }, {capture:true,signal});
     const clearUiPointer = (e: PointerEvent): void => { this.uiPointers.delete(e.pointerId); };
-    window.addEventListener('pointerup', clearUiPointer, true);
-    window.addEventListener('pointercancel', clearUiPointer, true);
+    window.addEventListener('pointerup', clearUiPointer, {capture:true,signal});
+    window.addEventListener('pointercancel', clearUiPointer, {capture:true,signal});
     window.addEventListener('blur', () => {
       this.keysPressed.clear();
       this.uiPointers.clear();
       this.gestures.reset();
       this.canvas.classList.remove('dragging');
       this.clearHover();
-    });
+    },{signal});
 
     this.canvas.addEventListener('contextmenu', (e) => {
       e.preventDefault();
@@ -698,6 +722,7 @@ export class AppController {
         </div>
 
         <div class="hud-group">
+          ${this.onGameMenu?'<button class="hud-btn" data-action="game-menu">Game</button>':''}
           <button class="hud-btn" data-action="pause">Pause</button>
           <button class="hud-btn" data-speed="1">1x</button>
           <button class="hud-btn" data-speed="3">3x</button>
@@ -720,6 +745,7 @@ export class AppController {
         </div>
       `;
 
+      this.hudEl.querySelector('[data-action="game-menu"]')?.addEventListener('click',()=>{this.releaseInput();this.onGameMenu?.();});
       this.hudEl.querySelector('[data-action="more"]')?.addEventListener('click', () => {
         this.setMoreOpen(!this.moreOpen);
       });

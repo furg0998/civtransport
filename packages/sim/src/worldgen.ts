@@ -33,6 +33,16 @@ export interface GeneratedWorld {
 
 /** Default playable map radius (hexes from centre to edge); ~721 hexes at radius 15. */
 export const DEFAULT_MAP_RADIUS = 15;
+/** New-game choices. Keep radius 15 for existing fixtures and debug URLs. */
+export const MAP_SIZES = [
+  {id:'small',label:'Small',radius:15},
+  {id:'medium',label:'Medium',radius:30},
+  {id:'large',label:'Large',radius:60},
+  {id:'huge',label:'Huge',radius:90},
+] as const;
+export const MAX_GAME_MAP_RADIUS=MAP_SIZES[MAP_SIZES.length-1].radius;
+export const mapTileCount=(radius:number)=>1+3*radius*(radius+1);
+export const isGameSeed=(seed:number)=>Number.isInteger(seed)&&seed>=0&&seed<=0xffffffff;
 
 /**
  * Terrain noise frequency per hex. Tuned for the smaller-hex / larger-map scale so ridges,
