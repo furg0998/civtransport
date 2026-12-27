@@ -454,7 +454,7 @@ export class AppController {
 
     this.menuEl.querySelector('.tile-menu')?.scrollTo(0, 0);
     // Default inspect mode: check if clicking a transporter sprite first
-    const clickedVehicle = this.renderer.pickVehicleAtScreen(sx, sy, touch);
+    const clickedVehicle = this.renderer.pickExpeditionAtScreen(sx,sy,touch) ?? this.renderer.pickVehicleAtScreen(sx, sy, touch);
     if (clickedVehicle) {
       this.selectedVehicleId = clickedVehicle;
       this.selectedHex = null;
@@ -537,7 +537,15 @@ export class AppController {
     const vid = this.renderer.pickVehicleAtScreen(sx, sy);
     const vehicle = vid ? this.sim.knownVehicles.find((x) => x.id === vid) : null;
 
-    if (vehicle) {
+    const groupId=this.renderer.pickExpeditionAtScreen(sx,sy);
+    const group=this.sim.knownExpeditions.find(g=>g.id===groupId);
+    if(group){
+      title=group.kind==='adventurer'?'Adventurers':'Settlers';
+      chip('👥',String(group.people));chip('🏡',this.sim.knownCities.find(c=>c.id===group.homeId)?.name??'');
+      chip('⏱️',labelize(group.status));
+      if(group.kind==='adventurer')chip('⚡',group.endurance.toFixed(1)+' endurance');
+      hints.push('Independent civilisation group');
+    } else if (vehicle) {
       title = `${VEHICLE_ICONS[vehicle.kind]} ${vehicle.name}`;
       chip('⏱️', vehicle.paused?'Paused':labelize(vehicle.state));
       chip(
@@ -890,6 +898,22 @@ export class AppController {
     }
 
     if (this.selectedVehicleId) {
+      const g=this.sim.knownExpeditions.find(x=>x.id===this.selectedVehicleId);
+      if(g){
+        const title=g.kind==='adventurer'?'Adventurers':'Settlers';
+        const home=this.sim.knownCities.find(c=>c.id===g.homeId);
+        const t=this.sim.getKnownTile(g.pos)!;const p=hexToWorld(t.q,t.r,t.elevation);
+        const screen=this.renderer.worldToScreen(p.x,p.y);
+        const html=`<div class="tile-menu" style="left:${Math.max(12,Math.min(window.innerWidth-280,screen.x+45))}px;top:${Math.max(66,Math.min(window.innerHeight-245,screen.y-55))}px">
+          <div class="tile-menu-title">${title}</div><div class="tile-menu-sub">Autonomous civilisation group</div>
+          <div class="tile-stats"><div class="stat-row"><span>Home</span><strong>${home?.name??''}</strong></div>
+          <div class="stat-row"><span>Committed residents</span><strong>${g.people}</strong></div>
+          <div class="stat-row"><span>Status</span><strong>${g.status}</strong></div>
+          ${g.kind==='adventurer'?`<div class="stat-row"><span>Endurance</span><strong>${g.endurance.toFixed(1)} / ${SIM_CONFIG.ADVENTURER_ENDURANCE}</strong></div>`:''}</div>
+          <button class="action-btn" data-exp-close>Close</button></div>`;
+        if(this.menuSignature!==html){this.menuSignature=html;this.menuEl.innerHTML=html;this.menuEl.querySelector('[data-exp-close]')?.addEventListener('click',()=>{this.selectedVehicleId=null;this.refreshUI();});}
+        return;
+      }
       const v = this.sim.knownVehicles.find((x) => x.id === this.selectedVehicleId);
       if (!v) {
         this.clearMenu();
@@ -930,6 +954,7 @@ export class AppController {
       statsHtml = `
         <div class="tile-stats">
           <div class="stat-row"><span>Population</span><strong>${Math.round(city.population)} / ${city.housingCapacity}</strong></div>
+          ${this.sim.knownExpeditions.filter(g=>g.homeId===city.id).map(g=>`<div class="stat-row"><span>${g.kind==='adventurer'?'Adventurers':'Settlers'}</span><strong>${g.people} · ${g.status}</strong></div>`).join('')}
           <div class="stat-row"><span>Food Balance</span><strong>${city.foodLastSurplus >= 0 ? '+' : ''}${city.foodLastSurplus.toFixed(1)}/mo</strong></div>
           <div class="stat-row"><span>Food Resilience</span><strong>${city.foodResilienceMonths.toFixed(1)} / ${city.foodResilienceCap} mo</strong></div>
           <div class="stat-row"><span>City Wealth</span><strong>${Math.round(city.wealth)}</strong></div>

@@ -48,6 +48,8 @@ import { restEndurance, travelEnduranceSpeed, travelEndurance, arrivalEndurance 
 import { shouldDepart,validLoadingPolicy } from './loadingPolicy.js';
 import { WaterRouter, waterSpeedMultiplier } from './waterRoutes.js';
 import { newWharfFlow,recordWharfTransfer,rolloverWharfFlows } from './wharfThroughput.js';
+import { chooseFrontier, expeditionEdge, expeditionRoutes, expeditionRestTile, expeditionTurn } from './expeditions.js';
+import type { Expedition, ExpeditionEvent } from './types.js';
 import { nearFreshwater, navigableWater } from './hydrology.js';
 import { DEFAULT_MAP_RADIUS, generateWorld, type WorldOptions } from './worldgen.js';
 
@@ -64,7 +66,7 @@ export interface RoadRoutePreview extends ActionResult {
   tiles: Map<string, HexTile>;
 }
 
-export interface SimulationOptions extends WorldOptions { neutralWeights?: boolean; legacyPayout?: boolean; operatingCosts?: OperatingRateOverrides; /** Explicit test/debug fixture only. */ discovery?: 'all' }
+export interface SimulationOptions extends WorldOptions { neutralWeights?: boolean; legacyPayout?: boolean; operatingCosts?: OperatingRateOverrides; /** Explicit test/debug fixture only. */ discovery?: 'all'; /** Historical economy QA only; never set by the game UI. */ legacySettlement?: boolean }
 
 export class GameSimulation {
   public state: SimState;
@@ -73,6 +75,8 @@ export class GameSimulation {
   private nextVehicleId = 1;
   private nextProjectId = 1;
   private nextEventId = 1;
+  private nextExpeditionId = 1;
+  private lastAdventureMonth:Record<string,number>={};
   private waterRouter: WaterRouter;
 
   constructor(seed = 42, radius = DEFAULT_MAP_RADIUS, public readonly options: SimulationOptions = {}) {
@@ -90,6 +94,10 @@ export class GameSimulation {
       playerMoney: SIM_CONFIG.STARTING_MONEY,
       tiles: world.tiles,
       cities: world.cities,
+      expeditions: [],
+      expeditionEvents: [],
+      settlementReservations: {},
+      populationLedger: {initial:world.cities.reduce((n,c)=>n+c.population,0),births:0,deaths:0,settlementCharges:0,settlementRefunds:0,legacyCreated:0},
       vehicles: [],
       retiredVehicles: {},
       wharfFlows: {},
@@ -149,6 +157,9 @@ export class GameSimulation {
   }
   public isVehicleDiscovered(v: Vehicle): boolean {
     return this.isDiscovered(v.pos) && (!v.nextPos || this.isDiscovered(v.nextPos));
+  }
+  public get knownExpeditions(): Expedition[] {
+    return this.state.expeditions.filter(g=>this.isDiscovered(g.pos)&&(!g.nextPos||this.isDiscovered(g.nextPos))&&this.knownCities.some(c=>c.id===g.homeId));
   }
   public get knownVehicles(): Vehicle[] {
     return this.state.vehicles.filter(v=>this.isVehicleDiscovered(v));
@@ -893,6 +904,7 @@ export class GameSimulation {
 
       // Step vehicles on a fixed timestep so throughput is identical across playback speeds
       this.stepVehicles(FIXED_STEP);
+      this.stepExpeditions(FIXED_STEP);
 
       // Step economic months on fixed interval
       this.monthAccumulator += FIXED_STEP;
@@ -1559,6 +1571,7 @@ export class GameSimulation {
       const surplus = totalFood - city.foodDemand;
       city.foodLastSurplus = surplus;
 
+      const beforePopulation=city.population;
       if (surplus >= 0) {
         // Exact sufficiency is not a surplus: neither bank nor consume resilience.
         if (surplus > 0) {
@@ -1591,6 +1604,9 @@ export class GameSimulation {
         }
       }
 
+      const delta=city.population-beforePopulation;
+      if(delta>=0)this.state.populationLedger.births+=delta;
+      else this.state.populationLedger.deaths-=delta;
       city.foodDeliveredThisMonth = 0;
 
       // Population-driven city wealth
@@ -1604,6 +1620,7 @@ export class GameSimulation {
 
       // Independent settlement founding
       this.stepSettlementFounding(city);
+      if(!this.options.legacySettlement)this.dispatchAdventurers(city);
 
       totalCivPop += city.population;
       totalWorkshops += city.workshopCount;
@@ -1802,8 +1819,9 @@ export class GameSimulation {
     return owner;
   }
 
-  private isReservedByCityProject(coord: HexCoord): boolean {
-    return this.state.cities.some(
+  private isReservedByCityProject(coord: HexCoord, ignoreExpedition?:string): boolean {
+    const reserved=this.state.settlementReservations[hexKey(coord)];
+    return (!!reserved&&reserved!==ignoreExpedition)||this.state.cities.some(
       (c) =>
         c.activeProject &&
         c.activeProject.kind !== 'public_road' &&
@@ -1895,24 +1913,173 @@ export class GameSimulation {
     return null;
   }
 
-  private stepSettlementFounding(city: City): void {
-    if (this.state.cities.length >= SIM_CONFIG.MAX_CITIES) return;
-    if (city.population < SIM_CONFIG.FOUNDING_MIN_POP || city.wealth < SIM_CONFIG.FOUNDING_MIN_WEALTH) {
-      return;
+  private expeditionEvent(g:Expedition,action:ExpeditionEvent['action'],details:Partial<ExpeditionEvent>={}):void {
+    this.state.expeditionEvents.push({time:this.state.elapsedSeconds,month:this.state.monthIndex,id:g.id,kind:g.kind,action,
+      pos:{...g.pos},people:g.people,endurance:g.endurance,homeId:g.homeId,target:g.target&&{...g.target},...details});
+  }
+
+  private newExpedition(city:City,kind:Expedition['kind']):Expedition {
+    return {id:'exp-'+this.nextExpeditionId++,kind,homeId:city.id,people:kind==='adventurer'?SIM_CONFIG.ADVENTURER_PEOPLE:SIM_CONFIG.SETTLER_PEOPLE,
+      pos:{...city.center},progress:0,entry:-1,status:'outbound',resume:'outbound',path:[],endurance:kind==='adventurer'?SIM_CONFIG.ADVENTURER_ENDURANCE:0,
+      endured:0,edgeCost:0,retryAt:0};
+  }
+
+  private dispatchAdventurers(city:City):void {
+    const C=SIM_CONFIG;
+    if(city.population-C.ADVENTURER_PEOPLE<C.ADVENTURER_MIN_REMAINING||city.wealth<C.ADVENTURER_MIN_WEALTH||
+      city.foodResilienceMonths<C.ADVENTURER_MIN_RESILIENCE||city.foodLastSurplus+C.ADVENTURER_PEOPLE*C.FOOD_PER_POP<0||
+      this.state.expeditions.filter(g=>g.homeId===city.id&&g.kind==='adventurer').length>=C.MAX_ADVENTURERS_PER_CITY||
+      this.state.monthIndex-(this.lastAdventureMonth[city.id]??-C.ADVENTURER_COOLDOWN_MONTHS)<C.ADVENTURER_COOLDOWN_MONTHS)return;
+    if(this.options.discovery==='all'||Object.keys(this.state.discovered).length===this.state.tiles.size)return;
+    const g=this.newExpedition(city,'adventurer');
+    const trail=chooseFrontier(this.state.tiles,g,city.center,this.isDiscovered);
+    // Failed attempts are also throttled; do not search every month with no reachable frontier.
+    this.lastAdventureMonth[city.id]=this.state.monthIndex;
+    if(!trail)return;
+    g.path=trail.path.slice(1);g.target=trail.path.at(-1);
+    city.population-=g.people;this.state.expeditions.push(g);this.expeditionEvent(g,'depart');
+  }
+
+  private validSettlementSite(site:HexCoord,ignore?:string):boolean {
+    const tile=this.getTile(site);
+    if(!tile||!this.isDiscovered(site)||tile.terrain!=='plains'||!expeditionRestTile(tile)||
+      tile.building!=='none'||tile.cityId!==null||this.isReservedByCityProject(site,ignore))return false;
+    // Eligibility must use observed freshwater, not hidden geography.
+    if(!hexNeighbors(site).concat([site]).some(n=>hexNeighbors(n).concat([n]).some(p=>{
+      const t=this.getKnownTile(p);return t?.water?.freshwater&&t.water.kind!=='shore'&&hexDistance(site,p)<=2;
+    })))return false;
+    const min=Math.min(...this.state.cities.map(c=>hexDistance(site,c.center)));
+    if(min<=SIM_CONFIG.TERRITORY_RADIUS||min<SIM_CONFIG.SETTLEMENT_MIN_SPACING||min>SIM_CONFIG.SETTLEMENT_MAX_SPACING)return false;
+    for(const [key,id] of Object.entries(this.state.settlementReservations)){
+      if(id!==ignore&&hexDistance(site,this.state.tiles.get(key)!)<SIM_CONFIG.SETTLEMENT_MIN_SPACING)return false;
     }
+    return true;
+  }
 
-    const rate = this.hasCivTech('urban_planning')
-      ? SIM_CONFIG.URBAN_PLANNING_SETTLER_RATE
-      : SIM_CONFIG.SETTLER_PROGRESS_RATE;
-    city.settlerProgress += rate;
-    if (city.settlerProgress < SIM_CONFIG.SETTLER_PROGRESS_GOAL) return;
+  private stepSettlementFounding(city: City): void {
+    const C=SIM_CONFIG;
+    if (this.state.cities.length+Object.keys(this.state.settlementReservations).length >= C.MAX_CITIES) return;
+    if (city.population < C.FOUNDING_MIN_POP || city.wealth < C.FOUNDING_MIN_WEALTH) return;
+    const rate = this.hasCivTech('urban_planning') ? C.URBAN_PLANNING_SETTLER_RATE : C.SETTLER_PROGRESS_RATE;
+    city.settlerProgress=Math.min(C.SETTLER_PROGRESS_GOAL,city.settlerProgress+rate);
+    if(city.settlerProgress<C.SETTLER_PROGRESS_GOAL)return;
+    if(this.options.legacySettlement){
+      const site=this.findNewSettlementSite();if(!site)return;
+      city.settlerProgress=0;city.wealth-=C.SETTLING_WEALTH_COST;
+      this.state.populationLedger.legacyCreated+=C.NEW_CITY_POPULATION;
+      this.foundCity(site,C.NEW_CITY_POPULATION,true);return;
+    }
+    if(city.population-C.SETTLER_PEOPLE<C.SETTLER_MIN_REMAINING||
+      (city.foodLastSurplus+C.SETTLER_PEOPLE*C.FOOD_PER_POP<0&&city.foodResilienceMonths<C.SETTLER_MIN_RESILIENCE)||
+      this.state.expeditions.some(g=>g.homeId===city.id&&g.kind==='settler'))return;
+    const routes=expeditionRoutes(this.state.tiles,city.center,this.isDiscovered);
+    let best:HexCoord|undefined,score=-Infinity;
+    for(const t of this.state.tiles.values()){
+      if(!this.validSettlementSite(t)||!routes.has(hexKey(t)))continue;
+      let value=0;
+      for(const other of this.state.tiles.values()){
+        if(!this.isDiscovered(other))continue;
+        const d=hexDistance(t,other);if(d>C.SITE_SCORE_RADIUS)continue;
+        if(['farm','lumber_camp','quarry'].includes(other.building))value+=C.SITE_INDUSTRY_SCORE-d*C.SITE_INDUSTRY_DIST_PENALTY;
+        if(other.water?.freshwater&&other.water.kind!=='shore'&&d<=C.SITE_RIVER_MAX_DIST)value+=C.SITE_RIVER_SCORE;
+        if(other.terrain==='plains'&&d===1)value+=C.SITE_PLAINS_SCORE;
+      }
+      value-=routes.get(hexKey(t))!.cost*.5;
+      if(value>score){score=value;best={q:t.q,r:t.r};}
+    }
+    if(!best)return;
+    const g=this.newExpedition(city,'settler');g.target=best;g.path=routes.get(hexKey(best))!.path.slice(1);
+    this.state.settlementReservations[hexKey(best)]=g.id;
+    city.settlerProgress=0;city.wealth-=C.SETTLING_WEALTH_COST;this.state.populationLedger.settlementCharges+=C.SETTLING_WEALTH_COST;
+    city.population-=g.people;this.state.expeditions.push(g);this.expeditionEvent(g,'depart');
+  }
 
-    const site = this.findNewSettlementSite();
-    if (!site) return;
+  private returnExpedition(g:Expedition):void {
+    if(g.kind==='settler'&&g.target&&this.state.settlementReservations[hexKey(g.target)]===g.id){
+      delete this.state.settlementReservations[hexKey(g.target)];this.expeditionEvent(g,'cancel');
+    }
+    g.target=undefined;g.path=[];g.status='returning';g.resume='returning';
+    this.expeditionEvent(g,'returning');
+  }
 
-    city.settlerProgress = 0;
-    city.wealth -= SIM_CONFIG.SETTLING_WEALTH_COST;
+  private strand(g:Expedition):void {
+    if(g.status!=='stranded'){g.resume=g.status;g.status='stranded';this.expeditionEvent(g,'stranded');}
+    g.retryAt=this.state.elapsedSeconds+SIM_CONFIG.EXPEDITION_RETRY_SECONDS;
+  }
 
+  private stepExpeditions(dt:number):void {
+    const C=SIM_CONFIG,tiles=this.state.tiles;
+    for(const g of [...this.state.expeditions]){
+      const home=this.getCityById(g.homeId);if(!home){this.strand(g);continue;}
+      if(g.kind==='settler'&&g.target&&!this.validSettlementSite(g.target,g.id))this.returnExpedition(g);
+      if(g.status==='stranded'){
+        if(this.state.elapsedSeconds<g.retryAt)continue;
+        if(g.nextPos&&!Number.isFinite(expeditionEdge(tiles,g.pos,g.nextPos,this.isDiscovered))){g.retryAt=this.state.elapsedSeconds+C.EXPEDITION_RETRY_SECONDS;continue;}
+        if(!g.nextPos&&g.resume==='returning'){
+          const route=expeditionRoutes(tiles,g.pos,this.isDiscovered,g.entry).get(hexKey(home.center));
+          if(!route||(g.kind==='adventurer'&&route.cost>g.endurance+1e-8)){g.retryAt=this.state.elapsedSeconds+C.EXPEDITION_RETRY_SECONDS;continue;}
+        }
+        g.status=g.resume;this.expeditionEvent(g,'recovered');
+      }
+      if(g.nextPos){
+        const cost=expeditionEdge(tiles,g.pos,g.nextPos,this.isDiscovered);
+        if(!Number.isFinite(cost)){if(g.kind==='settler'&&g.target)this.returnExpedition(g);this.strand(g);continue;}
+        const advance=Math.min(1-g.progress,dt*C.EXPEDITION_SPEED);
+        const debit=advance*g.edgeCost;
+        if(g.kind==='adventurer'&&debit>g.endurance+1e-8){this.strand(g);continue;}
+        g.progress+=advance;g.endured+=debit;
+        if(g.kind==='adventurer')g.endurance=Math.max(0,g.endurance-debit);
+        if(g.progress<1-1e-9)continue;
+        g.entry=directionBetween(g.nextPos,g.pos);g.pos=g.nextPos;g.nextPos=undefined;g.progress=0;
+        const revealed=this.revealFromObservation(g.pos,1);
+        if(revealed.length)this.expeditionEvent(g,'observe',{revealed});
+      }
+      if(g.status==='returning'&&hexEquals(g.pos,home.center)){
+        home.population+=g.people;
+        if(g.kind==='settler'){home.wealth+=C.SETTLING_WEALTH_COST;this.state.populationLedger.settlementRefunds+=C.SETTLING_WEALTH_COST;}
+        this.expeditionEvent(g,'return');this.state.expeditions=this.state.expeditions.filter(x=>x!==g);continue;
+      }
+      if(g.status==='outbound'&&g.kind==='settler'&&g.target&&hexEquals(g.pos,g.target)){
+        if(this.validSettlementSite(g.target,g.id)&&this.state.settlementReservations[hexKey(g.target)]===g.id){
+          delete this.state.settlementReservations[hexKey(g.target)];
+          this.foundCity(g.target,g.people,false);this.expeditionEvent(g,'found');
+          this.state.expeditions=this.state.expeditions.filter(x=>x!==g);continue;
+        }
+        this.returnExpedition(g);
+      }
+      // Recompute only at tile boundaries, and use physical entry port on passes.
+      if(g.status==='outbound'&&g.kind==='adventurer'&&!g.path.length){
+        const trail=chooseFrontier(tiles,g,home.center,this.isDiscovered);
+        if(trail){g.path=trail.path.slice(1);g.target=trail.path.at(-1);}
+        else this.returnExpedition(g);
+      }
+      if(g.status==='outbound'&&g.kind==='settler'&&g.target){
+        const path=expeditionRoutes(tiles,g.pos,this.isDiscovered,g.entry).get(hexKey(g.target));
+        if(path)g.path=path.path.slice(1);else this.returnExpedition(g);
+      }
+      if(g.status==='returning'){
+        const route=expeditionRoutes(tiles,g.pos,this.isDiscovered,g.entry).get(hexKey(home.center));
+        if(!route||(g.kind==='adventurer'&&route.cost>g.endurance+1e-8)){this.strand(g);continue;}
+        g.path=route.path.slice(1);
+      }
+      const next=g.path[0];
+      if(!next){this.strand(g);continue;}
+      const cost=expeditionEdge(tiles,g.pos,next,this.isDiscovered),entry=directionBetween(next,g.pos);
+      const turn=expeditionTurn(this.getTile(g.pos)!,g.entry,directionBetween(g.pos,next));
+      if(!Number.isFinite(cost)||!turn){if(g.status==='outbound'){this.returnExpedition(g);continue;}this.strand(g);continue;}
+      let reserve:number|undefined;
+      if(g.kind==='adventurer'){
+        reserve=expeditionRoutes(tiles,next,this.isDiscovered,entry).get(hexKey(home.center))?.cost??Infinity;
+        if(cost+reserve>g.endurance+1e-8){
+          if(g.status==='outbound'){this.returnExpedition(g);continue;}this.strand(g);continue;
+        }
+      }
+      g.path.shift();g.nextPos={...next};g.edgeCost=cost;g.progress=0;
+      this.expeditionEvent(g,'advance',{reserve,cost,next:{...next}});
+    }
+  }
+
+  private foundCity(site:HexCoord,population:number,legacy:boolean):void {
     const newIndex = this.state.cities.length;
     const newId = `city-${newIndex + 1}`;
     const newName = CITY_NAMES[newIndex % CITY_NAMES.length];
@@ -1921,7 +2088,7 @@ export class GameSimulation {
     centerTile.building = 'city_hall';
     centerTile.cityId = newId;
     centerTile.stockpile.mail = SIM_CONFIG.NEW_CITY_STARTER_MAIL;
-    centerTile.productionRate.mail = SIM_CONFIG.NEW_CITY_POPULATION * SIM_CONFIG.MAIL_PER_POP;
+    centerTile.productionRate.mail = population * SIM_CONFIG.MAIL_PER_POP;
     if (centerTile.roadSurface === 'none') {
       centerTile.roadSurface = 'dirt';
     }
@@ -1937,6 +2104,7 @@ export class GameSimulation {
       const nt = this.getTile(n);
       if (
         nt &&
+        (legacy || (this.isDiscovered(n)&&expeditionRestTile(nt)&&Number.isFinite(expeditionEdge(this.state.tiles,site,n,this.isDiscovered)))) &&
         nt.building === 'none' &&
         nt.cityId === null &&
         TERRAIN_DEFS[nt.terrain].buildableForCity &&
@@ -1957,7 +2125,7 @@ export class GameSimulation {
       name: newName,
       center: site,
       tiles: newTiles,
-      population: SIM_CONFIG.NEW_CITY_POPULATION,
+      population,
       housingCapacity:
         SIM_CONFIG.CITY_HALL_HOUSING +
         houseCount *
@@ -1967,10 +2135,10 @@ export class GameSimulation {
       houseCount,
       workshopCount: 0,
       wealth: SIM_CONFIG.NEW_CITY_WEALTH,
-      foodLocalProduction: SIM_CONFIG.NEW_CITY_FOOD_PRODUCTION,
-      foodDemand: SIM_CONFIG.NEW_CITY_FOOD_DEMAND,
+      foodLocalProduction: legacy?SIM_CONFIG.NEW_CITY_FOOD_PRODUCTION:(SIM_CONFIG.FOOD_BASE_PRODUCTION+houseCount*SIM_CONFIG.FOOD_PRODUCTION_PER_HOUSE)*(this.hasCivTech('granaries')?SIM_CONFIG.GRANARIES_FARM_MULT:1),
+      foodDemand: legacy?SIM_CONFIG.NEW_CITY_FOOD_DEMAND:population*SIM_CONFIG.FOOD_PER_POP,
       foodDeliveredThisMonth: 0,
-      foodLastSurplus: SIM_CONFIG.NEW_CITY_SURPLUS,
+      foodLastSurplus: legacy?SIM_CONFIG.NEW_CITY_SURPLUS:(SIM_CONFIG.FOOD_BASE_PRODUCTION+houseCount*SIM_CONFIG.FOOD_PRODUCTION_PER_HOUSE)*(this.hasCivTech('granaries')?SIM_CONFIG.GRANARIES_FARM_MULT:1)-population*SIM_CONFIG.FOOD_PER_POP,
       foodResilienceMonths: SIM_CONFIG.NEW_CITY_RESILIENCE,
       foodResilienceCap:
         SIM_CONFIG.DEFAULT_RESILIENCE_CAP +

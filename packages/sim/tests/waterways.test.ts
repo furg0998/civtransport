@@ -254,7 +254,11 @@ it('founds actual eligible settlements when growth preconditions are met',()=>{
   for(const seed of [41,42,43]){
     const sim=new GameSimulation(seed,undefined,{discovery:'all'});const capital=sim.state.cities[0];
     capital.population=60;capital.housingCapacity=120;capital.wealth=500;capital.settlerProgress=100;
+    capital.foodDeliveredThisMonth=20;capital.foodResilienceMonths=4;
     sim.step(12);
+    expect(sim.state.cities.length).toBe(1);
+    expect(sim.state.expeditions.some(g=>g.kind==='settler')).toBe(true);
+    sim.step(60);
     expect(sim.state.cities.length).toBeGreaterThan(1);
     expect(sim.state.cities.every(c=>nearFreshwater(sim.state.tiles,c.center))).toBe(true);
   }

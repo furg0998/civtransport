@@ -251,6 +251,31 @@ export interface EconomyMetrics {
   totalResearchSpent: number;
 }
 
+export interface Expedition {
+  id:string;
+  kind:'adventurer'|'settler';
+  homeId:string;
+  people:number;
+  pos:HexCoord;
+  nextPos?:HexCoord;
+  progress:number;
+  entry:number;
+  status:'outbound'|'returning'|'stranded';
+  target?:HexCoord;
+  path:HexCoord[];
+  endurance:number;
+  endured:number;
+  edgeCost:number;
+  retryAt:number;
+  resume:'outbound'|'returning';
+}
+export interface ExpeditionEvent {
+  time:number; month:number; id:string; kind:Expedition['kind'];
+  action:'depart'|'advance'|'observe'|'returning'|'stranded'|'recovered'|'return'|'found'|'cancel';
+  pos:HexCoord; people:number; endurance:number; target?:HexCoord; revealed?:string[];
+  homeId:string; reserve?:number; next?:HexCoord; cost?:number;
+}
+export interface PopulationLedger { initial:number; births:number; deaths:number; settlementCharges:number; settlementRefunds:number; legacyCreated:number }
 export interface SimState {
   seed: number;
   radius: number;
@@ -264,6 +289,10 @@ export interface SimState {
   playerMoney: number;
   tiles: Map<string, HexTile>;
   cities: City[];
+  expeditions: Expedition[];
+  expeditionEvents: ExpeditionEvent[];
+  settlementReservations: Record<string,string>;
+  populationLedger: PopulationLedger;
   vehicles: Vehicle[];
   retiredVehicles: Record<string,RetiredVehicle>;
   wharfFlows: Record<string,WharfFlow>;

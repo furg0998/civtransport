@@ -29,6 +29,7 @@ import {
 import { deliveryCreditLabels, DELIVERY_CREDIT_SECONDS, DELIVERY_PREVIEW_SECONDS } from './deliveryPopups.js';
 import { drawWaterGeometry, drawWaterRipples, drawWharf } from './waterArt.js';
 import { drawHexBase, drawHexFeatureAndBuilding, drawHexRoads, drawPixelBuildingLabels } from './terrainArt.js';
+import { drawExpedition } from './expeditionArt.js';
 import { drawVehicleSprite, getVehicleHitBounds } from './sprites.js';
 import { pickVehicleInWorld } from './vehiclePicking.js';
 import { TileSystem, type TileArtStats } from './tileSystem.js';
@@ -218,6 +219,16 @@ export class WorldCanvasRenderer {
       Math.abs(w.y-center.y)<HEX_RADIUS&&pointInPolygon(w.x,w.y,corners));
   }
 
+  private expeditionPositions=new Map<string,Point2D>();
+  public pickExpeditionAtScreen(sx:number,sy:number,touch=false):string|null {
+    const w=this.screenToWorld(sx,sy),pad=touch?12/this.camera.zoom:3/this.camera.zoom;
+    let id:string|null=null,best=Infinity;
+    for(const g of this.sim.knownExpeditions){
+      const p=this.expeditionPositions.get(g.id);if(!p)continue;
+      const dx=w.x-p.x,dy=w.y-p.y+14,d=dx*dx+dy*dy;
+      if(Math.abs(dx)<=22+pad&&Math.abs(dy)<=18+pad&&d<best){best=d;id=g.id;}
+    }return id;
+  }
   public pickVehicleAtScreen(sx: number, sy: number, touch = false): string | null {
     const candidates = this.sim.knownVehicles.flatMap(v => {
       const position = this.vehicleScreenPositions.get(v.id);
@@ -428,6 +439,17 @@ export class WorldCanvasRenderer {
         ctx.fillStyle='#342d22';ctx.fillRect(x,y,w,h);
         ctx.fillStyle='#ffe08b';ctx.fillRect(x+4/z,y+3/z,2/z,6/z);ctx.fillRect(x+8/z,y+3/z,2/z,6/z);
       }
+    }
+
+    this.expeditionPositions.clear();
+    for(const g of this.sim.knownExpeditions){
+      const a=this.sim.getKnownTile(g.pos),b=g.nextPos?this.sim.getKnownTile(g.nextPos):a;if(!a||!b)continue;
+      const p=hexToWorld(a.q,a.r,a.elevation),q=hexToWorld(b.q,b.r,b.elevation);
+      const pos={x:p.x+(q.x-p.x)*g.progress,y:p.y+(q.y-p.y)*g.progress};
+      // Keep the party slightly off the carriage line, including when it passes a vehicle.
+      pos.x+=7;pos.y+=4;
+      drawExpedition(ctx,g,pos,g.id===overlay.selectedVehicleId,timeSec);
+      this.expeditionPositions.set(g.id,pos);
     }
 
     // Screen-sized bars drawn after all sprites so following traffic cannot
