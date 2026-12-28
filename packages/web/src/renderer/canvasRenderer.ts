@@ -469,6 +469,11 @@ export class WorldCanvasRenderer {
       const pos={x:p.x+(q.x-p.x)*g.progress,y:p.y+(q.y-p.y)*g.progress};
       drawConflictPerson(ctx,g,pos,'scout',this.transportArt);
     }
+    for(const g of this.sim.knownInfantry){
+      const a=this.sim.getKnownTile(g.pos),b=g.nextPos?this.sim.getKnownTile(g.nextPos):a;if(!a||!b)continue;
+      const p=hexToWorld(a.q,a.r,a.elevation),q=hexToWorld(b.q,b.r,b.elevation);
+      drawConflictPerson(ctx,g,{x:p.x+(q.x-p.x)*g.progress+5,y:p.y+(q.y-p.y)*g.progress+4},g.faction,this.transportArt);
+    }
     this.expeditionPositions.clear();
     for(const g of this.sim.knownExpeditions){
       const a=this.sim.getKnownTile(g.pos),b=g.nextPos?this.sim.getKnownTile(g.nextPos):a;if(!a||!b)continue;

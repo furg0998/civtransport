@@ -76,3 +76,24 @@ describe('09c civic supply',()=>{
     expect(c.defence[city.id].wood).toBe(20);expect(s.metrics.totalRevenue).toBe(d.payout);
   });
 });
+
+import {stepInfantry,type Infantry} from '../src/index.js';
+describe('09d autonomous infantry',()=>{
+  it('musters once after report; three trained defenders defeat a two-unit wave with a possible casualty',()=>{
+    const sim=new GameSimulation(42,12,{mode:'conflict'}),s=sim.state,c=s.conflict!,city=s.cities[0];
+    city.population=40;
+    const home={q:city.center.q+1,r:city.center.r};
+    for(const t of s.tiles.values()){t.terrain='plains';delete t.water;t.roadMask=0;t.roadSurface='none';s.discovered[hexKey(t)]=true;}
+    c.camps.push({id:'camp-1',pos:home,eligibleCityId:city.id,foundedMonth:12,phase:'reported',targetCityId:city.id,known:{...s.discovered},nextAction:0});c.nextId=2;
+    c.alerts.push({id:'alert-2',cityId:city.id,campId:'camp-1',observed:home,reported:true,at:0});c.nextId=3;
+    receiveDefence(s,city,'wood',60);receiveDefence(s,city,'stone',30);stepTraining(s);
+    stepInfantry(s,.025);expect(c.infantry).toHaveLength(0);expect(c.camps[0].phase).toBe('muster');
+    s.elapsedSeconds=INFANTRY.trainingSeconds;stepTraining(s);expect(c.infantry).toHaveLength(3);
+    c.infantry[0].health=40; // previously wounded garrison member in controlled fixture
+    for(let i=0;i<2000;i++){s.elapsedSeconds+=.025;stepInfantry(s,.025);}
+    expect(c.confirmedRaids).toBe(1);expect(c.rebelDeaths).toBe(2);expect(c.infantry.some(u=>u.faction==='rebel')).toBe(false);
+    expect(c.cityDeaths).toBeGreaterThanOrEqual(1);expect(c.cityDeaths).toBeLessThan(3);
+    expect(c.infantry.length+c.cityDeaths).toBe(3);
+    expect(c.alerts).toHaveLength(0);
+  });
+});

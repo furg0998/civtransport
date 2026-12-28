@@ -1,4 +1,4 @@
-import { newConflict, validateConflict, observeCamps, stepScouts, stepTraining, defenceNeed, receiveDefence, INFANTRY, generateCamps, campReserved, currentlyObserved, type GameMode } from './conflict.js';
+import { newConflict, validateConflict, observeCamps, stepScouts, stepTraining, stepInfantry, defenceNeed, receiveDefence, INFANTRY, generateCamps, campReserved, currentlyObserved, type GameMode } from './conflict.js';
 import {
   addEdge,
   directionBetween,
@@ -247,6 +247,7 @@ export class GameSimulation {
   public get mode():GameMode {return this.state.mode??'peaceful';}
   public get knownCamps(){return (this.state.conflict?.sightings??[]).filter(c=>this.isDiscovered(c.pos)).map(c=>({...c,visible:currentlyObserved(this.state,c.pos)}));}
   public get knownScouts(){return (this.state.conflict?.scouts??[]).filter(g=>currentlyObserved(this.state,g.pos)&&(!g.nextPos||currentlyObserved(this.state,g.nextPos))).map(g=>({id:g.id,pos:g.pos,nextPos:g.nextPos,progress:g.progress,entry:g.entry,health:g.health,returning:g.returning}));}
+  public get knownInfantry(){return (this.state.conflict?.infantry??[]).filter(g=>currentlyObserved(this.state,g.pos)&&(!g.nextPos||currentlyObserved(this.state,g.nextPos))).map(g=>({id:g.id,pos:g.pos,nextPos:g.nextPos,progress:g.progress,entry:g.entry,health:g.health,faction:g.faction,status:g.status}));}
   public cityWarning(cityId:string){return this.knownCities.some(c=>c.id===cityId)&&(this.state.conflict?.alerts.some(a=>a.cityId===cityId)??false);}
   public civicDefence(cityId:string){
     const city=this.knownCities.find(c=>c.id===cityId),c=this.state.conflict;if(!city||!c)return undefined;
@@ -1008,7 +1009,7 @@ export class GameSimulation {
       // Step vehicles on a fixed timestep so throughput is identical across playback speeds
       this.stepVehicles(FIXED_STEP);
       this.stepExpeditions(FIXED_STEP);
-      if(this.state.conflict){stepScouts(this.state,FIXED_STEP);stepTraining(this.state);observeCamps(this.state);}
+      if(this.state.conflict){stepScouts(this.state,FIXED_STEP);stepTraining(this.state);stepInfantry(this.state,FIXED_STEP);observeCamps(this.state);}
 
       // Step economic months on fixed interval
       this.monthAccumulator += FIXED_STEP;

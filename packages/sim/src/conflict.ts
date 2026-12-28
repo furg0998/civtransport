@@ -7,11 +7,11 @@ export type GameMode='peaceful'|'conflict';
 export const CONFLICT_CONFIG={
   graceMonths:12, cooldownMonths:12, minRange:6,maxRange:15,maxCost:25,
   spawnChance:.28,maxCamps:8,citiesPerCamp:2,vision:2,checksPerMonth:3,
-  observationSeconds:.25,scoutDelay:12,scoutDuration:96,scoutSpeed:1.6,scoutSight:2,scoutRange:17
+  observationSeconds:.25,scoutDelay:12,scoutDuration:96,scoutSpeed:1.6,scoutSight:2,scoutRange:17,musterSeconds:18,raidSeconds:90,retreatSeconds:30,raidSize:2,combatInterval:.5
 } as const;
 export interface RebelCamp {
   id:string; pos:HexCoord; eligibleCityId:string; foundedMonth:number;
-  phase:'dormant'|'scouting'|'reported'; nextAction:number; targetCityId?:string;
+  phase:'dormant'|'scouting'|'reported'|'muster'|'raid'|'retreat'|'ended'; nextAction:number; targetCityId?:string; known?:Record<string,true>;
 }
 export interface Scout {
   id:string;campId:string;pos:HexCoord;nextPos?:HexCoord;progress:number;entry:number;
@@ -19,20 +19,20 @@ export interface Scout {
   returning:boolean;targetCityId?:string;health:number;
 }
 export interface CityAlert {id:string;cityId:string;campId:string;observed:HexCoord;reported:boolean;at:number}
-export const INFANTRY={id:'infantry',recipe:{wood:20,stone:10},residents:1,trainingSeconds:12,health:100,cap:3,residentFloor:18,urgency:1.5} as const;
+export const INFANTRY={id:'infantry',recipe:{wood:20,stone:10},residents:1,trainingSeconds:12,health:100,speed:1.2,attack:12,cityDefence:.8,cap:3,residentFloor:18,urgency:1.5} as const;
 export type DefenceCargo=keyof typeof INFANTRY.recipe;
 export interface TrainingJob {id:string;finishAt:number}
-export interface Infantry {id:string;kind:typeof INFANTRY.id;faction:'city'|'rebel';homeId:string;pos:HexCoord;health:number}
+export interface Infantry {id:string;kind:typeof INFANTRY.id;faction:'city'|'rebel';homeId:string;pos:HexCoord;health:number;nextPos?:HexCoord;progress:number;entry:number;path:HexCoord[];nextPlan:number;status:'garrison'|'moving'|'fighting'|'retreating'|'blocked';goal?:HexCoord;known:Record<string,true>}
 export interface DefenceStock {wood:number;stone:number;training:TrainingJob[];received:Record<DefenceCargo,number>;consumed:Record<DefenceCargo,number>}
 export interface CampSighting {id:string;pos:HexCoord;seenAt:number}
 export interface ConflictState {
   nextId:number;random:number;nextMonth:number;cityCursor:number;nextObservation:number;
   camps:RebelCamp[];defence:Record<string,DefenceStock>;infantry:Infantry[];scouts:Scout[];alerts:CityAlert[];sightings:CampSighting[];cooldowns:Record<string,number>;
-  candidateChecks:number;pathSearches:number;
+  candidateChecks:number;pathSearches:number;nextCombat:number;cityDeaths:number;rebelDeaths:number;confirmedRaids:number;
 }
 export function newConflict(seed:number):ConflictState {
   return {nextId:1,random:(seed^0x89abcd01)>>>0,nextMonth:CONFLICT_CONFIG.graceMonths,
-    cityCursor:0,nextObservation:0,camps:[],defence:{},infantry:[],scouts:[],alerts:[],sightings:[],cooldowns:{},candidateChecks:0,pathSearches:0};
+    cityCursor:0,nextObservation:0,camps:[],defence:{},infantry:[],scouts:[],alerts:[],sightings:[],cooldowns:{},candidateChecks:0,pathSearches:0,nextCombat:0,cityDeaths:0,rebelDeaths:0,confirmedRaids:0};
 }
 function random(c:ConflictState):number {
   c.random=(Math.imul(c.random,1664525)+1013904223)>>>0;
@@ -45,7 +45,8 @@ export function currentlyObserved(s:SimState,pos:HexCoord):boolean {
   if(!s.discovered[hexKey(pos)])return false;
   return s.cities.some(c=>hexDistance(c.center,pos)<=CONFLICT_CONFIG.vision)||
     s.expeditions.some(g=>hexDistance(g.pos,pos)<=CONFLICT_CONFIG.vision)||
-    s.vehicles.some(v=>hexDistance(v.pos,pos)<=CONFLICT_CONFIG.vision);
+    s.vehicles.some(v=>hexDistance(v.pos,pos)<=CONFLICT_CONFIG.vision)||
+    (s.conflict?.infantry.some(u=>u.faction==='city'&&hexDistance(u.pos,pos)<=CONFLICT_CONFIG.vision)??false);
 }
 export function observeCamps(s:SimState):void {
   const c=s.conflict;if(!c||s.elapsedSeconds+1e-8<c.nextObservation)return;
@@ -93,7 +94,7 @@ export function validateConflict(mode:unknown,c:ConflictState|undefined,keys:Set
   for(const x of c.camps){
     if(!x||!x.pos||!keys.has(hexKey(x.pos))||!/^camp-\d+$/.test(x.id)||Number(x.id.slice(5))>=c.nextId||
       ids.has(x.id)||sites.has(hexKey(x.pos))||targets.has(x.eligibleCityId)||!cities.has(x.eligibleCityId)||
-      !['dormant','scouting','reported'].includes(x.phase)||![x.foundedMonth,x.nextAction].every(n=>Number.isFinite(n)&&n>=0))return false;
+      !['dormant','scouting','reported','muster','raid','retreat','ended'].includes(x.phase)||![x.foundedMonth,x.nextAction].every(n=>Number.isFinite(n)&&n>=0))return false;
     ids.add(x.id);sites.add(hexKey(x.pos));targets.add(x.eligibleCityId);
   }
   if(!c.scouts.every(g=>g&&ids.has(g.campId)&&g.pos&&keys.has(hexKey(g.pos))&&
@@ -104,7 +105,7 @@ export function validateConflict(mode:unknown,c:ConflictState|undefined,keys:Set
   if(!Object.entries(c.defence).every(([id,d])=>cities.has(id)&&d&&Array.isArray(d.training)&&d.training.length<=INFANTRY.cap&&
     (['wood','stone'] as const).every(k=>[d[k],d.received?.[k],d.consumed?.[k]].every(n=>Number.isFinite(n)&&n>=0)&&d.received[k]-d.consumed[k]===d[k])&&
     d.training.every(j=>typeof j.id==='string'&&Number.isFinite(j.finishAt)))||
-    !c.infantry.every(u=>u&&u.kind===INFANTRY.id&&u.pos&&keys.has(hexKey(u.pos))&&u.health>0&&u.health<=INFANTRY.health&&
+    !c.infantry.every(u=>u&&u.kind===INFANTRY.id&&u.pos&&keys.has(hexKey(u.pos))&&u.health>0&&u.health<=INFANTRY.health&&u.progress>=0&&u.progress<=1&&(!u.nextPos||keys.has(hexKey(u.nextPos)))&&Array.isArray(u.path)&&u.known&&
       (u.faction==='city'?cities.has(u.homeId):ids.has(u.homeId))))return false;
   return c.sightings.every(x=>x&&x.pos&&keys.has(hexKey(x.pos))&&ids.has(x.id)&&Number.isFinite(x.seenAt)&&x.seenAt>=0);
 }
@@ -117,7 +118,7 @@ function scoutSurvey(s:SimState,g:Scout):void {
 function clearScout(s:SimState,g:Scout,success:boolean):void {
   const c=s.conflict!,camp=c.camps.find(x=>x.id===g.campId);
   c.scouts=c.scouts.filter(x=>x.id!==g.id);
-  if(camp){camp.phase=success?'reported':'dormant';camp.targetCityId=success?g.targetCityId:undefined;camp.nextAction=s.elapsedSeconds+CONFLICT_CONFIG.scoutDelay;}
+  if(camp){camp.phase=success?'reported':'dormant';camp.targetCityId=success?g.targetCityId:undefined;camp.nextAction=s.elapsedSeconds+CONFLICT_CONFIG.scoutDelay;if(success)camp.known={...g.known};}
   c.alerts=c.alerts.filter(a=>a.campId!==g.campId||success);
   if(success)for(const a of c.alerts)if(a.campId===g.campId)a.reported=true;
 }
@@ -204,7 +205,7 @@ export function stepTraining(s:SimState):void {
     const d=defenceStock(s,city.id);
     // Already committed jobs finish even if the warning stands down. No free materials or new jobs while calm.
     for(const j of d.training.filter(j=>s.elapsedSeconds>=j.finishAt)){
-      c.infantry.push({id:j.id,kind:INFANTRY.id,faction:'city',homeId:city.id,pos:coord(city.center),health:INFANTRY.health});
+      c.infantry.push({id:j.id,kind:INFANTRY.id,faction:'city',homeId:city.id,pos:coord(city.center),health:INFANTRY.health,progress:0,entry:-1,path:[],nextPlan:0,status:'garrison',known:{}});
       d.training=d.training.filter(x=>x.id!==j.id);
     }
     if(!active)continue;
@@ -216,4 +217,99 @@ export function stepTraining(s:SimState):void {
       d.training.push({id:'infantry-'+c.nextId++,finishAt:s.elapsedSeconds+INFANTRY.trainingSeconds});count++;
     }
   }
+}
+
+function legalCombat(s:SimState,a:HexCoord,b:HexCoord):boolean {
+  return hexKey(a)===hexKey(b)||hexDistance(a,b)===1&&Number.isFinite(expeditionEdge(s.tiles,a,b,()=>true));
+}
+function infantrySurvey(s:SimState,u:Infantry):void {
+  for(const p of hexDisk(u.pos,2))if(s.tiles.has(hexKey(p)))u.known[hexKey(p)]=true;
+}
+function moveInfantry(s:SimState,u:Infantry,goal:HexCoord|undefined,dt:number):void {
+  if(u.nextPos){
+    const cost=expeditionEdge(s.tiles,u.pos,u.nextPos,()=>true);
+    if(!Number.isFinite(cost)){u.nextPos=undefined;u.progress=0;u.path=[];u.status='blocked';u.nextPlan=s.elapsedSeconds+2;return;}
+    u.progress=Math.min(1,u.progress+dt*INFANTRY.speed/cost);u.status='moving';
+    if(u.progress<1)return;
+    u.entry=oppositeDir(directionBetween(u.pos,u.nextPos));u.pos=u.nextPos;u.nextPos=undefined;u.progress=0;infantrySurvey(s,u);
+  }
+  if(!goal||hexKey(goal)===hexKey(u.pos)){u.path=[];u.goal=undefined;u.status='garrison';return;}
+  if((!u.goal||hexKey(u.goal)!==hexKey(goal)||!u.path.length)&&s.elapsedSeconds>=u.nextPlan){
+    u.nextPlan=s.elapsedSeconds+1;u.goal=coord(goal);s.conflict!.pathSearches++;
+    infantrySurvey(s,u);
+    // Rebel coordinates learned from the returned scout; friendly units use local survey and friendly discovery.
+    const known=(p:HexCoord)=>hexDistance(p,u.pos)<=CONFLICT_CONFIG.scoutRange&&
+      (!!u.known[hexKey(p)]||u.faction==='city'&&!!s.discovered[hexKey(p)]);
+    u.path=expeditionRoutes(s.tiles,u.pos,known,u.entry).get(hexKey(goal))?.path.slice(1)??[];
+  }
+  const next=u.path.shift(),tile=s.tiles.get(hexKey(u.pos)),dir=next?directionBetween(u.pos,next):-1;
+  if(!next||!tile||dir<0||!expeditionTurn(tile,u.entry,dir)||!Number.isFinite(expeditionEdge(s.tiles,u.pos,next,()=>true))){
+    u.path=[];u.status='blocked';return;
+  }
+  u.nextPos=next;u.status='moving';
+}
+function endRaid(s:SimState,camp:RebelCamp):void {
+  const c=s.conflict!;camp.phase='ended';camp.nextAction=s.elapsedSeconds+CONFLICT_CONFIG.cooldownMonths*SIM_CONFIG.SECONDS_PER_MONTH;
+  c.cooldowns[camp.eligibleCityId]=s.monthIndex+CONFLICT_CONFIG.cooldownMonths;
+  c.alerts=c.alerts.filter(a=>a.campId!==camp.id);
+}
+export function stepInfantry(s:SimState,dt:number):void {
+  const c=s.conflict;if(!c)return;const C=CONFLICT_CONFIG;
+  for(const camp of c.camps){
+    if(camp.phase==='reported'){camp.phase='muster';camp.nextAction=s.elapsedSeconds+C.musterSeconds;}
+    else if(camp.phase==='muster'&&s.elapsedSeconds>=camp.nextAction){
+      if(!s.cities.some(x=>x.id===camp.targetCityId)){endRaid(s,camp);continue;}
+      camp.phase='raid';camp.nextAction=s.elapsedSeconds+C.raidSeconds;c.confirmedRaids++;
+      for(let i=0;i<C.raidSize;i++)c.infantry.push({id:'infantry-'+c.nextId++,kind:INFANTRY.id,faction:'rebel',homeId:camp.id,pos:coord(camp.pos),health:INFANTRY.health,progress:0,entry:-1,path:[],nextPlan:0,status:'moving',known:{...camp.known}});
+    }else if(camp.phase==='raid'&&(s.elapsedSeconds>=camp.nextAction||!c.infantry.some(u=>u.faction==='rebel'&&u.homeId===camp.id))){
+      camp.phase='retreat';camp.nextAction=s.elapsedSeconds+C.retreatSeconds;
+    }else if(camp.phase==='retreat'){
+      c.infantry=c.infantry.filter(u=>u.faction!=='rebel'||u.homeId!==camp.id||hexKey(u.pos)!==hexKey(camp.pos)||!!u.nextPos);
+      if(s.elapsedSeconds>=camp.nextAction||!c.infantry.some(u=>u.faction==='rebel'&&u.homeId===camp.id)){
+        // Expired rebels disperse, not city casualties, and cannot restart a wave.
+        c.infantry=c.infantry.filter(u=>u.faction!=='rebel'||u.homeId!==camp.id);endRaid(s,camp);
+      }
+    }
+  }
+  const troops=c.infantry;
+  for(const u of troops){
+    const city=u.faction==='city'?s.cities.find(x=>x.id===u.homeId):undefined;
+    const camp=u.faction==='rebel'?c.camps.find(x=>x.id===u.homeId):undefined;
+    const enemies=troops.filter(v=>v.faction!==u.faction&&v.health>0&&hexDistance(u.pos,v.pos)<=C.vision)
+      .sort((a,b)=>hexDistance(a.pos,u.pos)-hexDistance(b.pos,u.pos)||a.id.localeCompare(b.id));
+    const scout=city?c.scouts.find(g=>hexDistance(u.pos,g.pos)<=C.vision&&hexDistance(city.center,g.pos)<=C.maxRange):undefined;
+    if(!u.nextPos&&(enemies.some(v=>legalCombat(s,u.pos,v.pos))||scout&&legalCombat(s,u.pos,scout.pos))){u.status='fighting';continue;}
+    let goal:HexCoord|undefined;
+    if(city){
+      const near=enemies[0];
+      if(near&&hexDistance(near.pos,city.center)<=5)goal=near.pos;
+      else if(scout&&hexDistance(scout.pos,city.center)<=5)goal=scout.pos;
+      else goal=city.center;
+    }else if(camp){
+      goal=camp.phase==='retreat'?camp.pos:enemies[0]?.pos??s.cities.find(x=>x.id===camp.targetCityId)?.center;
+    }
+    moveInfantry(s,u,goal,dt);
+  }
+  if(s.elapsedSeconds+1e-8<c.nextCombat)return;
+  c.nextCombat=s.elapsedSeconds+C.combatInterval;
+  const damage=new Map<string,number>();
+  for(const u of troops){
+    if(u.nextPos||u.health<=0)continue;
+    const enemy=troops.filter(v=>v.faction!==u.faction&&!v.nextPos&&legalCombat(s,u.pos,v.pos)).sort((a,b)=>a.health-b.health||a.id.localeCompare(b.id))[0];
+    const scout=u.faction==='city'?c.scouts.find(g=>(!g.nextPos||g.progress<.5)&&legalCombat(s,u.pos,g.pos)):undefined;
+    const target=enemy??scout;
+    if(!target)continue;
+    u.status='fighting';
+    const home=enemy?.faction==='city'?s.cities.find(x=>x.id===enemy.homeId):undefined;
+    const hit=INFANTRY.attack*(home&&hexDistance(home.center,enemy!.pos)<=1?INFANTRY.cityDefence:1);
+    damage.set(target.id,(damage.get(target.id)??0)+hit);
+  }
+  for(const u of troops)u.health=Math.max(0,u.health-(damage.get(u.id)??0));
+  for(const g of c.scouts)g.health=Math.max(0,g.health-(damage.get(g.id)??0));
+  for(const u of troops.filter(x=>x.health<=0)){
+    if(u.faction==='city'){c.cityDeaths++;s.populationLedger.deaths++;}
+    else c.rebelDeaths++;
+  }
+  c.infantry=troops.filter(u=>u.health>0);
+  for(const g of [...c.scouts])if(g.health<=0)clearScout(s,g,false);
 }
