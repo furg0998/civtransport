@@ -1,6 +1,6 @@
 # Regional map generation — first implementation review (2026-12-28)
 
-**Branch:** `feature/regional-map-generation` from merged quality-of-life main `0b938eeb9450da86692bdbbeb6fe3de202a8199a43085f924a9719a1a567222a`. Ready for owner playtest, not merged. Generator version `regional-v1` is used by new games from the start menu; saved worlds and old regression/debug layouts are unchanged.
+**Branch:** `feature/regional-map-generation` from merged quality-of-life main `0b938eeb9450da86692bdbbeb6fe3de202a8199a43085f924a9719a1a567222a`. Ready for owner playtest, not merged. The original comparison below uses `regional-v1`; the subsequent continental refinement now uses `regional-v2` for new games from the start menu. Saved worlds and historical regression/debug layouts are unchanged.
 
 ## Understanding and scope
 
@@ -59,3 +59,21 @@ Headless generation p95 on this host while other verification ran: Small 17.72 m
 2. Try Small 1 and Huge 4 to judge whether the starting region is challenging or prematurely stalls. Do not require all sites to be traversable without later investment.
 3. Evaluate balance of regional producer density (mean 10/41/174/392 total producers across increasing sizes). This is deliberately provisional; if too dense, lower quotas while retaining regional asymmetry. Small worlds have fewer outer producers than the older hand-placed layout.
 4. Future tech tree exploration endurance/range, more difficult terrain navigation, cartography, settlement spacing/reach and river/coastal passage are **design candidates**, not implemented here. Long-run normal economy, 50-city mobile/desktop rendering and resource-delivery balance remain a separate acceptance gate.
+
+## Continental refinement (regional-v2)
+
+Owner requested continuous saltwater around the border, two continents on Small and about five on Huge, with sea gaps of two or three hexes. New games use seeded continental partitioning, channel erosion and varying coastlines before the original terrain/hydrology pass.
+
+| Map size | Continents | Seed 42 land tile counts (excluding sea) |
+|---|---:|---|
+| Small | 2 | 421, 118 |
+| Medium | 3 | 1,364, 483, 394 |
+| Large | 4 | 3,345, 2,140, 2,085, 2,067 |
+| Huge | 5 | 5,972, 4,187, 4,160, 4,110, 4,076 |
+
+Land here means geographical landmass, including inland freshwater systems, rather than a claim that every land tile is reachable by road or expedition. Saltwater is not navigable by ancient barges and cannot be bridged under the existing rules. Overseas exploration and settlement remain future research work.
+
+- All 80 continental seed/size checks passed: exact landmass count, a single connected ocean surrounding the entire border, two- and three-hex sea passages, no separate land closer than two intervening sea hexes, freshwater on every landmass, water mask/flow/shore validity, unchanged starter and viable first-settlement routes, normal initial fog.
+- Both regional versions passed actual first-delivery checks on seed 42 (all sizes) and physical founding checks on four Small seeds with explicitly set economy preconditions. Seed determinism, saved-world roundtrip and coastal-flag independence passed for v2.
+- Use **Game → View full map (testing)** to review the complete map without changing discovery. The [four continental sample maps](map-generation/continent-samples.png) are generated tile projections, not browser screenshots.
+- Full `npm run verify` passed: 160 sim tests, 85 web tests, successful typechecks and production build (existing Vite bundle-size warning). The browser/mobile runtime and 30 FPS targets still need owner testing; no Chromium executable is available locally.

@@ -13,7 +13,7 @@ function canvasContext():CanvasRenderingContext2D {
 describe('read-only full-map inspector',()=>{
   it('fits every generated hex in a desktop and portrait viewport, including Huge',()=>{
     for(const {radius} of MAP_SIZES){
-      const sim=new GameSimulation(42,radius,{geography:'regional-v1'});
+      const sim=new GameSimulation(42,radius,{geography:'regional-v2'});
       for(const viewport of [{x:1100,y:640},{x:310,y:400}]){
         const cam=fitMapPreview(radius,viewport);
         expect(cam.zoom).toBeGreaterThan(0);
@@ -25,7 +25,7 @@ describe('read-only full-map inspector',()=>{
   },20000);
 
   it('shows and picks a hidden tile without observing it or changing the simulation snapshot',()=>{
-    const sim=new GameSimulation(77,30,{geography:'regional-v1',coastal:true});
+    const sim=new GameSimulation(77,30,{geography:'regional-v2',coastal:true});
     const before=sim.snapshot(),hidden=[...sim.state.tiles.values()].find(t=>!sim.isDiscovered(t)&&t.water?.kind==='lake')!;
     expect(hidden).toBeDefined();expect(sim.getKnownTile(hidden)).toBeUndefined();
     const viewport={x:1024,y:680},camera=fitMapPreview(sim.state.radius,viewport);
@@ -41,7 +41,7 @@ describe('read-only full-map inspector',()=>{
   });
 
   it('uses viewport-local drawing when zoomed instead of drawing all Huge tiles',()=>{
-    const sim=new GameSimulation(42,90,{geography:'regional-v1'}),viewport={x:800,y:600};
+    const sim=new GameSimulation(42,90,{geography:'regional-v2'}),viewport={x:800,y:600};
     const fit=fitMapPreview(90,viewport),ctx=canvasContext();
     expect(drawMapPreview(ctx,sim.state.tiles,90,fit,viewport)).toBe(24571);
     const zoom={x:0,y:0,zoom:1};
@@ -50,8 +50,8 @@ describe('read-only full-map inspector',()=>{
     expect(pickPreviewTile(sim.state.tiles,90,{x:99999,y:99999,zoom:1},viewport,{x:400,y:300})).toBeUndefined();
   });
 
-  it('uses actual water, dry shores and cargo catalogue markers on both generators',()=>{
-    for(const geography of ['waterways','regional-v1'] as const){
+  it('uses actual water, dry shores and cargo catalogue markers on all three generators',()=>{
+    for(const geography of ['waterways','regional-v1','regional-v2'] as const){
       const sim=new GameSimulation(42,30,{geography,coastal:true});
       const tile=(kind:string)=>[...sim.state.tiles.values()].find(t=>t.water?.kind===kind)!;
       expect(previewTerrain(tile('river'))).toBe('river');expect(previewTerrain(tile('sea'))).toBe('sea');

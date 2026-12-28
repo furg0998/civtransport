@@ -111,8 +111,8 @@ describe('regional-v1 geography (new game only)',()=>{
   it('can physically found an observed settlement when the existing economy gates are satisfied',()=>{
     // QA sets the founding preconditions; the actual party, traversal,
     // reservation and three-ring reveal remain authoritative.
-    for(const seed of [1,42,77,4294967295]){
-      const s=new GameSimulation(seed,15,{geography:'regional-v1'}),capital=s.state.cities[0];
+    for(const geography of ['regional-v1','regional-v2'] as const)for(const seed of [1,42,77,4294967295]){
+      const s=new GameSimulation(seed,15,{geography}),capital=s.state.cities[0];
       capital.population=65;capital.housingCapacity=100;capital.wealth=300;
       capital.foodDeliveredThisMonth=30;capital.foodResilienceMonths=5;capital.settlerProgress=100;
       s.state.populationLedger.initial=65;
@@ -128,8 +128,8 @@ describe('regional-v1 geography (new game only)',()=>{
   },30000);
 
   it('makes an actual first delivery with starting money, no bridge, no knowledge cheats',()=>{
-    for(const {radius} of MAP_SIZES){
-      const s=new GameSimulation(42,radius,{geography:'regional-v1'});
+    for(const geography of ['regional-v1','regional-v2'] as const)for(const {radius} of MAP_SIZES){
+      const s=new GameSimulation(42,radius,{geography});
       const path=[center,{q:-1,r:0},{q:-2,r:1},starter[0]],quote=s.previewRoadRoute(path,'trail');
       expect(quote.ok).toBe(true);expect(s.buildRoadRoute(path,'trail',quote.cost).ok).toBe(true);
       const unit=s.buyVehicle('donkey',starter[0]);
@@ -141,4 +141,79 @@ describe('regional-v1 geography (new game only)',()=>{
       expect(s.state.playerMoney).toBeGreaterThan(0);
     }
   },30000);
+});
+
+describe('regional-v2 continental sea geography',()=>{
+  for(const [index,{radius,label}] of MAP_SIZES.entries())it(`generates ${index+2} distinct continents with sea passages on ${label}`,()=>{
+    for(const seed of seeds){
+      const context=`seed ${seed} radius ${radius}`,s=new GameSimulation(seed,radius,{geography:'regional-v2'}),tiles=s.state.tiles;
+      expect(tiles.size,context).toBe(mapTileCount(radius));
+      expect(s.state.cities,context).toHaveLength(1);
+      expect(Object.keys(s.state.discovered),context).toHaveLength(91);
+      const tileAt=(c:{q:number;r:number})=>tiles.get(hexKey(c));
+      const ocean=(t:HexTile)=>t.water?.kind==='sea';
+      const components=(wanted:boolean)=>{
+        const seen=new Map<string,number>(),groups:HexTile[][]=[];
+        for(const t of tiles.values()){
+          const k=hexKey(t);if(ocean(t)!==wanted||seen.has(k))continue;
+          const body=[t],id=groups.length;seen.set(k,id);
+          for(let i=0;i<body.length;i++)for(let d=0;d<6;d++){
+            const n=tileAt(hexNeighbor(body[i],d));
+            if(n&&ocean(n)===wanted&&!seen.has(hexKey(n))){seen.set(hexKey(n),id);body.push(n);}
+          }
+          groups.push(body);
+        }
+        return {seen,groups};
+      };
+      const land=components(false),sea=components(true);
+      expect(land.groups,context).toHaveLength(index+2);
+      expect(sea.groups,context).toHaveLength(1);
+      expect([...tiles.values()].filter(t=>hexDistance(center,t)===radius).every(ocean),context).toBe(true);
+      expect(land.groups.every(g=>g.length>35&&g.some(t=>t.water?.kind==='lake'||t.water?.kind==='river')),context).toBe(true);
+      let two=false,three=false;
+      for(const t of tiles.values()){
+        if(ocean(t))continue;
+        const id=land.seen.get(hexKey(t));
+        for(let d=0;d<6;d++){
+          let n=tileAt(hexNeighbor(t,d));
+          if(!n||!ocean(n))continue;
+          // All foreign land must be at least three hex steps away,
+          // including bends / diagonals across the channels.
+          for(const c of hexDisk(t,2)){
+            const other=land.seen.get(hexKey(c));
+            if(other!==undefined&&other!==id)throw Error(context+': channel narrower than two sea tiles');
+          }
+          let width=0;
+          while(n&&ocean(n)&&width<4){width++;n=tileAt(hexNeighbor(n,d));}
+          if(n&&!ocean(n)&&land.seen.get(hexKey(n))!==id){two||=width===2;three||=width===3;}
+        }
+      }
+      expect(two,context+' two-hex passage').toBe(true);
+      expect(three,context+' three-hex passage').toBe(true);
+      checkWater(tiles,context);
+      expect(nearFreshwater(tiles,center),context).toBe(true);
+      const routes=expeditionRoutes(tiles,center,s.isDiscovered);
+      for(const p of starter){
+        expect(land.seen.get(hexKey(p)),context).toBe(land.seen.get(hexKey(center)));
+        const route=routes.get(hexKey(p));expect(route,context).toBeDefined();
+        expect(s.previewRoadRoute(route!.path,'trail').ok,context).toBe(true);
+      }
+      const first={q:0,r:5},route=routes.get(hexKey(first));
+      expect(s.getKnownTile(first)?.terrain,context).toBe('plains');
+      expect(route,context).toBeDefined();
+      expect(2*route!.cost,context).toBeLessThanOrEqual(SIM_CONFIG.ADVENTURER_ENDURANCE);
+      expect([...hexDisk(first,2)].some(c=>{const w=s.getKnownTile(c)?.water;return w?.freshwater&&w.kind!=='shore';}),context).toBe(true);
+    }
+  },60000);
+
+  it('replays a continental seed, ignores the old optional coast flag and preserves saved world data',()=>{
+    const a=new GameSimulation(42,30,{geography:'regional-v2'}),b=new GameSimulation(42,30,{geography:'regional-v2',coastal:true});
+    const replay=new GameSimulation(42,30,{geography:'regional-v2'});
+    expect(a.snapshot()).toEqual(replay.snapshot());
+    // The option is retained in save metadata, but has no effect on the map.
+    expect(a.state).toEqual(b.state);
+    expect(GameSimulation.fromSnapshot(a.snapshot()).snapshot()).toEqual(a.snapshot());
+    const c=generateWorld(77,30,{geography:'regional-v2'});
+    expect([...a.state.tiles].filter(([k,t])=>(t.water?.kind==='sea')!==(c.tiles.get(k)?.water?.kind==='sea')).length).toBeGreaterThan(100);
+  });
 });

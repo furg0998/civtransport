@@ -18,7 +18,7 @@ if (isSpriteViewer) {
   }
   requestAnimationFrame(frame);
 } else if(params.get('debug')==='1') {
-  const sim = new GameSimulation(42,undefined,{coastal:params.get('coastal')==='1',discovery:params.get('debug')==='1'&&params.get('discovery')==='all'?'all':undefined,geography:params.get('geography')==='legacy'?'legacy':params.get('geography')==='regional-v1'?'regional-v1':'waterways'});
+  const sim = new GameSimulation(42,undefined,{coastal:params.get('coastal')==='1',discovery:params.get('debug')==='1'&&params.get('discovery')==='all'?'all':undefined,geography:params.get('geography')==='legacy'?'legacy':params.get('geography')==='regional-v2'?'regional-v2':params.get('geography')==='regional-v1'?'regional-v1':'waterways'});
   const controller = new AppController(root, sim);
   if (params.get('debug') === '1') {
     // Opt-in hook for evidence capture / perf checks (camera control, culling stats)

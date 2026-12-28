@@ -52,6 +52,87 @@ function link(a:HexTile,b:HexTile,flow=false) {
   if(flow)a.water.downstream=d;
 }
 
+/**
+ * Partition the world before hydrology. A two-sided erosion of the labelled
+ * regions yields at least two saltwater hexes between landmasses; a seeded
+ * third layer along parts of the channels makes their widths less uniform.
+ * Only the largest connected piece of each region survives as land.
+ */
+function continentalMask(tiles:Map<string,HexTile>,seed:number,radius:number,starterLake:HexCoord):HexTile[][] {
+  const count=radius<=15?2:radius<=30?3:radius<=60?4:5;
+  const labels=new Map<string,number>();
+  const angle=randomAt(seed,0,0,51)*Math.PI*2;
+  const anchors=[{x:0,y:0},...Array.from({length:count-1},(_,i)=>{
+    const a=angle+i*2*Math.PI/(count-1);
+    return {x:Math.cos(a)*radius*.82,y:Math.sin(a)*radius*.82};
+  })];
+  for(const t of tiles.values()){
+    const k=hexKey(t);
+    if(count===2){
+      // A northern island on the tightest map leaves the starter's river,
+      // industries and first-settlement approach on the larger island.
+      const cut=-5-Math.floor(noise(seed,{q:t.q,r:0},5,52)*3);
+      labels.set(k,t.r<=cut?1:0);
+    }else{
+      const x=t.q+t.r*.5+(noise(seed,t,9,53)-.5)*6;
+      const y=t.r*.8660254+(noise(seed,t,9,54)-.5)*6;
+      let label=0,best=Infinity;
+      for(let i=0;i<anchors.length;i++){
+        const a=anchors[i],d=(x-a.x)**2+(y-a.y)**2;
+        if(d<best){best=d;label=i;}
+      }
+      // Keep the short starting river and lake together, even with a
+      // channel on the southern side of the capital's landmass.
+      if(hexDistance(t,origin)<=7||hexDistance(t,starterLake)<=4)label=0;
+      labels.set(k,label);
+    }
+  }
+  const sea=new Set<string>();
+  const groups=Array.from({length:count},()=>[] as HexTile[]);
+  for(const t of tiles.values()){
+    const k=hexKey(t),label=labels.get(k)!,d=hexDistance(t,origin);
+    const rim=radius-d,coast=noise(seed,t,5,55);
+    const outer=rim===0||(rim===1&&coast>.52&&hexDistance(t,starterLake)>3)||
+      (rim===2&&coast>.8&&hexDistance(t,starterLake)>4);
+    const boundary=dirs.some(dir=>{const n=labels.get(hexKey(hexNeighbor(t,dir)));return n!==undefined&&n!==label;});
+    // Widen one side only; boundary label changes originally had two
+    // erosion layers. Intersections and ocean mouths can be wider.
+    const widen=count===2?t.q>=2+Math.floor(randomAt(seed,0,0,58)*4):noise(seed,t,6,56)>.49;
+    const extra=label>0&&widen&&[...hexDisk(t,2)].some(c=>{
+      const n=labels.get(hexKey(c));return n!==undefined&&n<label;
+    });
+    if(outer||boundary||extra)sea.add(k);else groups[label].push(t);
+  }
+  const seen=new Set<string>();
+  const landmasses:HexTile[][]=[];
+  for(const cells of groups){
+    let largest:HexTile[]=[];
+    for(const t of cells){
+      const k=hexKey(t);if(seen.has(k))continue;
+      const component=[t],label=labels.get(k);seen.add(k);
+      for(let i=0;i<component.length;i++)for(const dir of dirs){
+        const key=hexKey(hexNeighbor(component[i],dir));
+        if(labels.get(key)===label&&!sea.has(key)&&!seen.has(key)){
+          seen.add(key);component.push(tiles.get(key)!);
+        }
+      }
+      // The capital component always wins for label zero.
+      if(component.some(c=>c.q===0&&c.r===0)||
+         (!largest.some(c=>c.q===0&&c.r===0)&&component.length>largest.length))largest=component;
+    }
+    const retained=new Set(largest.map(hexKey));
+    for(const t of cells)if(!retained.has(hexKey(t)))sea.add(hexKey(t));
+    landmasses.push(largest);
+  }
+  // All ocean cells use ordinary saltwater masks, including the entire rim.
+  for(const k of sea)wet(tiles.get(k)!,'sea');
+  for(const k of sea){
+    const t=tiles.get(k)!;
+    for(const dir of dirs){const n=tiles.get(hexKey(hexNeighbor(t,dir)));if(n?.water?.kind==='sea')link(t,n);}
+  }
+  return landmasses;
+}
+
 interface QueueNode {tile:HexTile;cost:number}
 /** Small binary priority queue; watershed searches are bounded to a local
  * disk, rather than repeatedly scanning/sorting the entire world. */
@@ -73,7 +154,7 @@ class MinQueue {
 }
 interface Drainage {next:Map<string,HexTile>;cost:Map<string,number>}
 
-export function generateRegionalGeography(tiles:Map<string,HexTile>,seed:number,radius:number,coastal:boolean,protectedKeys:Set<string>) {
+export function generateRegionalGeography(tiles:Map<string,HexTile>,seed:number,radius:number,coastal:boolean,protectedKeys:Set<string>,continents=false) {
   const fields=new Map<string,Climate>();
   const at=(c:HexCoord)=>tiles.get(hexKey(c));
   const available=(t:HexTile)=>!protectedKeys.has(hexKey(t))&&t.building==='none'&&!t.roadMask&&!t.water;
@@ -88,6 +169,8 @@ export function generateRegionalGeography(tiles:Map<string,HexTile>,seed:number,
   // It supplies observed fresh water and a dry 5-hex first-settlement approach.
   const spring:HexCoord[]=[{q:2,r:0},{q:2,r:1},{q:2,r:2},{q:1,r:3},{q:1,r:4}];
   const springKeys=new Set(spring.map(hexKey));
+  const lakeTarget={q:1+Math.floor(randomAt(seed,0,0,11)*3),r:7+Math.floor(randomAt(seed,0,0,12)*2)};
+  const landmasses=continents?continentalMask(tiles,seed,radius,lakeTarget):[];
   const waterFree=(t:HexTile)=>available(t)&&!springKeys.has(hexKey(t));
 
   function waterBody(center:HexTile,kind:'lake'|'sea',size:number):HexTile[] {
@@ -172,14 +255,13 @@ export function generateRegionalGeography(tiles:Map<string,HexTile>,seed:number,
   }
   // A nearby lake with a few variable full-water hexes. This is the
   // controlled exception to the regional catchments, not a road network.
-  const lakeTarget={q:1+Math.floor(randomAt(seed,0,0,11)*3),r:7+Math.floor(randomAt(seed,0,0,12)*2)};
-  const starterLake=local(lakeTarget,2).filter(waterFree).sort((a,b)=>
+  const starterLake=local(lakeTarget,2).filter(t=>waterFree(t)&&(!continents||!neighbours(t).some(n=>n.water?.kind==='sea'))).sort((a,b)=>
     (hexDistance(a,lakeTarget)*.12+field(a).height)-(hexDistance(b,lakeTarget)*.12+field(b).height))[0]!;
   const starterBody=waterBody(starterLake,'lake',3+Math.floor(randomAt(seed,0,0,13)*5));
   tributaries(starterBody,starterLake,13,true);
 
   // Coastal games get a wider connected sea, never a freshwater source.
-  if(coastal){
+  if(coastal&&!continents){
     const angle=Math.floor(randomAt(seed,0,0,14)*6),edge=hexNeighbor(origin,angle);
     const target={q:edge.q*radius,r:edge.r*radius};
     const coast=local(target,4).filter(t=>waterFree(t)&&hexDistance(t,origin)===radius)
@@ -208,6 +290,18 @@ export function generateRegionalGeography(tiles:Map<string,HexTile>,seed:number,
     const size=2+Math.floor(randomAt(seed,anchor.q,anchor.r,19)*10);
     const lake=waterBody(anchor,'lake',size);
     tributaries(lake,anchor,10+Math.floor(randomAt(seed,anchor.q,anchor.r,20)*4));
+  }
+
+  // Remote continents need not be easy to settle, but give each a
+  // freshwater watershed even if the sparse grid missed a whole island.
+  for(const land of landmasses){
+    if(land.some(t=>t.water?.kind==='lake'||t.water?.kind==='river'))continue;
+    const anchor=land.filter(t=>waterFree(t)&&!neighbours(t).some(n=>n.water))
+      .sort((a,b)=>field(a).height-field(b).height)[0];
+    if(anchor){
+      const lake=waterBody(anchor,'lake',3+Math.floor(randomAt(seed,anchor.q,anchor.r,57)*4));
+      tributaries(lake,anchor,10);
+    }
   }
 
   // Low lying, river-adjacent land forms valley bottoms and occasional

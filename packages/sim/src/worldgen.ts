@@ -183,9 +183,9 @@ export const FIXED_PLACEMENTS: readonly FixedPlacement[] = [
 function hexNeighborsForCapital(): string[] {
   return ['0,0','-1,0','0,-1','1,0','0,1','1,-1','-1,1'];
 }
-export interface WorldOptions { geography?: 'legacy' | 'waterways' | 'waterways-v1' | 'regional-v1'; coastal?: boolean }
+export interface WorldOptions { geography?: 'legacy' | 'waterways' | 'waterways-v1' | 'regional-v1' | 'regional-v2'; coastal?: boolean }
 export function generateWorld(seed = 42, radius = DEFAULT_MAP_RADIUS, options: WorldOptions = {}): GeneratedWorld {
-  const regional = options.geography === 'regional-v1' && radius >= MAP_SIZES[0].radius;
+  const regional = (options.geography === 'regional-v1' || options.geography === 'regional-v2') && radius >= MAP_SIZES[0].radius;
   const rng = createRng(seed);
   const tiles = new Map<string, HexTile>();
 
@@ -354,7 +354,7 @@ export function generateWorld(seed = 42, radius = DEFAULT_MAP_RADIUS, options: W
   };
 
   if(regional) {
-    generateRegionalGeography(tiles,seed,radius,options.coastal??false,starterKeys);
+    generateRegionalGeography(tiles,seed,radius,options.coastal??false,starterKeys,options.geography==='regional-v2');
   } else if (options.geography !== 'legacy') {
     // v2 protects a minimal dry trail corridor to each starter producer.
     // The prior hydrology could isolate the visible eastern quarry in five

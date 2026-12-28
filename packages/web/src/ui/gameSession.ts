@@ -97,7 +97,7 @@ export class GameSession {
       // Yield a frame so the status is visible before large-map generation.
       requestAnimationFrame(()=>setTimeout(()=>{
         if(generation!==this.generation)return;
-        try{this.launch(new GameSimulation(n,radius,{coastal:this.coastal,geography:'regional-v1'}));}
+        try{this.launch(new GameSimulation(n,radius,{coastal:this.coastal,geography:'regional-v2'}));}
         catch(err){status.textContent=errorMessage(err);setBusy(false);}
       },0));
     });
