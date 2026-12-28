@@ -77,15 +77,26 @@ describe('on-demand operations tools',()=>{
   });
 });
 
-it('renders a compact wheat symbol and the actual food quantity without the redundant label',async()=>{
+it('renders distinct compact cargo icons, with no word or stock number at any amount',async()=>{
   const {drawPixelBuildingLabels}=await import('../src/renderer/terrainArt.js');
   const {buildingVariant}=await import('../src/renderer/buildingArt.js');
-  const sim=new GameSimulation(42),farm=sim.getTile({q:-3,r:1})!;farm.stockpile.food=80;
-  const texts:string[]=[],rects:number[][]=[];
-  const ctx={save(){},restore(){},translate(){},scale(){},beginPath(){},roundRect(){},fill(){},
-    measureText(s:string){return {width:s.length*5};},fillText(s:string){texts.push(s);},fillRect(...a:number[]){rects.push(a);}} as unknown as CanvasRenderingContext2D;
-  drawPixelBuildingLabels(ctx,farm,{kind:'farm',position:{x:10,y:10},variant:buildingVariant('farm',farm)},sim.knownCities);
-  expect(texts).toEqual(['80']);expect(rects.length).toBeGreaterThan(3);
+  const sim=new GameSimulation(42);
+  const shapes:string[]=[];
+  for(const [kind,cargo,coord] of [
+    ['farm','food',{q:-3,r:1}], ['lumber_camp','wood',{q:-1,r:-3}], ['quarry','stone',{q:3,r:-2}],
+  ] as const){
+    const tile=sim.getTile(coord)!;
+    const texts:string[]=[],rects:Array<[string,number[]]>=[];
+    const ctx={fillStyle:'',save(){},restore(){},translate(){},scale(){},beginPath(){},roundRect(){},fill(){},
+      fillText(s:string){texts.push(s);},fillRect(...a:number[]){rects.push([this.fillStyle,a]);}} as unknown as CanvasRenderingContext2D;
+    const draw=()=>drawPixelBuildingLabels(ctx,tile,{kind,position:{x:10,y:10},variant:buildingVariant(kind,tile)},sim.knownCities);
+    tile.stockpile[cargo]=80;draw();
+    expect(texts).toEqual([]);expect(rects.length).toBeGreaterThan(3);
+    const shape=JSON.stringify(rects);shapes.push(shape);
+    rects.length=0;tile.stockpile[cargo]=0;draw();
+    expect(JSON.stringify(rects)).toBe(shape);expect(texts).toEqual([]);
+  }
+  expect(new Set(shapes).size).toBe(3);
 });
 
 it.each(BULK_CARGO_KINDS)('surfaces registered freight %s in station stock and project opportunities',cargo=>{
