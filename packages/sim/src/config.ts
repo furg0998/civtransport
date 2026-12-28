@@ -2,7 +2,6 @@ import type {
   BuildableRoadSurface,
   CivTechId,
   PlayerTechId,
-  ResourceKind,
   RoadSurface,
   TechDefinition,
   TerrainType,
@@ -404,44 +403,8 @@ export const VEHICLE_DEFS: Record<VehicleKind, VehicleDef> = {
   },
 };
 
-export interface CargoDef {
-  kind: ResourceKind;
-  label: string;
-  basePayPerUnit: number;
-  distancePayPerUnitPerHex: number;
-  color: string;
-}
-
-export const CARGO_DEFS: Record<ResourceKind, CargoDef> = {
-  food: {
-    kind: 'food',
-    label: 'Food',
-    basePayPerUnit: 1.7,
-    distancePayPerUnitPerHex: 0.35,
-    color: '#d9a441',
-  },
-  wood: {
-    kind: 'wood',
-    label: 'Wood',
-    basePayPerUnit: 2.0,
-    distancePayPerUnitPerHex: 0.42,
-    color: '#8f5d38',
-  },
-  stone: {
-    kind: 'stone',
-    label: 'Stone',
-    basePayPerUnit: 2.5,
-    distancePayPerUnitPerHex: 0.5,
-    color: '#7d8892',
-  },
-  mail: {
-    kind: 'mail',
-    label: 'Mail',
-    basePayPerUnit: 6.0,
-    distancePayPerUnitPerHex: 0.8,
-    color: '#e9dfc8',
-  },
-};
+export { CARGO_DEFS, CARGO_KINDS, BULK_CARGO_KINDS, CARGO_ICONS, CARGO_WEIGHTS, CARGO_TIME_PROFILES,
+  cargoRecord, emptyCargoStock, producedCargoKinds, restoreCargoStock, type CargoDef } from './cargoCatalog.js';
 
 export const CIV_TECHS: TechDefinition[] = [
   {
@@ -580,16 +543,7 @@ export const TERRAIN_FATIGUE: Record<TerrainType,number> = {
 /** Abstract cargo weight units; independent of stamina and station storage. */
 // Minimum loaded fatigue relative to a full weight budget (experimental).
 export const MIN_LOADED_FATIGUE_MULTIPLIER = .25;
-export const CARGO_WEIGHTS: Record<ResourceKind,number> = {mail:1,food:2,wood:3,stone:4};
 export const VEHICLE_WEIGHT_LIMITS: Record<VehicleKind,number> = {runner:8,donkey:20,horse:12,horse_cart:84,ox_cart:180,barge:200};
-
-/** Experimental payment retention profiles in simulation seconds. */
-export const CARGO_TIME_PROFILES: Record<ResourceKind,{grace:number;halfLife:number;floor:number}> = {
-  mail:{grace:6,halfLife:12,floor:.05},
-  food:{grace:12,halfLife:24,floor:.10},
-  wood:{grace:36,halfLife:120,floor:.70},
-  stone:{grace:60,halfLife:240,floor:.85},
-};
 
 /** Optional additional expenses; default zero preserves monthly upkeep balance. */
 export const EXTRA_OPERATING_COSTS: Record<VehicleKind,{perHex:number;perSecond:number}> = {

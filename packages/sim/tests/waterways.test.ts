@@ -385,7 +385,7 @@ describe('actual wharf throughput, pausing and selling barges',()=>{
     expect(s.state.wharfFlows[hexKey(W3)].last).toEqual(month);
     expect(wharfThroughput(s.state,W3)!.current).toMatchObject({incoming:0,outgoing:0,net:0});
     expect(wharfThroughput(s.state,farm)).toBeNull();
-    expect(WHARF_CARGOS.map(c=>wharfThroughput(s.state,W3)!.stockByCargo[c])).toEqual([10,20,dest.stockpile.stone,0]);
+    expect(WHARF_CARGOS.map(c=>wharfThroughput(s.state,W3)!.stockByCargo[c])).toEqual(WHARF_CARGOS.map(c=>c==='food'?10:c==='wood'?20:c==='stone'?dest.stockpile.stone:0));
   });
   it('pauses a travelling barge in place and resumes the same directed journey',()=>{
     const {s,W1,W3,farm}=relayFixture();const a=s.getTile(W1)!;

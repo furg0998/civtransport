@@ -1,10 +1,8 @@
-import {CARGO_DEFS,VEHICLE_DEFS,type GameSimulation,type HexCoord,type ResourceKind,type VehicleKind} from '@civtransport/sim';
+import {CARGO_DEFS,CARGO_KINDS,CARGO_ICONS,VEHICLE_DEFS,type GameSimulation,type HexCoord,type ResourceKind,type VehicleKind} from '@civtransport/sim';
 import {describeOrderLocation} from './vehicleDetails.js';
 import {fleetRows,type FleetFilters,type FleetSort,type FleetStatus} from './fleetList.js';
 import {recommendedTasks,type RecommendedTask} from './recommendedTasks.js';
 
-const cargoes=['food','wood','stone','mail'] as const;
-const icons={food:'🌾',wood:'🪵',stone:'🪨',mail:'✉️'} as const;
 const columns:[FleetSort,string][]=[['name','Transporter'],['kind','Type'],['status','Status'],['load','Load'],['trips','Trips'],['earned','Earned'],['profit','Profit']];
 const esc=(s:string)=>s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]!));
 const money=(n:number)=>n<0?'−$'+Math.round(-n):'$'+Math.round(n);
@@ -44,7 +42,7 @@ export class OperationsDialog {
           <label>Search<input data-fleet-search type="search" placeholder="Transporter name" value="${esc(filter.search)}"></label>
           <label>Type<select data-fleet-kind><option value="">All types</option>${Object.entries(VEHICLE_DEFS).map(([k,v])=>`<option value="${k}" ${filter.kind===k?'selected':''}>${v.label}</option>`).join('')}</select></label>
           <label>Status<select data-fleet-status><option value="">All statuses</option>${(['Working','Idle','Paused','Blocked'] as const).map(s=>`<option ${filter.status===s?'selected':''}>${s}</option>`).join('')}</select></label>
-          <label>Cargo<select data-fleet-cargo><option value="">All cargo</option>${cargoes.map(c=>`<option value="${c}" ${filter.cargo===c?'selected':''}>${icons[c]} ${CARGO_DEFS[c].label}</option>`).join('')}</select></label>
+          <label>Cargo<select data-fleet-cargo><option value="">All cargo</option>${CARGO_KINDS.map(c=>`<option value="${c}" ${filter.cargo===c?'selected':''}>${CARGO_ICONS[c]} ${CARGO_DEFS[c].label}</option>`).join('')}</select></label>
           <button class="hud-btn" data-fleet-reset>Clear filters</button>
         </div>
         <div class="operations-count" data-fleet-count></div>
@@ -124,7 +122,7 @@ export class OperationsDialog {
   private renderTasks():void{
     const tasks=recommendedTasks(this.sim);
     const html=tasks.map((t,i)=>`<article class="task-card">
-      <div class="task-heading"><span class="task-priority priority-${t.priority.toLowerCase()}">${t.priority}</span><strong>${icons[t.cargo]} ${CARGO_DEFS[t.cargo].label} → ${esc(t.city.name)}</strong></div>
+      <div class="task-heading"><span class="task-priority priority-${t.priority.toLowerCase()}">${t.priority}</span><strong>${CARGO_ICONS[t.cargo]} ${CARGO_DEFS[t.cargo].label} → ${esc(t.city.name)}</strong></div>
       <p>${esc(t.reason)}</p>
       <div class="task-route">${t.origin?esc(describeOrderLocation(this.sim,t.origin))+' · '+t.stock+' in stock · '+t.distance+' hexes':'No discovered source currently has stock'}</div>
       <div class="task-meta">${t.origin?(t.roadConnected?'✓ Existing land route':'No existing land route · plan a connection or transfer'):'Explore or wait for supply'}${t.activeServices?' · '+t.activeServices+' active service'+(t.activeServices===1?'':'s')+' already assigned':''}</div>

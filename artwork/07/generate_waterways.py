@@ -169,21 +169,24 @@ def cargo(kind):
         poly([(-4,-1),(-3,-4),(-1,-5),(0,-3),(2,-4),(4,-2),(4,0),(2,1),(-3,0)],"#916335")
         r(-3,-3,3,3,"#dbac64");r(-2,-4,1,1,"#f3d89a")
         r(1,-3,2,3,"#e6bc7b");r(2,-3,1,1,"#fae4ad")
-    else:
+    elif kind=="mail":
         poly([(-3,-4),(2,-5),(4,-3),(4,0),(-2,1),(-3,0)],"#896c4f")
         poly([(-3,-4),(2,-5),(4,-3),(-1,-2)],"#ead5ae")
         poly([(-1,-2),(4,-3),(4,0),(-1,1)],"#c4a782")
         r(1,-3,1,3,"#a44d45");r(-2,-3,1,1,"#f5e8ce")
+    else:
+        raise ValueError(f"Add native pixel art for {kind!r} to cargo()")
     return im
 
 # Row 0: wharves; 1/2: empty & loaded hulls; 3–6: animated wake;
-# row 7: four material-specific cargo sprites.
-atlas=Image.new("RGBA",(W*6,H*8))
+# rows 7+: material-specific cargo sprites, six per row.
+# Keep IDs in catalogue order; every kind needs its own cargo() branch.
+cargo_kinds=["food","wood","stone","mail"]
+atlas=Image.new("RGBA",(W*6,H*(7+math.ceil(len(cargo_kinds)/6))))
 for direction in range(6):
     for row,im in [(0,wharf(direction)),(1,barge(direction,False)),(2,barge(direction,True))]+[(3+i,wake(direction,i)) for i in range(4)]:
         atlas.paste(im,(direction*W,row*H))
-cargo_kinds=["food","wood","stone","mail"]
-for i,kind in enumerate(cargo_kinds):atlas.paste(cargo(kind),(i*W,7*H))
+for i,kind in enumerate(cargo_kinds):atlas.paste(cargo(kind),((i%6)*W,(7+i//6)*H))
 atlas.save(OUT,optimize=True)
 def rect(d,row):return [d*W,row*H,W,H]
 bounds=[]
@@ -196,6 +199,6 @@ manifest={"version":1,"atlas":"waterways.png","cell":[W,H],"anchor":[AX,AY],"dir
           "barges":{"empty":[rect(d,1) for d in range(6)],"loaded":[rect(d,2) for d in range(6)],
                     "wake":[[rect(d,3+i) for i in range(4)] for d in range(6)],
                     "bounds":[min(b[0] for b in bounds),min(b[1] for b in bounds),max(b[2] for b in bounds),max(b[3] for b in bounds)]},
-          "cargo":{kind:rect(i,7) for i,kind in enumerate(cargo_kinds)}}
+          "cargo":{kind:rect(i%6,7+i//6) for i,kind in enumerate(cargo_kinds)}}
 (HERE/"waterway_manifest.json").write_text(json.dumps(manifest,indent=2)+"\n")
 print(OUT,atlas.size,manifest["barges"]["bounds"])

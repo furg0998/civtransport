@@ -1,5 +1,5 @@
 import {describe,it,expect} from 'vitest';
-import {GameSimulation,hexKey,type ResourceKind} from '@civtransport/sim';
+import {BULK_CARGO_KINDS,CARGO_DEFS,emptyCargoStock,GameSimulation,hexKey,type ResourceKind} from '@civtransport/sim';
 import {fleetRows,type FleetFilters} from '../src/ui/fleetList.js';
 import {recommendedTasks} from '../src/ui/recommendedTasks.js';
 import {stationCargoPiles,drawStationStock} from '../src/renderer/waterArt.js';
@@ -63,11 +63,11 @@ describe('on-demand operations tools',()=>{
   });
   it('represents actual per-cargo station stock, bounded by 12 piles, and clears when emptied',()=>{
     const sim=new GameSimulation(42),tile=sim.getTile({q:1,r:0})!;tile.building='station';
-    const empty={food:0,wood:0,stone:0,mail:0};
+    const empty=emptyCargoStock();
     tile.stockpile={...empty};expect(stationCargoPiles(tile.stockpile)).toEqual([]);
     const low=stationCargoPiles({...empty,wood:1});expect(low).toEqual(['wood']);
-    tile.stockpile={food:80,wood:80,stone:80,mail:0};
-    const mixed=stationCargoPiles(tile.stockpile);expect(mixed).toHaveLength(12);expect(new Set(mixed)).toEqual(new Set<ResourceKind>(['food','wood','stone']));
+    tile.stockpile=emptyCargoStock({food:80,wood:80,stone:80});
+    const mixed=stationCargoPiles(tile.stockpile);expect(mixed).toHaveLength(Math.max(3,Math.ceil(36/BULK_CARGO_KINDS.length)));expect(new Set(mixed)).toEqual(new Set<ResourceKind>(['food','wood','stone']));
     expect(stationDetailsHtml(tile)).toContain('240 units');expect(stationDetailsHtml(tile)).toContain('80/80');
     const calls:number[][]=[];
     const ctx={fillStyle:'',fillRect(...a:number[]){calls.push(a);}} as unknown as CanvasRenderingContext2D;
@@ -86,4 +86,23 @@ it('renders a compact wheat symbol and the actual food quantity without the redu
     measureText(s:string){return {width:s.length*5};},fillText(s:string){texts.push(s);},fillRect(...a:number[]){rects.push(a);}} as unknown as CanvasRenderingContext2D;
   drawPixelBuildingLabels(ctx,farm,{kind:'farm',position:{x:10,y:10},variant:buildingVariant('farm',farm)},sim.knownCities);
   expect(texts).toEqual(['80']);expect(rects.length).toBeGreaterThan(3);
+});
+
+it.each(BULK_CARGO_KINDS)('surfaces registered freight %s in station stock and project opportunities',cargo=>{
+  const sim=new GameSimulation(42),city=sim.knownCities[0];
+  const producer=sim.getTile({q:-3,r:1})!;
+  for(const tile of sim.state.tiles.values())tile.stockpile[cargo]=0;
+  city.foodDemand=city.foodLocalProduction;
+  producer.building='workshop';
+  producer.productionRate={[cargo]:4};
+  producer.stockpile=emptyCargoStock({[cargo]:10});
+  city.activeProject={id:'cargo-project',kind:'workshop',targetCoord:city.center,
+    totalMonths:4,progressMonths:0,quota:{[cargo]:5},delivered:{}};
+  const task=recommendedTasks(sim).find(t=>t.id===city.id+':'+cargo);
+  expect(task).toMatchObject({cargo,amount:5,origin:{q:producer.q,r:producer.r},stock:10});
+  const station=sim.getTile({q:1,r:0})!;
+  station.building='station';station.stockpile=emptyCargoStock({[cargo]:10});
+  expect(stationDetailsHtml(station)).toContain(CARGO_DEFS[cargo].label);
+  expect(stationDetailsHtml(station)).toContain('10 units');
+  expect(stationCargoPiles(station.stockpile)).toContain(cargo);
 });

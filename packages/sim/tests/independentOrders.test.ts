@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CARGO_DEFS, SIM_CONFIG, VEHICLE_DEFS, edgeTraversalCost, hexEquals, directionBetween, oppositeDir, type ResourceKind, type VehicleKind } from '../src/index.js';
+import { emptyCargoStock, CARGO_DEFS, SIM_CONFIG, VEHICLE_DEFS, edgeTraversalCost, hexEquals, directionBetween, oppositeDir, type ResourceKind, type VehicleKind } from '../src/index.js';
 import { A,B,FARM,WOOD,MID,HOUSE,RELAY,APPROACH,ADJACENT_STATION,orderFixture as fixture,buy,order,until } from './orderFixtures.js';
 
 const orderFixture=(surface:'trail'|'dirt'|'cobble'='dirt')=>fixture(surface,{legacyPayout:true});
@@ -37,7 +37,7 @@ describe('individual transporter orders and accounting',()=>{
     expect(s.state.playerMoney-before).toBe(food.totalEarned+wood.totalEarned);
     expect(s.state.metrics.totalRevenue).toBe(food.totalEarned+wood.totalEarned);
     expect(s.state.metrics.totalDeliveries).toBe(2);
-    expect(s.state.metrics.totalUnitsDelivered).toEqual({food:fUnits,wood:wUnits,stone:0,mail:0});
+    expect(s.state.metrics.totalUnitsDelivered).toEqual(emptyCargoStock({food:fUnits,wood:wUnits}));
     expect(a.totalDeliveriesReceived).toBe(fUnits);expect(b.totalDeliveriesReceived).toBe(wUnits);
     expect(a.foodDeliveredThisMonth).toBe(fUnits);expect(b.foodDeliveredThisMonth).toBe(0);
     expect(a.wealth-wf).toBeCloseTo(civGain(fUnits));expect(b.wealth-ww).toBeCloseTo(civGain(wUnits));

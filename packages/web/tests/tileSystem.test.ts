@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { GameSimulation, hexKey, hexNeighbor, mountainTopology, isRoadMaskAllowed, type HexTile, type RoadSurface } from '@civtransport/sim';
+import { emptyCargoStock, GameSimulation, hexKey, hexNeighbor, mountainTopology, isRoadMaskAllowed, type HexTile, type RoadSurface } from '@civtransport/sim';
 import { resolveTilePlan, riverPortMask, samplePolyline, splitPolyline, TileSystem } from '../src/renderer/tileSystem.js';
 import { hexEdgeMidpoint, hexToWorld } from '../src/renderer/geometry.js';
 
 function tile(q=0,r=0,terrain:HexTile['terrain']='plains',mask=0,surface:RoadSurface='none'):HexTile {
   return {q,r,terrain,elevation:terrain==='river'?0:terrain==='mountain'?3:1,roadMask:mask,roadSurface:surface,
-    roadOwner:'player',building:'none',cityId:null,stockpile:{food:0,wood:0,stone:0,mail:0},productionRate:{},decorSeed:12};
+    roadOwner:'player',building:'none',cityId:null,stockpile:emptyCargoStock(),productionRate:{},decorSeed:12};
 }
 const map=(...t:HexTile[])=>new Map(t.map(t=>[hexKey(t),t]));
 const close=(a:{x:number;y:number},b:{x:number;y:number})=>{

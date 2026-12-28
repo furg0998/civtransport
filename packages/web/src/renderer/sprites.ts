@@ -1,4 +1,4 @@
-import {
+import { CARGO_DEFS,
   type ResourceKind,
   type Vehicle,
   type VehicleKind,
@@ -371,6 +371,16 @@ function drawRunnerLeg(
   ctx.stroke();
 }
 
+function drawGenericCargo(ctx: CanvasRenderingContext2D, cargo: ResourceKind, x: number, y: number, w: number, h: number): void {
+  ctx.fillStyle = CARGO_DEFS[cargo].color;
+  ctx.fillRect(x,y,w,h);
+  ctx.strokeStyle = '#765136';
+  ctx.lineWidth = .9;
+  ctx.strokeRect(x,y,w,h);
+  ctx.fillStyle = '#d9be88';
+  ctx.fillRect(x,y,w,1);
+}
+
 function drawRunnerCargo(
   ctx: CanvasRenderingContext2D,
   cargoKind: ResourceKind | null,
@@ -415,6 +425,8 @@ function drawRunnerCargo(
     // Leather courier satchel stuffed with sealed letters
     drawMailSatchel(ctx, -3.8, -2.4, 5.4, 4.4);
     drawLetters(ctx, -1.2, -2.2, 0.62);
+  } else {
+    drawGenericCargo(ctx, cargoKind, -3.6, -3, 5, 5);
   }
 
   ctx.restore();
@@ -674,6 +686,8 @@ function drawDonkeyCargo(ctx: CanvasRenderingContext2D, cargoKind: ResourceKind 
     drawMailSatchel(ctx, -4.6, -15.6, 4.8, 3.8);
     drawMailSatchel(ctx, -0.4, -15.0, 4.2, 3.4);
     drawLetters(ctx, -1.6, -16.0, 0.72);
+  } else {
+    drawGenericCargo(ctx, cargoKind, -5, -15, 9, 6);
   }
 }
 
@@ -926,6 +940,8 @@ function drawHorseCargo(ctx: CanvasRenderingContext2D, cargoKind: ResourceKind |
     drawMailSatchel(ctx, -5.6, -17.4, 5.4, 4.4);
     drawMailSatchel(ctx, -0.4, -16.6, 4.6, 3.8);
     drawLetters(ctx, -2.2, -18.4, 0.8);
+  } else {
+    drawGenericCargo(ctx, cargoKind, -5.6, -18, 10, 6);
   }
 }
 
@@ -1121,6 +1137,8 @@ function drawCartCargo(ctx: CanvasRenderingContext2D, cargoKind: ResourceKind | 
     drawMailSatchel(ctx, -9.4, -16.6, 5.0, 4.4);
     drawLetters(ctx, -15.0, -20.4, 0.95);
     drawLetters(ctx, -19.4, -18.6, 0.7);
+  } else {
+    drawGenericCargo(ctx, cargoKind, -22, -19, 16, 6);
   }
 }
 

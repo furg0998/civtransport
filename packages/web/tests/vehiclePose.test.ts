@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GameSimulation, directionBetween, hexKey, hexNeighbor, oppositeDir, type HexTile } from '@civtransport/sim';
+import { emptyCargoStock, GameSimulation, directionBetween, hexKey, hexNeighbor, oppositeDir, type HexTile } from '@civtransport/sim';
 import { TileSystem } from '../src/renderer/tileSystem.js';
 import { hexEdgeMidpoint, type Point2D } from '../src/renderer/geometry.js';
 import { pickVehicleInWorld, type VehiclePickCandidate } from '../src/renderer/vehiclePicking.js';
@@ -9,7 +9,7 @@ const modes=[true,false];
 const system=(native:boolean)=>{const ts=new TileSystem(false);if(native)ts.stats.assetState='ready';return ts;};
 const tile=(q:number,r:number,elevation:number,roadMask:number):HexTile=>({
   q,r,elevation,roadMask,terrain:'hills',roadSurface:'trail',roadOwner:'player',
-  building:'none',cityId:null,stockpile:{food:0,wood:0,stone:0,mail:0},productionRate:{},decorSeed:42,
+  building:'none',cityId:null,stockpile:emptyCargoStock(),productionRate:{},decorSeed:42,
 });
 const distance=(a:Point2D,b:Point2D)=>Math.hypot(a.x-b.x,a.y-b.y);
 

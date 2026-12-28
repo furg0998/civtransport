@@ -13,6 +13,9 @@ import {
 } from './hex.js';
 import {
   CARGO_DEFS,
+  BULK_CARGO_KINDS,
+  emptyCargoStock,
+  restoreCargoStock,
   CITY_NAMES,
   CIV_TECHS,
   isRoadSurfaceAllowedOnTerrain,
@@ -111,7 +114,19 @@ function readSnapshot(input:unknown):SimulationSnapshot {
   for(const [k,v] of Object.entries(s.discovered))if(v!==true||!keys.has(k))return bad();
   for(const c of s.cities)if(!c?.center||!keys.has(hexKey(c.center))||!Number.isFinite(c.population))return bad();
   for(const v of [...s.vehicles,...s.expeditions])if(!v?.pos||!keys.has(hexKey(v.pos))||v.nextPos&&!keys.has(hexKey(v.nextPos)))return bad();
-  return structuredClone(save);
+  const restored = structuredClone(save);
+  // Version 1 saves predate newly registered ordinary freight. Fill absent
+  // scalar counters without touching existing quantities, cargo lots or IDs.
+  for (const tile of restored.state.tiles) tile.stockpile = restoreCargoStock(tile.stockpile);
+  restored.state.metrics.totalUnitsDelivered = restoreCargoStock(restored.state.metrics.totalUnitsDelivered);
+  for (const flow of Object.values(restored.state.wharfFlows)) {
+    for (const period of [flow.current, flow.last]) {
+      if (!period) continue;
+      period.incoming = restoreCargoStock(period.incoming);
+      period.outgoing = restoreCargoStock(period.outgoing);
+    }
+  }
+  return restored;
 }
 
 export class GameSimulation {
@@ -163,7 +178,7 @@ export class GameSimulation {
       playerTechsUnlocked: [],
       metrics: {
         totalDeliveries: 0,
-        totalUnitsDelivered: { food: 0, wood: 0, stone: 0, mail: 0 },
+        totalUnitsDelivered: emptyCargoStock(),
         totalRevenue: 0,
         totalInfrastructureSpent: 0,
         totalVehicleSpent: 0,
@@ -1425,7 +1440,8 @@ export class GameSimulation {
       for (const n of hexNeighbors(origin)) {
         if(taken>=cap) break;
         const nt=this.getTile(n);
-        if(!nt||!['farm','lumber_camp','quarry'].includes(nt.building))continue;
+        if(!nt||(!['farm','lumber_camp','quarry'].includes(nt.building)&&
+          !(nt.building!=='station'&&nt.building!=='wharf'&&nt.building!=='city_hall'&&(nt.productionRate[cargo]??0)>0)))continue;
         const pull=Math.max(0,Math.min(cap-taken,Math.floor(nt.stockpile[cargo])));
         if(pull>0){
           nt.stockpile[cargo]-=pull;taken+=pull;
@@ -1580,23 +1596,17 @@ export class GameSimulation {
     const woodMult = this.hasCivTech('forestry') ? SIM_CONFIG.FORESTRY_WOOD_MULT : 1.0;
     const stoneMult = this.hasCivTech('masonry') ? SIM_CONFIG.MASONRY_STONE_MULT : 1.0;
 
+    // Mail is generated from population later in the city phase. Other
+    // registered freight uses the same stock cap and optional tech modifier.
+    const productionMultipliers: Partial<Record<ResourceKind, number>> = {
+      food: farmMult, wood: woodMult, stone: stoneMult,
+    };
     for (const tile of this.state.tiles.values()) {
-      if (tile.productionRate.food) {
-        tile.stockpile.food = Math.min(
+      for (const cargo of BULK_CARGO_KINDS) {
+        const rate = tile.productionRate[cargo];
+        if (rate) tile.stockpile[cargo] = Math.min(
           SIM_CONFIG.MAX_TILE_STOCKPILE,
-          tile.stockpile.food + tile.productionRate.food * farmMult
-        );
-      }
-      if (tile.productionRate.wood) {
-        tile.stockpile.wood = Math.min(
-          SIM_CONFIG.MAX_TILE_STOCKPILE,
-          tile.stockpile.wood + tile.productionRate.wood * woodMult
-        );
-      }
-      if (tile.productionRate.stone) {
-        tile.stockpile.stone = Math.min(
-          SIM_CONFIG.MAX_TILE_STOCKPILE,
-          tile.stockpile.stone + tile.productionRate.stone * stoneMult
+          tile.stockpile[cargo] + rate * (productionMultipliers[cargo] ?? 1)
         );
       }
     }
