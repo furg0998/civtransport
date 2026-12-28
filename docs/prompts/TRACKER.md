@@ -193,3 +193,8 @@ The owner approved adding optional rebel conflict prompt steps (not implementing
 ### Prompt 09 implementation batch (2026-12-29)
 
 Owner explicitly authorised all seven 09 prompts in order on the same branch. 09a–09g are implemented in ordered commits on `feature/prompt-09-conflict` and awaiting review; this overrides the separate-stage start gates for this batch, not the acceptance/merge gate. See [final integration evidence](../evidence/stage-09g-report.md) for actual verification and outstanding balance/browser/performance criteria. No later technology prompt is authorised by this batch.
+
+
+### Owner playtest adjustments (2026-12-29)
+
+PR [#25](https://github.com/furg0998/civtransport/pull/25), same `feature/prompt-09-conflict` branch: slower scouts/infantry, warning from explored scout or camp sighting rather than waiting for city contact, always-visible explored units and expensive town-hall recruitment of autonomous defenders. See [adjustment evidence](../evidence/stage-09-playtest-adjustments-report.md). Historical evidence remains unchanged; the 09 batch is still awaiting owner review and no later prompt has started.

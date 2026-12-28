@@ -1,4 +1,4 @@
-import { newConflict, validateConflict, observeCamps, stepScouts, stepTraining, stepInfantry, defenceNeed, receiveDefence, INFANTRY, civicRepairNeed, receiveRepair, projectConflictTile, repairDamage, damagedRoad, buildingIntegrity, stepCivicRepairs, generateCamps, campReserved, currentlyObserved, type GameMode } from './conflict.js';
+import { newConflict, validateConflict, observeCamps, stepScouts, stepTraining, stepInfantry, infantryRecruitmentQuote, recruitInfantry, defenceNeed, receiveDefence, INFANTRY, civicRepairNeed, receiveRepair, projectConflictTile, repairDamage, damagedRoad, buildingIntegrity, stepCivicRepairs, generateCamps, campReserved, type GameMode } from './conflict.js';
 import {
   addEdge,
   directionBetween,
@@ -245,9 +245,13 @@ export class GameSimulation {
   }
 
   public get mode():GameMode {return this.state.mode??'peaceful';}
-  public get knownCamps(){return (this.state.conflict?.sightings??[]).filter(c=>this.isDiscovered(c.pos)).map(c=>({...c,visible:currentlyObserved(this.state,c.pos)}));}
-  public get knownScouts(){return (this.state.conflict?.scouts??[]).filter(g=>currentlyObserved(this.state,g.pos)&&(!g.nextPos||currentlyObserved(this.state,g.nextPos))).map(g=>({id:g.id,pos:g.pos,nextPos:g.nextPos,progress:g.progress,entry:g.entry,health:g.health,returning:g.returning}));}
-  public get knownInfantry(){return (this.state.conflict?.infantry??[]).filter(g=>currentlyObserved(this.state,g.pos)&&(!g.nextPos||currentlyObserved(this.state,g.nextPos))).map(g=>({id:g.id,pos:g.pos,nextPos:g.nextPos,progress:g.progress,entry:g.entry,health:g.health,faction:g.faction,status:g.status}));}
+  public get knownCamps(){return (this.state.conflict?.sightings??[]).filter(c=>this.isDiscovered(c.pos)).map(c=>({...c,visible:this.isDiscovered(c.pos)}));}
+  private visibleConflictPose(g:{pos:HexCoord;nextPos?:HexCoord;progress:number;entry:number}){
+    const visibleNext=g.nextPos&&this.isDiscovered(g.nextPos);
+    return {pos:{...g.pos},nextPos:visibleNext?{...g.nextPos!}:undefined,progress:visibleNext?g.progress:0,entry:g.entry};
+  }
+  public get knownScouts(){return (this.state.conflict?.scouts??[]).filter(g=>this.isDiscovered(g.pos)).map(g=>({id:g.id,...this.visibleConflictPose(g),health:g.health,returning:g.returning}));}
+  public get knownInfantry(){return (this.state.conflict?.infantry??[]).filter(g=>this.isDiscovered(g.pos)).map(g=>({id:g.id,...this.visibleConflictPose(g),health:g.health,faction:g.faction,status:g.status}));}
   public get knownConflictPeople(){
     return [...this.knownScouts.map(g=>({...g,role:'scout' as const,status:g.returning?'Returning':'Scouting'})),
       ...this.knownInfantry.map(g=>({...g,role:g.faction,status:g.status}))];
@@ -256,10 +260,20 @@ export class GameSimulation {
   public civicDefence(cityId:string){
     const city=this.knownCities.find(c=>c.id===cityId),c=this.state.conflict;if(!city||!c)return undefined;
     const d=c.defence[cityId],alert=this.cityWarning(cityId),ready=c.infantry.filter(u=>u.faction==='city'&&u.homeId===cityId).length;
-    if(!alert&&!d&&!ready)return undefined;
+    
     return {alert,wood:d?.wood??0,stone:d?.stone??0,woodNeed:defenceNeed(this.state,city,'wood'),stoneNeed:defenceNeed(this.state,city,'stone'),training:d?.training.length??0,ready};
   }
   public get knownDamage(){return Object.values(this.state.conflict?.damage??{}).filter(d=>d.seen&&this.isDiscovered(d.pos)&&(!d.other||this.isDiscovered(d.other))).map(d=>({...d,integrity:d.observedIntegrity??d.integrity}));}
+  public previewInfantryRecruitment(coord:HexCoord):ActionResult {
+    const city=this.getKnownCityAt(coord);
+    if(!city||!hexEquals(coord,city.center)||this.getKnownTile(coord)?.building!=='city_hall')return {ok:false,reason:'Select an explored town hall'};
+    return infantryRecruitmentQuote(this.state,city);
+  }
+  public buildInfantry(coord:HexCoord):ActionResult {
+    const result=this.previewInfantryRecruitment(coord);
+    if(!result.ok)return result;
+    return recruitInfantry(this.state,this.getKnownCityAt(coord)!);
+  }
   public civicRepairRequests(cityId:string){
     const city=this.knownCities.find(c=>c.id===cityId);return city?{wood:civicRepairNeed(this.state,city,'wood'),stone:civicRepairNeed(this.state,city,'stone')}:undefined;
   }
@@ -1030,11 +1044,11 @@ export class GameSimulation {
       // Step vehicles on a fixed timestep so throughput is identical across playback speeds
       this.stepVehicles(FIXED_STEP);
       this.stepExpeditions(FIXED_STEP);
-      if(this.state.conflict){stepScouts(this.state,FIXED_STEP);stepTraining(this.state);stepInfantry(this.state,FIXED_STEP);
+      if(this.state.conflict){stepScouts(this.state,FIXED_STEP);observeCamps(this.state);stepTraining(this.state);stepInfantry(this.state,FIXED_STEP);
         for(const u of this.state.conflict.infantry)if(u.faction==='city'&&u.observedKey!==hexKey(u.pos)){
           u.observedKey=hexKey(u.pos);this.revealFromObservation(u.pos,2);
         }
-        observeCamps(this.state);}
+      }
 
       // Step economic months on fixed interval
       this.monthAccumulator += FIXED_STEP;

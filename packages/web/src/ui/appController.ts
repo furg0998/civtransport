@@ -934,10 +934,14 @@ export class AppController {
       if(unit){
         const title=unit.role==='scout'?'Rebel scout':unit.role==='city'?'City infantry':'Rebel infantry';
         const tile=this.sim.getKnownTile(unit.pos)!;const p=hexToWorld(tile.q,tile.r,tile.elevation),screen=this.renderer.worldToScreen(p.x,p.y);
-        const signature='conflict|'+unit.id+'|'+Math.ceil(unit.health)+'|'+unit.status;
+        const atHall=unit.role==='city'&&tile.building==='city_hall';
+        const signature='conflict|'+unit.id+'|'+Math.ceil(unit.health)+'|'+unit.status+'|'+atHall;
         if(this.menuSignature!==signature){
           this.menuSignature=signature;
-          this.menuEl.innerHTML='<div class="tile-menu"><div class="tile-menu-header"><div><div class="tile-menu-title">'+title+'</div><div class="tile-menu-sub">Autonomous · inspect only</div></div><button class="close-btn" data-unit-close aria-label="Close unit details">✕</button></div><div class="tile-stats"><div class="stat-row"><span>Health</span><strong>'+Math.ceil(unit.health)+' HP</strong></div><div class="stat-row"><span>Status</span><strong>'+unit.status+'</strong></div></div></div>';
+          this.menuEl.innerHTML='<div class="tile-menu"><div class="tile-menu-header"><div><div class="tile-menu-title">'+title+'</div><div class="tile-menu-sub">Autonomous · inspect only</div></div><button class="close-btn" data-unit-close aria-label="Close unit details">✕</button></div><div class="tile-stats"><div class="stat-row"><span>Health</span><strong>'+Math.ceil(unit.health)+' HP</strong></div><div class="stat-row"><span>Status</span><strong>'+unit.status+'</strong></div></div>'+(atHall?'<button class="action-btn" data-open-town-hall>Open Town Hall</button>':'')+'</div>';
+          this.menuEl.querySelector('[data-open-town-hall]')?.addEventListener('click',()=>{
+            this.selectedVehicleId=null;this.selectedHex={q:tile.q,r:tile.r};this.menuSubtab='main';this.refreshUI();
+          });
           this.menuEl.querySelector('[data-unit-close]')?.addEventListener('click',()=>{this.selectedVehicleId=null;this.refreshUI();});
         }
         const panel=this.menuEl.querySelector<HTMLElement>('.tile-menu')!;
@@ -1074,6 +1078,7 @@ export class AppController {
       tile.building === 'none' && tile.terrain !== 'river' && tile.terrain !== 'mountain';
 
     const dockEdges=this.sim.wharfDockEdges(tile);
+    const recruitment=this.sim.mode==='conflict'&&tile.building==='city_hall'&&city?this.sim.previewInfantryRecruitment(tile):undefined;
     let bodyHtml = '';
     if (this.menuSubtab === 'buy_vehicle') {
       const cards = (Object.keys(VEHICLE_DEFS) as VehicleKind[]).filter(k=>k!=='barge'||tile.building==='wharf')
@@ -1100,6 +1105,7 @@ export class AppController {
     } else {
       bodyHtml = `
         <div class="context-actions">
+          ${recruitment?`<button class="action-btn" data-ctx="build_infantry" ${recruitment.ok?'':'disabled'} title="${recruitment.reason??'Fund equipment and training for an autonomous city defender'}"><span>Build Infantry</span><span class="action-cost">$${recruitment.cost??0}</span></button>${!recruitment.ok?`<div class="tile-menu-sub">${recruitment.reason}</div>`:''}`:''}
           ${damage.filter(d=>d.playerOwned).map(d=>'<button class="action-btn" data-repair-id="'+d.id+'"><span>Repair '+d.type+'</span><span class="action-cost">$'+Math.max(1,Math.ceil(d.cost*(100-d.integrity)/100))+'</span></button>').join('')}
           <button class="action-btn" data-ctx="build_road">
             <span>Build Road from here</span>
@@ -1197,6 +1203,12 @@ export class AppController {
     this.menuEl.querySelectorAll<HTMLElement>('[data-repair-id]').forEach(btn=>btn.addEventListener('click',()=>{
       const res=this.sim.repairInfrastructure(btn.dataset.repairId!);this.showToast(res.ok?'Infrastructure repaired':res.reason??'Repair unavailable');this.refreshUI();
     }));
+    this.menuEl.querySelector('[data-ctx="build_infantry"]')?.addEventListener('click',()=>{
+      if(!this.selectedHex)return;
+      const res=this.sim.buildInfantry(this.selectedHex);
+      this.showToast(res.ok?'City infantry training funded':res.reason??'Cannot recruit infantry');
+      this.refreshUI();
+    });
     this.menuEl.querySelector('[data-ctx="build_station"]')?.addEventListener('click', () => {
       const res = this.sim.buildStation(this.selectedHex!);
       this.showToast(res.ok ? 'Transport station built!' : res.reason ?? 'Cannot build');
