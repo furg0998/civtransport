@@ -45,3 +45,34 @@ describe('09b physical scout',()=>{
     expect(s.discovered).toEqual(discovery);expect(restored.state.conflict).toEqual(c);
   });
 });
+
+import {receiveDefence,defenceNeed,stepTraining,INFANTRY} from '../src/index.js';
+import {orderFixture,buy,order,until,WOOD,B} from './orderFixtures.js';
+describe('09c civic supply',()=>{
+  it('conserves partial supplies and residents, with no free recruiting or food diversion',()=>{
+    const sim=new GameSimulation(42,12,{mode:'conflict'}),s=sim.state,c=s.conflict!,city=s.cities[0];
+    city.population=30;const before=city.population;
+    c.alerts.push({id:'alert-1',cityId:city.id,campId:'camp-2',observed:city.center,reported:false,at:0});
+    expect(defenceNeed(s,city,'wood')).toBe(60);
+    expect(receiveDefence(s,city,'food',100)).toBe(0);
+    expect(receiveDefence(s,city,'wood',70)).toBe(60);
+    expect(receiveDefence(s,city,'stone',10)).toBe(10);
+    stepTraining(s);expect(c.defence[city.id].training).toHaveLength(1);expect(city.population).toBe(before-1);
+    stepTraining(s);expect(c.defence[city.id].training).toHaveLength(1);
+    expect(receiveDefence(s,city,'stone',20)).toBe(20);stepTraining(s);
+    expect(city.population).toBe(before-3);expect(c.infantry).toHaveLength(0);
+    s.elapsedSeconds+=INFANTRY.trainingSeconds;stepTraining(s);
+    expect(c.infantry).toHaveLength(3);expect(c.defence[city.id].consumed).toEqual({wood:60,stone:30});
+    expect(city.population+c.infantry.length).toBe(before);expect(defenceNeed(s,city,'wood')).toBe(0);
+  });
+  it('real overdelivery allocates only emergency quota, credits precisely one payment',()=>{
+    const sim=orderFixture('dirt',{mode:'conflict'}),s=sim.state,c=s.conflict!,city=s.cities[1];city.population=19;
+    c.alerts.push({id:'alert-1',cityId:city.id,campId:'fixture',observed:B,reported:false,at:0});
+    receiveDefence(s,city,'wood',19);
+    const v=buy(sim,'donkey',WOOD);order(sim,v,WOOD,B,'wood');until(sim,()=>v.state==='idle');
+    const d=s.cargoHistory[0];
+    expect(d.lots.find(l=>d.settlement!.some(x=>x.lotId===l.id&&x.purpose==='defence'))?.units).toBe(1);
+    expect(d.credits.reduce((n,x)=>n+x.amount,0)).toBe(d.payout);
+    expect(c.defence[city.id].wood).toBe(20);expect(s.metrics.totalRevenue).toBe(d.payout);
+  });
+});

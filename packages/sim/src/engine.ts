@@ -1,4 +1,4 @@
-import { newConflict, validateConflict, observeCamps, stepScouts, generateCamps, campReserved, currentlyObserved, type GameMode } from './conflict.js';
+import { newConflict, validateConflict, observeCamps, stepScouts, stepTraining, defenceNeed, receiveDefence, INFANTRY, generateCamps, campReserved, currentlyObserved, type GameMode } from './conflict.js';
 import {
   addEdge,
   directionBetween,
@@ -248,6 +248,12 @@ export class GameSimulation {
   public get knownCamps(){return (this.state.conflict?.sightings??[]).filter(c=>this.isDiscovered(c.pos)).map(c=>({...c,visible:currentlyObserved(this.state,c.pos)}));}
   public get knownScouts(){return (this.state.conflict?.scouts??[]).filter(g=>currentlyObserved(this.state,g.pos)&&(!g.nextPos||currentlyObserved(this.state,g.nextPos))).map(g=>({id:g.id,pos:g.pos,nextPos:g.nextPos,progress:g.progress,entry:g.entry,health:g.health,returning:g.returning}));}
   public cityWarning(cityId:string){return this.knownCities.some(c=>c.id===cityId)&&(this.state.conflict?.alerts.some(a=>a.cityId===cityId)??false);}
+  public civicDefence(cityId:string){
+    const city=this.knownCities.find(c=>c.id===cityId),c=this.state.conflict;if(!city||!c)return undefined;
+    const d=c.defence[cityId],alert=this.cityWarning(cityId),ready=c.infantry.filter(u=>u.faction==='city'&&u.homeId===cityId).length;
+    if(!alert&&!d&&!ready)return undefined;
+    return {alert,wood:d?.wood??0,stone:d?.stone??0,woodNeed:defenceNeed(this.state,city,'wood'),stoneNeed:defenceNeed(this.state,city,'stone'),training:d?.training.length??0,ready};
+  }
   public get knownCities(): City[] {
     return this.state.cities.filter(c => this.isDiscovered(c.center));
   }
@@ -1002,7 +1008,7 @@ export class GameSimulation {
       // Step vehicles on a fixed timestep so throughput is identical across playback speeds
       this.stepVehicles(FIXED_STEP);
       this.stepExpeditions(FIXED_STEP);
-      if(this.state.conflict){stepScouts(this.state,FIXED_STEP);observeCamps(this.state);}
+      if(this.state.conflict){stepScouts(this.state,FIXED_STEP);stepTraining(this.state);observeCamps(this.state);}
 
       // Step economic months on fixed interval
       this.monthAccumulator += FIXED_STEP;
@@ -1506,6 +1512,10 @@ export class GameSimulation {
       }
     }
 
+    const emergencyUnits=destCity&&destTile?.building==='city_hall'?receiveDefence(this.state,destCity,cargo,units):0;
+    const emergencyLots=emergencyUnits>0?withdrawLots(this.state,acceptedLots,emergencyUnits):[];
+    const emergencyIds=new Set(emergencyLots.map(l=>l.id));
+    acceptedLots.unshift(...emergencyLots);
     let stationBonus = 1.0;
     if (
       this.hasPlayerTech('waystation_network') &&
@@ -1516,8 +1526,8 @@ export class GameSimulation {
 
     // Apply delivery to destination city, or stage cargo at a relay station (payout only on city delivery)
     if (destCity) {
-      const legacyPayout = Math.round(units * (cargoDef.basePayPerUnit + dist * cargoDef.distancePayPerUnitPerHex) *
-          SIM_CONFIG.DELIVERY_PAYOUT_SCALE * urgencyBonus * stationBonus);
+      const legacyPayout = Math.round(((units-emergencyUnits)*urgencyBonus+emergencyUnits*INFANTRY.urgency) * (cargoDef.basePayPerUnit + dist * cargoDef.distancePayPerUnitPerHex) *
+          SIM_CONFIG.DELIVERY_PAYOUT_SCALE * stationBonus);
       const settlement=acceptedLots.map(l=>{
         const usefulDistance=Math.max(1,hexDistance(l.source??actualOrigin,vehicle.order!.destination));
         // Legacy scalar stock has unknown age. Retain neutral time multiplier,
@@ -1526,8 +1536,9 @@ export class GameSimulation {
         const wallElapsed=l.pickedUpAt===null?null:Math.max(0,this.state.elapsedSeconds-l.pickedUpAt);
         const bonus=this.hasPlayerTech('waystation_network')&&(l.stationUsed||destTile?.building==='station')
           ? SIM_CONFIG.WAYSTATION_PAYOUT_MULT:1;
-        const pay=cargoPayment(cargo,l.units,usefulDistance,elapsed??0,urgencyBonus,bonus,elapsed===null);
-        return {lotId:l.id,distance:usefulDistance,elapsed,wallElapsed,retention:pay.retention,stationBonus:bonus,payout:pay.payout};
+        const emergency=emergencyIds.has(l.id);
+        const pay=cargoPayment(cargo,l.units,usefulDistance,elapsed??0,emergency?INFANTRY.urgency:urgencyBonus,bonus,elapsed===null);
+        return {lotId:l.id,distance:usefulDistance,elapsed,wallElapsed,retention:pay.retention,stationBonus:bonus,payout:pay.payout,...(emergency?{purpose:'defence' as const}: {})};
       });
       const payout=this.options.legacyPayout?legacyPayout:Math.round(settlement.reduce((sum,l)=>sum+l.payout,0));
       const credits=allocateDeliveryCredits(acceptedLots,settlement.map(l=>l.payout),payout,vehicle.id);
@@ -1559,7 +1570,7 @@ export class GameSimulation {
         const needed = destCity.activeProject.quota[cargo] ?? 0;
         const already = destCity.activeProject.delivered[cargo] ?? 0;
         if (needed > already) {
-          destCity.activeProject.delivered[cargo] = Math.min(needed, already + units);
+          destCity.activeProject.delivered[cargo] = Math.min(needed, already + units-emergencyUnits);
         }
       }
 

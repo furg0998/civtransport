@@ -49,7 +49,7 @@ export function recommendedTasks(sim:GameSimulation,limit=16):RecommendedTask[] 
       if(d<distance||(d===distance&&s.stock>(source?.stock??0))){source=s;distance=d;}
     }
     const activeServices=coverage.get(city.id+':'+cargo)??0;
-    tasks.push({id:city.id+':'+cargo,cargo,city:town(city),origin:source?.pos??null,stock:source?.stock??0,
+    tasks.push({id:city.id+':'+cargo+(reason.startsWith('Defence')?':defence':''),cargo,city:town(city),origin:source?.pos??null,stock:source?.stock??0,
       amount,reason,priority,activeServices,distance:source?distance:null,score:score-(activeServices?15:0)});
   };
 
@@ -59,6 +59,11 @@ export function recommendedTasks(sim:GameSimulation,limit=16):RecommendedTask[] 
       const urgent=city.foodResilienceMonths<2;
       need(city,'food',deficit,`Needs ${deficit} more food this month · ${city.foodResilienceMonths.toFixed(1)} months of resilience`,
         urgent?'Urgent':'Growth', (urgent?100:65)+Math.min(15,deficit));
+    }
+    const defence=sim.civicDefence(city.id);
+    if(defence?.alert){
+      if(defence.woodNeed>0)need(city,'wood',defence.woodNeed,'Defence training needs wood','Urgent',135);
+      if(defence.stoneNeed>0)need(city,'stone',defence.stoneNeed,'Defence training needs stone','Urgent',135);
     }
     const p=city.activeProject;
     if(p&&sim.isDiscovered(p.targetCoord))for(const cargo of CARGO_KINDS){

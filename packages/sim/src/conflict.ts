@@ -1,7 +1,7 @@
 import {hexDistance,hexKey,hexDisk,hexNeighbor,directionBetween,oppositeDir,type HexCoord} from './hex.js';
 import {expeditionRoutes,expeditionRestTile,expeditionEdge,expeditionTurn} from './expeditions.js';
 import {SIM_CONFIG} from './config.js';
-import type {SimState} from './types.js';
+import type {SimState,City,ResourceKind} from './types.js';
 
 export type GameMode='peaceful'|'conflict';
 export const CONFLICT_CONFIG={
@@ -19,15 +19,20 @@ export interface Scout {
   returning:boolean;targetCityId?:string;health:number;
 }
 export interface CityAlert {id:string;cityId:string;campId:string;observed:HexCoord;reported:boolean;at:number}
+export const INFANTRY={id:'infantry',recipe:{wood:20,stone:10},residents:1,trainingSeconds:12,health:100,cap:3,residentFloor:18,urgency:1.5} as const;
+export type DefenceCargo=keyof typeof INFANTRY.recipe;
+export interface TrainingJob {id:string;finishAt:number}
+export interface Infantry {id:string;kind:typeof INFANTRY.id;faction:'city'|'rebel';homeId:string;pos:HexCoord;health:number}
+export interface DefenceStock {wood:number;stone:number;training:TrainingJob[];received:Record<DefenceCargo,number>;consumed:Record<DefenceCargo,number>}
 export interface CampSighting {id:string;pos:HexCoord;seenAt:number}
 export interface ConflictState {
   nextId:number;random:number;nextMonth:number;cityCursor:number;nextObservation:number;
-  camps:RebelCamp[];scouts:Scout[];alerts:CityAlert[];sightings:CampSighting[];cooldowns:Record<string,number>;
+  camps:RebelCamp[];defence:Record<string,DefenceStock>;infantry:Infantry[];scouts:Scout[];alerts:CityAlert[];sightings:CampSighting[];cooldowns:Record<string,number>;
   candidateChecks:number;pathSearches:number;
 }
 export function newConflict(seed:number):ConflictState {
   return {nextId:1,random:(seed^0x89abcd01)>>>0,nextMonth:CONFLICT_CONFIG.graceMonths,
-    cityCursor:0,nextObservation:0,camps:[],scouts:[],alerts:[],sightings:[],cooldowns:{},candidateChecks:0,pathSearches:0};
+    cityCursor:0,nextObservation:0,camps:[],defence:{},infantry:[],scouts:[],alerts:[],sightings:[],cooldowns:{},candidateChecks:0,pathSearches:0};
 }
 function random(c:ConflictState):number {
   c.random=(Math.imul(c.random,1664525)+1013904223)>>>0;
@@ -80,7 +85,7 @@ export function generateCamps(s:SimState):void {
 export function validateConflict(mode:unknown,c:ConflictState|undefined,keys:Set<string>,cities:Set<string>):boolean {
   if(mode!==undefined&&mode!=='peaceful'&&mode!=='conflict')return false;
   if(mode!=='conflict')return c===undefined;
-  if(!c||!Array.isArray(c.camps)||!Array.isArray(c.sightings)||!Array.isArray(c.scouts)||!Array.isArray(c.alerts)||!c.cooldowns||
+  if(!c||!Array.isArray(c.camps)||!Array.isArray(c.sightings)||!Array.isArray(c.scouts)||!Array.isArray(c.alerts)||!Array.isArray(c.infantry)||!c.defence||!c.cooldowns||
     ![c.nextId,c.random,c.nextMonth,c.cityCursor,c.nextObservation,c.candidateChecks,c.pathSearches].every(n=>Number.isFinite(n)&&n>=0)||
     !Number.isSafeInteger(c.nextId)||c.nextId<1||c.camps.length>CONFLICT_CONFIG.maxCamps||
     !Object.values(c.cooldowns).every(n=>Number.isSafeInteger(n)&&n>=0))return false;
@@ -96,6 +101,11 @@ export function validateConflict(mode:unknown,c:ConflictState|undefined,keys:Set
     Array.isArray(g.path)&&g.path.every(p=>keys.has(hexKey(p)))&&g.known&&g.visited&&g.health>0&&
     (!g.targetCityId||cities.has(g.targetCityId)))||new Set(c.scouts.map(g=>g.campId)).size!==c.scouts.length||
     !c.alerts.every(a=>a&&cities.has(a.cityId)&&ids.has(a.campId)&&a.observed&&keys.has(hexKey(a.observed))))return false;
+  if(!Object.entries(c.defence).every(([id,d])=>cities.has(id)&&d&&Array.isArray(d.training)&&d.training.length<=INFANTRY.cap&&
+    (['wood','stone'] as const).every(k=>[d[k],d.received?.[k],d.consumed?.[k]].every(n=>Number.isFinite(n)&&n>=0)&&d.received[k]-d.consumed[k]===d[k])&&
+    d.training.every(j=>typeof j.id==='string'&&Number.isFinite(j.finishAt)))||
+    !c.infantry.every(u=>u&&u.kind===INFANTRY.id&&u.pos&&keys.has(hexKey(u.pos))&&u.health>0&&u.health<=INFANTRY.health&&
+      (u.faction==='city'?cities.has(u.homeId):ids.has(u.homeId))))return false;
   return c.sightings.every(x=>x&&x.pos&&keys.has(hexKey(x.pos))&&ids.has(x.id)&&Number.isFinite(x.seenAt)&&x.seenAt>=0);
 }
 
@@ -164,5 +174,46 @@ export function stepScouts(s:SimState,dt:number):void {
     const tile=s.tiles.get(hexKey(g.pos)),dir=directionBetween(g.pos,next);
     if(!tile||dir<0||!expeditionTurn(tile,g.entry,dir)||!Number.isFinite(expeditionEdge(s.tiles,g.pos,next,known))){clearScout(s,g,false);continue;}
     g.nextPos=next;
+  }
+}
+
+export function defenceCargo(cargo:ResourceKind):cargo is DefenceCargo {
+  return Object.prototype.hasOwnProperty.call(INFANTRY.recipe,cargo);
+}
+function defenceStock(s:SimState,cityId:string):DefenceStock {
+  const c=s.conflict!;
+  return c.defence[cityId]??=( {wood:0,stone:0,training:[],received:{wood:0,stone:0},consumed:{wood:0,stone:0}} );
+}
+export function defenceNeed(s:SimState,city:City,cargo:ResourceKind):number {
+  const c=s.conflict;if(!c||!defenceCargo(cargo)||!c.alerts.some(a=>a.cityId===city.id))return 0;
+  const d=c.defence[city.id],ready=c.infantry.filter(u=>u.faction==='city'&&u.homeId===city.id).length;
+  const count=Math.max(0,Math.min(INFANTRY.cap-ready-(d?.training.length??0),Math.floor(city.population-INFANTRY.residentFloor)));
+  return Math.max(0,count*INFANTRY.recipe[cargo]-(d?.[cargo]??0));
+}
+export function receiveDefence(s:SimState,city:City,cargo:ResourceKind,units:number):number {
+  if(!s.conflict||!defenceCargo(cargo))return 0;
+  const amount=Math.min(units,defenceNeed(s,city,cargo));
+  if(amount>0){const d=defenceStock(s,city.id);d[cargo]+=amount;d.received[cargo]+=amount;}
+  return amount;
+}
+export function stepTraining(s:SimState):void {
+  const c=s.conflict;if(!c)return;
+  for(const city of s.cities){
+    const active=c.alerts.some(a=>a.cityId===city.id);
+    if(!active&&!c.defence[city.id])continue;
+    const d=defenceStock(s,city.id);
+    // Already committed jobs finish even if the warning stands down. No free materials or new jobs while calm.
+    for(const j of d.training.filter(j=>s.elapsedSeconds>=j.finishAt)){
+      c.infantry.push({id:j.id,kind:INFANTRY.id,faction:'city',homeId:city.id,pos:coord(city.center),health:INFANTRY.health});
+      d.training=d.training.filter(x=>x.id!==j.id);
+    }
+    if(!active)continue;
+    let count=c.infantry.filter(u=>u.faction==='city'&&u.homeId===city.id).length+d.training.length;
+    while(count<INFANTRY.cap&&city.population>=INFANTRY.residentFloor+INFANTRY.residents&&
+      d.wood>=INFANTRY.recipe.wood&&d.stone>=INFANTRY.recipe.stone){
+      for(const k of ['wood','stone'] as const){d[k]-=INFANTRY.recipe[k];d.consumed[k]+=INFANTRY.recipe[k];}
+      city.population-=INFANTRY.residents;
+      d.training.push({id:'infantry-'+c.nextId++,finishAt:s.elapsedSeconds+INFANTRY.trainingSeconds});count++;
+    }
   }
 }

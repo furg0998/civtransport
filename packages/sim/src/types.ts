@@ -129,7 +129,7 @@ export interface CargoDelivery {
   /** Shares of the one city payment; sum exactly to payout, not extra cash. */
   credits: DeliveryCredit[];
   /** Per-lot settlement calculation; legacy comparator records rounded total only. */
-  settlement?: {lotId:string;distance:number;elapsed:number|null;wallElapsed:number|null;retention:number;stationBonus:number;payout:number}[];
+  settlement?: {lotId:string;distance:number;elapsed:number|null;wallElapsed:number|null;retention:number;stationBonus:number;payout:number;purpose?:'defence'}[];
 }
 
 export interface CostAccount {

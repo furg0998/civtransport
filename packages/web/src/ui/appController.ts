@@ -982,13 +982,14 @@ export class AppController {
     const camp=this.sim.knownCamps.find(c=>c.pos.q===tile.q&&c.pos.r===tile.r);
     if(camp){statsHtml='<div class="tile-stats"><div class="stat-row"><span>Rebel encampment</span><strong>'+(camp.visible?'Observed':'Last known sighting')+'</strong></div></div>';}
     else if (city) {
+      const defence=this.sim.civicDefence(city.id);
       const proj = city.activeProject && this.sim.isDiscovered(city.activeProject.targetCoord) ? city.activeProject : null;
       const projText = proj
         ? `${proj.kind.replace('_', ' ')} (${Math.round((proj.progressMonths / proj.totalMonths) * 100)}%)`
         : 'Planning next build';
       statsHtml = `
         <div class="tile-stats">
-          ${this.sim.cityWarning(city.id)?'<div class="stat-row"><span>Defence</span><strong>Rebel scout reported</strong></div>':''}
+          ${defence?'<div class="stat-row"><span>Defence</span><strong>'+(defence.alert?'Alert':'Standby')+' · '+defence.ready+' ready / '+defence.training+' training</strong></div><div class="stat-row"><span>Wood in store / needed</span><strong>'+defence.wood+' / '+defence.woodNeed+'</strong></div><div class="stat-row"><span>Stone in store / needed</span><strong>'+defence.stone+' / '+defence.stoneNeed+'</strong></div>':''}
           <div class="stat-row"><span>Population</span><strong>${Math.round(city.population)} / ${city.housingCapacity}</strong></div>
           ${this.sim.knownExpeditions.filter(g=>g.homeId===city.id).map(g=>`<div class="stat-row"><span>${g.kind==='adventurer'?'Adventurers':'Settlers'}</span><strong>${g.people} · ${g.status}</strong></div>`).join('')}
           <div class="stat-row"><span>Food Balance</span><strong>${city.foodLastSurplus >= 0 ? '+' : ''}${city.foodLastSurplus.toFixed(1)}/mo</strong></div>
