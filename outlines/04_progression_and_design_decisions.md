@@ -116,8 +116,7 @@ The player does not command armies. They can transport military supplies
 such as food, horses, iron, weapons, fuel, steel and machinery.
 
 The civilisation acts independently. Military demand can create
-transport opportunities. A simpler initial threat might involve rebel
-camps rather than rival civilisations.
+transport opportunities. The approved initial direction is optional rebel encampments rather than rival civilisations. The detailed [conflict and civic defence design](09_rebel_conflict_and_civic_defence.md) records Peaceful/Conflict new-game modes, physical scouting/reporting and independent infantry supply/defence/repair/counterattacks as milestone 09. First units are based on the original runner transporter artwork. No gameplay implementation or numerical balance approval is implied.
 
 ## 6. Questions to resolve next
 
@@ -170,3 +169,7 @@ camps rather than rival civilisations.
 ## 8. Waterways, discovery and progression (2026-12-26)
 
 See the [owner-directed waterways and exploration extension](06_waterways_and_exploration.md) for the new requirements on branching rivers, lakes and seas, freshwater city eligibility, legal river crossings, mixed-cargo barge transport, persistent fog of war and population-funded expeditions. The [longer-term development roadmap](07_development_roadmap.md) records proposed milestones 09–17; mechanical reliability remains gated in 14a, not the next task after exploration. These future milestones are not implementation authorisation.
+
+## 9. Optional conflict and revised roadmap (2026-12-28)
+
+After the accepted regional map improvements, the owner approved authoring 09a–09g for rebel camps and city defence. Existing separate civilisation/player technology tracks remain intact and technology/research is now the next strategic milestone (10), followed by industry chains (11). Maritime (12), city specialisation and advanced infrastructure (13a/13b), mechanical transport (14), prosperity (15), optional later security expansions (16), and modern transport (17) remain gated as recorded in the [updated roadmap](07_development_roadmap.md). No gameplay work is authorised by the design-only update.
