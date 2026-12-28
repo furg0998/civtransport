@@ -1,4 +1,4 @@
-import { newConflict, validateConflict, observeCamps, stepScouts, stepTraining, stepInfantry, defenceNeed, receiveDefence, INFANTRY, repairDamage, damagedRoad, buildingIntegrity, stepCivicRepairs, generateCamps, campReserved, currentlyObserved, type GameMode } from './conflict.js';
+import { newConflict, validateConflict, observeCamps, stepScouts, stepTraining, stepInfantry, defenceNeed, receiveDefence, INFANTRY, civicRepairNeed, receiveRepair, projectConflictTile, repairDamage, damagedRoad, buildingIntegrity, stepCivicRepairs, generateCamps, campReserved, currentlyObserved, type GameMode } from './conflict.js';
 import {
   addEdge,
   directionBetween,
@@ -248,6 +248,10 @@ export class GameSimulation {
   public get knownCamps(){return (this.state.conflict?.sightings??[]).filter(c=>this.isDiscovered(c.pos)).map(c=>({...c,visible:currentlyObserved(this.state,c.pos)}));}
   public get knownScouts(){return (this.state.conflict?.scouts??[]).filter(g=>currentlyObserved(this.state,g.pos)&&(!g.nextPos||currentlyObserved(this.state,g.nextPos))).map(g=>({id:g.id,pos:g.pos,nextPos:g.nextPos,progress:g.progress,entry:g.entry,health:g.health,returning:g.returning}));}
   public get knownInfantry(){return (this.state.conflict?.infantry??[]).filter(g=>currentlyObserved(this.state,g.pos)&&(!g.nextPos||currentlyObserved(this.state,g.nextPos))).map(g=>({id:g.id,pos:g.pos,nextPos:g.nextPos,progress:g.progress,entry:g.entry,health:g.health,faction:g.faction,status:g.status}));}
+  public get knownConflictPeople(){
+    return [...this.knownScouts.map(g=>({...g,role:'scout' as const,status:g.returning?'Returning':'Scouting'})),
+      ...this.knownInfantry.map(g=>({...g,role:g.faction,status:g.status}))];
+  }
   public cityWarning(cityId:string){return this.knownCities.some(c=>c.id===cityId)&&(this.state.conflict?.alerts.some(a=>a.cityId===cityId)??false);}
   public civicDefence(cityId:string){
     const city=this.knownCities.find(c=>c.id===cityId),c=this.state.conflict;if(!city||!c)return undefined;
@@ -255,11 +259,15 @@ export class GameSimulation {
     if(!alert&&!d&&!ready)return undefined;
     return {alert,wood:d?.wood??0,stone:d?.stone??0,woodNeed:defenceNeed(this.state,city,'wood'),stoneNeed:defenceNeed(this.state,city,'stone'),training:d?.training.length??0,ready};
   }
-  public get knownDamage(){return Object.values(this.state.conflict?.damage??{}).filter(d=>d.seen&&this.isDiscovered(d.pos)&&(!d.other||this.isDiscovered(d.other))).map(d=>({...d}));}
+  public get knownDamage(){return Object.values(this.state.conflict?.damage??{}).filter(d=>d.seen&&this.isDiscovered(d.pos)&&(!d.other||this.isDiscovered(d.other))).map(d=>({...d,integrity:d.observedIntegrity??d.integrity}));}
+  public civicRepairRequests(cityId:string){
+    const city=this.knownCities.find(c=>c.id===cityId);return city?{wood:civicRepairNeed(this.state,city,'wood'),stone:civicRepairNeed(this.state,city,'stone')}:undefined;
+  }
   public repairInfrastructure(id:string):ActionResult {
     const d=this.state.conflict?.damage[id];
     if(!d||!this.knownDamage.some(x=>x.id===id)||!d.playerOwned)return {ok:false,reason:'Repair not available'};
     if(this.state.conflict!.infantry.some(u=>u.faction==='rebel'&&hexDistance(u.pos,d.pos)<=2))return {ok:false,reason:'Site unsafe'};
+    if(d.observedIntegrity!==undefined&&d.observedIntegrity!==d.integrity)return {ok:false,reason:'Reobserve site to update repair quote'};
     const cost=Math.max(1,Math.ceil(d.cost*(100-d.integrity)/100));
     if(this.state.playerMoney<cost)return {ok:false,reason:'Insufficient funds',cost};
     if(!repairDamage(this.state,d,100))return {ok:false,reason:'Repair failed'};
@@ -287,6 +295,7 @@ export class GameSimulation {
   }
 
   private projectKnownTile(tile:HexTile):HexTile {
+    tile=projectConflictTile(this.state,tile);
     if (this.options.discovery==='all') return tile;
     let mask=0;
     for (let d=0;d<6;d++) if(this.isDiscovered(hexNeighbor(tile,d)))mask|=1<<d;
@@ -1153,7 +1162,7 @@ export class GameSimulation {
     if (tile?.building === 'station' && this.hasPlayerTech('waystation_network')) {
       t *= SIM_CONFIG.WAYSTATION_LOAD_TIME_MULT;
     }
-    return t;
+    return t/Math.max(.25,buildingIntegrity(tile)/100);
   }
 
   /** Aggregate ledger; per-tick expenses do not create unbounded events. */
@@ -1406,7 +1415,7 @@ export class GameSimulation {
       const beforeUnload=v.cargoAmount;
       for(const cargo of stop.unload){
         const selected=v.cargoLots.filter(l=>l.cargo===cargo);
-        let free=Math.max(0,SIM_CONFIG.WHARF_STORAGE-Object.values(tile.stockpile).reduce((a,b)=>a+b,0));
+        let free=Math.max(0,Math.floor(SIM_CONFIG.WHARF_STORAGE*buildingIntegrity(tile)/100)-Object.values(tile.stockpile).reduce((a,b)=>a+b,0));
         const moved=withdrawLots(this.state,selected,Math.min(free,lotUnits(selected)));
         // withdrawLots mutates split remainders; remove whole lots from hold by identity.
         const other=v.cargoLots.filter(l=>l.cargo!==cargo);v.cargoLots=[...other,...selected];
@@ -1507,7 +1516,7 @@ export class GameSimulation {
     if (!destCity && destTile) {
       const freeSpace = Math.max(
         0,
-        Math.floor(destTile.building==='wharf' ? SIM_CONFIG.WHARF_STORAGE - Object.values(destTile.stockpile).reduce((a,b)=>a+b,0) : SIM_CONFIG.MAX_TILE_STOCKPILE - destTile.stockpile[cargo])
+        Math.floor(destTile.building==='wharf' ? Math.floor(SIM_CONFIG.WHARF_STORAGE*buildingIntegrity(destTile)/100) - Object.values(destTile.stockpile).reduce((a,b)=>a+b,0) : Math.floor(SIM_CONFIG.MAX_TILE_STOCKPILE*buildingIntegrity(destTile)/100) - destTile.stockpile[cargo])
       );
       units = Math.min(vehicle.cargoAmount, freeSpace);
       if (units <= 0) return false;
@@ -1534,7 +1543,10 @@ export class GameSimulation {
     const emergencyUnits=destCity&&destTile?.building==='city_hall'?receiveDefence(this.state,destCity,cargo,units):0;
     const emergencyLots=emergencyUnits>0?withdrawLots(this.state,acceptedLots,emergencyUnits):[];
     const emergencyIds=new Set(emergencyLots.map(l=>l.id));
-    acceptedLots.unshift(...emergencyLots);
+    const repairUnits=destCity&&destTile?.building==='city_hall'?receiveRepair(this.state,destCity,cargo,units-emergencyUnits):0;
+    const repairLots=repairUnits>0?withdrawLots(this.state,acceptedLots,repairUnits):[];
+    const repairIds=new Set(repairLots.map(l=>l.id));
+    acceptedLots.unshift(...emergencyLots,...repairLots);
     let stationBonus = 1.0;
     if (
       this.hasPlayerTech('waystation_network') &&
@@ -1556,7 +1568,7 @@ export class GameSimulation {
           ? SIM_CONFIG.WAYSTATION_PAYOUT_MULT:1;
         const emergency=emergencyIds.has(l.id);
         const pay=cargoPayment(cargo,l.units,usefulDistance,elapsed??0,emergency?INFANTRY.urgency:urgencyBonus,bonus,elapsed===null);
-        return {lotId:l.id,distance:usefulDistance,elapsed,wallElapsed,retention:pay.retention,stationBonus:bonus,payout:pay.payout,...(emergency?{purpose:'defence' as const}: {})};
+        return {lotId:l.id,distance:usefulDistance,elapsed,wallElapsed,retention:pay.retention,stationBonus:bonus,payout:pay.payout,...(emergency?{purpose:'defence' as const}:repairIds.has(l.id)?{purpose:'repair' as const}:{})};
       });
       const payout=this.options.legacyPayout?legacyPayout:Math.round(settlement.reduce((sum,l)=>sum+l.payout,0));
       const credits=allocateDeliveryCredits(acceptedLots,settlement.map(l=>l.payout),payout,vehicle.id);
@@ -1588,7 +1600,7 @@ export class GameSimulation {
         const needed = destCity.activeProject.quota[cargo] ?? 0;
         const already = destCity.activeProject.delivered[cargo] ?? 0;
         if (needed > already) {
-          destCity.activeProject.delivered[cargo] = Math.min(needed, already + units-emergencyUnits);
+          destCity.activeProject.delivered[cargo] = Math.min(needed, already + units-emergencyUnits-repairUnits);
         }
       }
 
@@ -1683,10 +1695,12 @@ export class GameSimulation {
         );
       }
 
+      const damagedHouses=this.state.conflict?city.tiles.reduce((n,p)=>{const t=this.getTile(p);return n+(t?.building==='house'?1-buildingIntegrity(t)/100:0);},0):0;
+      const housing=damagedHouses?Math.max(SIM_CONFIG.MIN_CITY_POPULATION,city.housingCapacity-damagedHouses*(this.hasCivTech('urban_planning')?SIM_CONFIG.URBAN_PLANNING_HOUSE_CAPACITY:SIM_CONFIG.HOUSE_HOUSING_CAPACITY)):city.housingCapacity;
       city.foodResilienceCap = resilienceCap;
       city.foodLocalProduction =
         (SIM_CONFIG.FOOD_BASE_PRODUCTION +
-          city.houseCount * SIM_CONFIG.FOOD_PRODUCTION_PER_HOUSE) *
+          (city.houseCount-damagedHouses) * SIM_CONFIG.FOOD_PRODUCTION_PER_HOUSE) *
         (this.hasCivTech('granaries') ? SIM_CONFIG.GRANARIES_FARM_MULT : 1.0);
       city.foodDemand = city.population * SIM_CONFIG.FOOD_PER_POP;
 
@@ -1703,7 +1717,7 @@ export class GameSimulation {
             city.foodResilienceMonths + SIM_CONFIG.RESILIENCE_PER_SURPLUS_YEAR / SIM_CONFIG.MONTHS_PER_YEAR
           );
         }
-        if (city.population < city.housingCapacity) {
+        if (city.population < housing) {
           const growth =
             SIM_CONFIG.POP_GROWTH_BASE +
             Math.min(
@@ -1713,7 +1727,7 @@ export class GameSimulation {
             (city.foodResilienceMonths >= SIM_CONFIG.RESILIENCE_GROWTH_THRESHOLD
               ? SIM_CONFIG.POP_GROWTH_RESILIENCE_BONUS
               : 0);
-          city.population = Math.min(city.housingCapacity, city.population + growth);
+          city.population = Math.min(housing, city.population + growth);
         }
       } else {
         // Shortage consumes food resilience first before hurting population

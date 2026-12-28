@@ -40,6 +40,7 @@ export interface WaterGeometry {
   downstream?: number;
 }
 export interface HexTile {
+  damageIds?:string[];
   buildingIntegrity?:number;
   /** Canonical anchor direction only; reciprocal link integrity is not duplicated. */
   roadIntegrity?:Partial<Record<number,number>>;
@@ -132,7 +133,7 @@ export interface CargoDelivery {
   /** Shares of the one city payment; sum exactly to payout, not extra cash. */
   credits: DeliveryCredit[];
   /** Per-lot settlement calculation; legacy comparator records rounded total only. */
-  settlement?: {lotId:string;distance:number;elapsed:number|null;wallElapsed:number|null;retention:number;stationBonus:number;payout:number;purpose?:'defence'}[];
+  settlement?: {lotId:string;distance:number;elapsed:number|null;wallElapsed:number|null;retention:number;stationBonus:number;payout:number;purpose?:'defence'|'repair'}[];
 }
 
 export interface CostAccount {

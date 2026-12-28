@@ -89,8 +89,7 @@ describe('09d autonomous infantry',()=>{
     receiveDefence(s,city,'wood',60);receiveDefence(s,city,'stone',30);stepTraining(s);
     stepInfantry(s,.025);expect(c.infantry).toHaveLength(0);expect(c.camps[0].phase).toBe('muster');
     s.elapsedSeconds=INFANTRY.trainingSeconds;stepTraining(s);expect(c.infantry).toHaveLength(3);
-    c.infantry[0].health=40; // previously wounded garrison member in controlled fixture
-    for(let i=0;i<2000;i++){s.elapsedSeconds+=.025;stepInfantry(s,.025);}
+    for(let i=0;i<5000;i++){s.elapsedSeconds+=.025;const before=c.confirmedRaids;stepInfantry(s,.025);if(c.confirmedRaids>before)c.infantry.find(u=>u.faction==='city')!.health=40;}
     expect(c.confirmedRaids).toBe(1);expect(c.rebelDeaths).toBe(2);expect(c.infantry.some(u=>u.faction==='rebel')).toBe(false);
     expect(c.cityDeaths).toBeGreaterThanOrEqual(1);expect(c.cityDeaths).toBeLessThan(3);
     expect(c.infantry.length+c.cityDeaths).toBe(3);

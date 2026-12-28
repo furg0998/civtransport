@@ -472,7 +472,7 @@ export class AppController {
 
     this.menuEl.querySelector('.tile-menu')?.scrollTo(0, 0);
     // Default inspect mode: check if clicking a transporter sprite first
-    const clickedVehicle = this.renderer.pickExpeditionAtScreen(sx,sy,touch) ?? this.renderer.pickVehicleAtScreen(sx, sy, touch);
+    const clickedVehicle = this.renderer.pickConflictAtScreen(sx,sy,touch) ?? this.renderer.pickExpeditionAtScreen(sx,sy,touch) ?? this.renderer.pickVehicleAtScreen(sx, sy, touch);
     if (clickedVehicle) {
       this.selectedVehicleId = clickedVehicle;
       this.selectedHex = null;
@@ -557,7 +557,11 @@ export class AppController {
 
     const groupId=this.renderer.pickExpeditionAtScreen(sx,sy);
     const group=this.sim.knownExpeditions.find(g=>g.id===groupId);
-    if(group){
+    const unit=this.sim.knownConflictPeople.find(g=>g.id===this.renderer.pickConflictAtScreen(sx,sy));
+    if(unit){
+      title=unit.role==='scout'?'Rebel scout':unit.role==='city'?'City infantry':'Rebel infantry';
+      chip('♥',Math.ceil(unit.health)+' HP');chip('⏱️',labelize(unit.status));hints.push('Autonomous · inspect only');
+    }else if(group){
       title=group.kind==='adventurer'?'Adventurers':'Settlers';
       chip('👥',String(group.people));chip('🏡',this.sim.knownCities.find(c=>c.id===group.homeId)?.name??'');
       chip('⏱️',labelize(group.status));
@@ -722,6 +726,7 @@ export class AppController {
           <button class="hud-btn" data-speed="3">3x</button>
           <button class="hud-btn" data-speed="10">10x</button>
           <button class="hud-btn" data-action="tech"></button>
+          ${this.sim.mode==='conflict'?'<button class="hud-btn" data-action="defence-alert" hidden>Defence alert</button>':''}
           <button class="hud-btn hud-more" data-action="more" aria-expanded="false" aria-controls="hud-extra">More</button>
           <div class="hud-extra" id="hud-extra">
             <button class="hud-btn" data-action="fleet">Transporters</button>
@@ -763,6 +768,7 @@ export class AppController {
         this.renderTechDrawer();
       });
       this.hudEl.querySelector('[data-action="fleet"]')?.addEventListener('click',()=>{this.releaseInput();this.operations.show('fleet');});
+      this.hudEl.querySelector('[data-action="defence-alert"]')?.addEventListener('click',()=>{this.releaseInput();this.operations.show('tasks');});
       this.hudEl.querySelector('[data-action="tasks"]')?.addEventListener('click',()=>{this.releaseInput();this.operations.show('tasks');});
       this.hudEl.querySelector('[data-action="economics"]')?.addEventListener('click',()=>{this.keysPressed.clear();this.economics.show(this.selectedVehicleId);});
       this.hudEl.querySelector('[data-action="transport-bars"]')?.addEventListener('click',()=>{this.showTransportBars=!this.showTransportBars;this.renderHud();});
@@ -795,6 +801,8 @@ export class AppController {
     setText('[data-hud="date"]', dateStr);
     setText('[data-hud="cities"]', `${this.sim.knownCities.length} / ${totalPop}`);
     setText('[data-hud="prosperity"]', `${this.sim.getProsperityScore(true)}`);
+    const alertBtn=this.hudEl.querySelector<HTMLElement>('[data-action="defence-alert"]');
+    if(alertBtn){const n=this.sim.knownCities.filter(c=>this.sim.cityWarning(c.id)).length;alertBtn.hidden=n===0;alertBtn.textContent=n+' defence alert'+(n===1?'':'s');}
 
     const pauseBtn = this.hudEl.querySelector('[data-action="pause"]');
     if (pauseBtn) {
@@ -922,6 +930,20 @@ export class AppController {
     }
 
     if (this.selectedVehicleId) {
+      const unit=this.sim.knownConflictPeople.find(x=>x.id===this.selectedVehicleId);
+      if(unit){
+        const title=unit.role==='scout'?'Rebel scout':unit.role==='city'?'City infantry':'Rebel infantry';
+        const tile=this.sim.getKnownTile(unit.pos)!;const p=hexToWorld(tile.q,tile.r,tile.elevation),screen=this.renderer.worldToScreen(p.x,p.y);
+        const signature='conflict|'+unit.id+'|'+Math.ceil(unit.health)+'|'+unit.status;
+        if(this.menuSignature!==signature){
+          this.menuSignature=signature;
+          this.menuEl.innerHTML='<div class="tile-menu"><div class="tile-menu-header"><div><div class="tile-menu-title">'+title+'</div><div class="tile-menu-sub">Autonomous · inspect only</div></div><button class="close-btn" data-unit-close aria-label="Close unit details">✕</button></div><div class="tile-stats"><div class="stat-row"><span>Health</span><strong>'+Math.ceil(unit.health)+' HP</strong></div><div class="stat-row"><span>Status</span><strong>'+unit.status+'</strong></div></div></div>';
+          this.menuEl.querySelector('[data-unit-close]')?.addEventListener('click',()=>{this.selectedVehicleId=null;this.refreshUI();});
+        }
+        const panel=this.menuEl.querySelector<HTMLElement>('.tile-menu')!;
+        const top=Math.max(66,Math.min(window.innerHeight-190,screen.y-45));panel.style.left=Math.max(12,Math.min(window.innerWidth-280,screen.x+45))+'px';panel.style.top=top+'px';panel.style.setProperty('--menu-top',top+'px');
+        return;
+      }
       const g=this.sim.knownExpeditions.find(x=>x.id===this.selectedVehicleId);
       if(g){
         const title=g.kind==='adventurer'?'Adventurers':'Settlers';
@@ -983,6 +1005,7 @@ export class AppController {
     if(camp){statsHtml='<div class="tile-stats"><div class="stat-row"><span>Rebel encampment</span><strong>'+(camp.visible?'Observed':'Last known sighting')+'</strong></div></div>';}
     else if (city) {
       const defence=this.sim.civicDefence(city.id);
+      const repair=this.sim.civicRepairRequests(city.id);
       const proj = city.activeProject && this.sim.isDiscovered(city.activeProject.targetCoord) ? city.activeProject : null;
       const projText = proj
         ? `${proj.kind.replace('_', ' ')} (${Math.round((proj.progressMonths / proj.totalMonths) * 100)}%)`
@@ -990,6 +1013,7 @@ export class AppController {
       statsHtml = `
         <div class="tile-stats">
           ${defence?'<div class="stat-row"><span>Defence</span><strong>'+(defence.alert?'Alert':'Standby')+' · '+defence.ready+' ready / '+defence.training+' training</strong></div><div class="stat-row"><span>Wood in store / needed</span><strong>'+defence.wood+' / '+defence.woodNeed+'</strong></div><div class="stat-row"><span>Stone in store / needed</span><strong>'+defence.stone+' / '+defence.stoneNeed+'</strong></div>':''}
+          ${repair&&(repair.wood||repair.stone)?'<div class="stat-row"><span>Public repairs needed</span><strong>'+repair.wood+' wood / '+repair.stone+' stone</strong></div>':''}
           <div class="stat-row"><span>Population</span><strong>${Math.round(city.population)} / ${city.housingCapacity}</strong></div>
           ${this.sim.knownExpeditions.filter(g=>g.homeId===city.id).map(g=>`<div class="stat-row"><span>${g.kind==='adventurer'?'Adventurers':'Settlers'}</span><strong>${g.people} · ${g.status}</strong></div>`).join('')}
           <div class="stat-row"><span>Food Balance</span><strong>${city.foodLastSurplus >= 0 ? '+' : ''}${city.foodLastSurplus.toFixed(1)}/mo</strong></div>
@@ -1118,7 +1142,8 @@ export class AppController {
       `;
     }
 
-    const title = city
+    if(camp)bodyHtml='';
+    const title = camp?'Rebel encampment':city
       ? `${city.name} (${tile.building.replace('_', ' ')})`
       : tile.building !== 'none'
         ? tile.building.replace('_', ' ').replace(/\b\w/g, (c) => c.toUpperCase())

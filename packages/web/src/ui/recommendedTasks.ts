@@ -49,7 +49,7 @@ export function recommendedTasks(sim:GameSimulation,limit=16):RecommendedTask[] 
       if(d<distance||(d===distance&&s.stock>(source?.stock??0))){source=s;distance=d;}
     }
     const activeServices=coverage.get(city.id+':'+cargo)??0;
-    tasks.push({id:city.id+':'+cargo+(reason.startsWith('Defence')?':defence':''),cargo,city:town(city),origin:source?.pos??null,stock:source?.stock??0,
+    tasks.push({id:city.id+':'+cargo+(reason.startsWith('Defence')?':defence':reason.startsWith('Repair')?':repair':''),cargo,city:town(city),origin:source?.pos??null,stock:source?.stock??0,
       amount,reason,priority,activeServices,distance:source?distance:null,score:score-(activeServices?15:0)});
   };
 
@@ -65,6 +65,9 @@ export function recommendedTasks(sim:GameSimulation,limit=16):RecommendedTask[] 
       if(defence.woodNeed>0)need(city,'wood',defence.woodNeed,'Defence training needs wood','Urgent',135);
       if(defence.stoneNeed>0)need(city,'stone',defence.stoneNeed,'Defence training needs stone','Urgent',135);
     }
+    const repair=sim.civicRepairRequests(city.id);
+    if(repair?.wood)need(city,'wood',repair.wood,'Repair public buildings','Growth',85);
+    if(repair?.stone)need(city,'stone',repair.stone,'Repair public roads','Growth',85);
     const p=city.activeProject;
     if(p&&sim.isDiscovered(p.targetCoord))for(const cargo of CARGO_KINDS){
       const remaining=Math.ceil((p.quota[cargo]??0)-(p.delivered[cargo]??0));

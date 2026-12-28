@@ -9,7 +9,7 @@ type Storage=Pick<BrowserGameStore,'read'|'write'>;
 function saveLabel(value:unknown):string|null {
   const m=savedGameMetadata(value);if(!m)return null;
   const size=MAP_SIZES.find(s=>s.radius===m.radius)?.label??'Custom';
-  return `${size} · Seed ${m.seed} · Y${m.year} ${months[m.month-1]}`;
+  return `${size} · Seed ${m.seed} · Y${m.year} ${months[m.month-1]} · ${m.mode==='conflict'?'Conflict':'Peaceful'}`;
 }
 function errorMessage(error:unknown):string {
   if(error instanceof Error&&error.name==='QuotaExceededError')return 'Browser storage is full. Your previous save was not replaced.';

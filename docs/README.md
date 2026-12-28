@@ -14,13 +14,14 @@ Logical documentation for each exploration branch of the initial tech demo, desi
 ## Contributor guides
 
 - [Adding a cargo type (simulation, UI, sprites and acceptance checklist)](adding-cargo.md)
+- [Adding military units (simulation, original runner art, saves and tests)](adding-military-units.md)
 - [Repository-wide agent instructions](../AGENTS.md)
 
 ## Planned design and development
 
 - [Transport endurance, cargo timing and profitability](../outlines/05_transport_endurance_and_delivery_economics.md)
 - [Waterways, exploration and settlement design](../outlines/06_waterways_and_exploration.md)
-- [Optional rebel conflict and civic defence (planned 09a–09g)](../outlines/09_rebel_conflict_and_civic_defence.md)
+- [Optional rebel conflict and civic defence (09a–09g)](../outlines/09_rebel_conflict_and_civic_defence.md)
 - [Longer-term development roadmap](../outlines/07_development_roadmap.md)
 - [Incremental Devin prompts and tracker](prompts/README.md)
 

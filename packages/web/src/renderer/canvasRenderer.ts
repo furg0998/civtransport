@@ -1,4 +1,4 @@
-import {drawConflictPerson} from './conflictArt.js';
+import {drawConflictPerson,conflictHitBounds} from './conflictArt.js';
 import {
   CITY_COLORS,
   cargoTransitStatus,
@@ -233,6 +233,12 @@ export class WorldCanvasRenderer {
     return false;
   }
 
+  private conflictPositions=new Map<string,Point2D>();
+  public pickConflictAtScreen(sx:number,sy:number,touch=false):string|null {
+    return pickVehicleInWorld(this.screenToWorld(sx,sy),this.sim.knownConflictPeople.flatMap(g=>{
+      const position=this.conflictPositions.get(g.id);return position?[{id:g.id,position,bounds:conflictHitBounds()}]:[];
+    }),this.camera.zoom,touch);
+  }
   private expeditionPositions=new Map<string,Point2D>();
   public pickExpeditionAtScreen(sx:number,sy:number,touch=false):string|null {
     const candidates=this.sim.knownExpeditions.flatMap(g=>{
@@ -469,16 +475,16 @@ export class WorldCanvasRenderer {
       ctx.fillStyle='#714438';ctx.fillRect(-4,-9,5,6);
       ctx.fillStyle='#e1b060';ctx.fillRect(8,-5,3,3);ctx.restore();
     }
-    for(const g of this.sim.knownScouts){
-      const a=this.sim.getKnownTile(g.pos),b=g.nextPos?this.sim.getKnownTile(g.nextPos):a;if(!a||!b)continue;
+    this.conflictPositions.clear();
+    const people=this.sim.knownConflictPeople.flatMap(g=>{
+      const a=this.sim.getKnownTile(g.pos),b=g.nextPos?this.sim.getKnownTile(g.nextPos):a;if(!a||!b)return [];
       const p=hexToWorld(a.q,a.r,a.elevation),q=hexToWorld(b.q,b.r,b.elevation);
-      const pos={x:p.x+(q.x-p.x)*g.progress,y:p.y+(q.y-p.y)*g.progress};
-      drawConflictPerson(ctx,g,pos,'scout',this.transportArt);
-    }
-    for(const g of this.sim.knownInfantry){
-      const a=this.sim.getKnownTile(g.pos),b=g.nextPos?this.sim.getKnownTile(g.nextPos):a;if(!a||!b)continue;
-      const p=hexToWorld(a.q,a.r,a.elevation),q=hexToWorld(b.q,b.r,b.elevation);
-      drawConflictPerson(ctx,g,{x:p.x+(q.x-p.x)*g.progress+5,y:p.y+(q.y-p.y)*g.progress+4},g.faction,this.transportArt);
+      const pos={x:p.x+(q.x-p.x)*g.progress+5,y:p.y+(q.y-p.y)*g.progress+4};
+      return [{g,pos}];
+    }).sort((a,b)=>a.pos.y-b.pos.y);
+    for(const {g,pos} of people){
+      drawConflictPerson(ctx,g,pos,g.role,this.transportArt,g.id===overlay.selectedVehicleId);
+      this.conflictPositions.set(g.id,pos);
     }
     this.expeditionPositions.clear();
     for(const g of this.sim.knownExpeditions){
