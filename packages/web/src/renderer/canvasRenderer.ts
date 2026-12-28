@@ -453,6 +453,15 @@ export class WorldCanvasRenderer {
       }
     }
 
+    for(const camp of this.sim.knownCamps){
+      const t=this.sim.getKnownTile(camp.pos);if(!t)continue;
+      const p=hexToWorld(t.q,t.r,t.elevation);
+      ctx.save();ctx.translate(Math.round(p.x),Math.round(p.y));ctx.globalAlpha=camp.visible?1:.55;
+      ctx.fillStyle='#392d25';ctx.fillRect(-12,-3,24,5);
+      ctx.fillStyle='#ad7050';ctx.beginPath();ctx.moveTo(-11,-3);ctx.lineTo(-2,-16);ctx.lineTo(7,-3);ctx.fill();
+      ctx.fillStyle='#714438';ctx.fillRect(-4,-9,5,6);
+      ctx.fillStyle='#e1b060';ctx.fillRect(8,-5,3,3);ctx.restore();
+    }
     this.expeditionPositions.clear();
     for(const g of this.sim.knownExpeditions){
       const a=this.sim.getKnownTile(g.pos),b=g.nextPos?this.sim.getKnownTile(g.nextPos):a;if(!a||!b)continue;

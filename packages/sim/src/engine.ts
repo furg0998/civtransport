@@ -1,3 +1,4 @@
+import { newConflict, validateConflict, observeCamps, generateCamps, campReserved, currentlyObserved, type GameMode } from './conflict.js';
 import {
   addEdge,
   directionBetween,
@@ -70,7 +71,7 @@ export interface RoadRoutePreview extends ActionResult {
   tiles: Map<string, HexTile>;
 }
 
-export interface SimulationOptions extends WorldOptions { neutralWeights?: boolean; legacyPayout?: boolean; operatingCosts?: OperatingRateOverrides; /** Explicit test/debug fixture only. */ discovery?: 'all'; /** Historical economy QA only; never set by the game UI. */ legacySettlement?: boolean }
+export interface SimulationOptions extends WorldOptions { mode?:GameMode; neutralWeights?: boolean; legacyPayout?: boolean; operatingCosts?: OperatingRateOverrides; /** Explicit test/debug fixture only. */ discovery?: 'all'; /** Historical economy QA only; never set by the game UI. */ legacySettlement?: boolean }
 
 /** Versioned full-state save. No generator replay or cargo/ID reconstruction. */
 export interface SimulationSnapshot {
@@ -114,6 +115,8 @@ function readSnapshot(input:unknown):SimulationSnapshot {
   for(const [k,v] of Object.entries(s.discovered))if(v!==true||!keys.has(k))return bad();
   for(const c of s.cities)if(!c?.center||!keys.has(hexKey(c.center))||!Number.isFinite(c.population))return bad();
   for(const v of [...s.vehicles,...s.expeditions])if(!v?.pos||!keys.has(hexKey(v.pos))||v.nextPos&&!keys.has(hexKey(v.nextPos)))return bad();
+  if(!validateConflict(s.mode,s.conflict,keys,new Set(s.cities.map(c=>c.id)))||
+    (save.options.mode??'peaceful')!==(s.mode??'peaceful'))return bad();
   const restored = structuredClone(save);
   // Version 1 saves predate newly registered ordinary freight. Fill absent
   // scalar counters without touching existing quantities, cargo lots or IDs.
@@ -151,11 +154,13 @@ export class GameSimulation {
       this.waterRouter=new WaterRouter(this.state.tiles,this.isDiscovered);
       return;
     }
+    if(options.mode!==undefined&&options.mode!=='peaceful'&&options.mode!=='conflict')throw new Error('Invalid game mode');
     const world = generateWorld(seed, radius, options);
     this.waterRouter=new WaterRouter(world.tiles, this.isDiscovered);
     this.state = {
       seed,
       radius,
+      ...(options.mode==='conflict'?{mode:options.mode,conflict:newConflict(seed)}:{}),
       discovered: {},
       discoveryRevision: 0,
       elapsedSeconds: 0,
@@ -239,6 +244,8 @@ export class GameSimulation {
     return added;
   }
 
+  public get mode():GameMode {return this.state.mode??'peaceful';}
+  public get knownCamps(){return (this.state.conflict?.sightings??[]).filter(c=>this.isDiscovered(c.pos)).map(c=>({...c,visible:currentlyObserved(this.state,c.pos)}));}
   public get knownCities(): City[] {
     return this.state.cities.filter(c => this.isDiscovered(c.center));
   }
@@ -371,6 +378,7 @@ export class GameSimulation {
   private checkRoadSegment(
     ta: HexTile, tb: HexTile, dir: number, requestedSurface?: BuildableRoadSurface
   ): ActionResult {
+    if(campReserved(this.state,ta)||campReserved(this.state,tb))return {ok:false,reason:'Site unavailable'};
     if(ta.water?.kind==='river'&&tb.water?.kind==='river')return {ok:false,reason:'Cannot build along a water channel'};
     if((ta.building==='wharf'&&ta.dockEdge===dir)||(tb.building==='wharf'&&tb.dockEdge===oppositeDir(dir)))return {ok:false,reason:'Dock edge is reserved for water access'};
     const accessReason = mountainConnectionReason(ta, dir) ??
@@ -992,6 +1000,7 @@ export class GameSimulation {
       // Step vehicles on a fixed timestep so throughput is identical across playback speeds
       this.stepVehicles(FIXED_STEP);
       this.stepExpeditions(FIXED_STEP);
+      if(this.state.conflict)observeCamps(this.state);
 
       // Step economic months on fixed interval
       this.monthAccumulator += FIXED_STEP;
@@ -1590,6 +1599,7 @@ export class GameSimulation {
     this.state.monthIndex += 1;
     this.state.year = Math.floor(this.state.monthIndex / SIM_CONFIG.MONTHS_PER_YEAR) + 1;
     this.state.monthOfYear = (this.state.monthIndex % SIM_CONFIG.MONTHS_PER_YEAR) + 1;
+    if(this.state.conflict)generateCamps(this.state);
 
     // 1. Resource tile production
     const farmMult = this.hasCivTech('granaries') ? SIM_CONFIG.GRANARIES_FARM_MULT : 1.0;
@@ -1903,7 +1913,7 @@ export class GameSimulation {
 
   private isReservedByCityProject(coord: HexCoord, ignoreExpedition?:string): boolean {
     const reserved=this.state.settlementReservations[hexKey(coord)];
-    return (!!reserved&&reserved!==ignoreExpedition)||this.state.cities.some(
+    return campReserved(this.state,coord)|| (!!reserved&&reserved!==ignoreExpedition)||this.state.cities.some(
       (c) =>
         c.activeProject &&
         c.activeProject.kind !== 'public_road' &&

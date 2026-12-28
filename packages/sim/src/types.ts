@@ -1,3 +1,4 @@
+import type { GameMode, ConflictState } from './conflict.js';
 import type { HexCoord } from './hex.js';
 import type { ResourceKind } from './cargoCatalog.js';
 export type { ResourceKind } from './cargoCatalog.js';
@@ -277,6 +278,8 @@ export interface ExpeditionEvent {
 }
 export interface PopulationLedger { initial:number; births:number; deaths:number; settlementCharges:number; settlementRefunds:number; legacyCreated:number }
 export interface SimState {
+  mode?:GameMode;
+  conflict?:ConflictState;
   seed: number;
   radius: number;
   /** Shared, monotonic knowledge, separate from actual tiles; JSON-safe. */

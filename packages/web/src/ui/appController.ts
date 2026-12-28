@@ -979,7 +979,9 @@ export class AppController {
     const hasRoadOrBuilding = tile.roadMask > 0 || tile.building !== 'none';
 
     let statsHtml = '';
-    if (city) {
+    const camp=this.sim.knownCamps.find(c=>c.pos.q===tile.q&&c.pos.r===tile.r);
+    if(camp){statsHtml='<div class="tile-stats"><div class="stat-row"><span>Rebel encampment</span><strong>'+(camp.visible?'Observed':'Last known sighting')+'</strong></div></div>';}
+    else if (city) {
       const proj = city.activeProject && this.sim.isDiscovered(city.activeProject.targetCoord) ? city.activeProject : null;
       const projText = proj
         ? `${proj.kind.replace('_', ' ')} (${Math.round((proj.progressMonths / proj.totalMonths) * 100)}%)`
