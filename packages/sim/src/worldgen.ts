@@ -7,6 +7,7 @@ import {
   type HexCoord,
 } from './hex.js';
 import { generateHydrology } from './hydrology.js';
+import { generateRegionalGeography } from './regionalGeography.js';
 import { CITY_NAMES, SIM_CONFIG, TERRAIN_DEFS } from './config.js';
 import type { City, HexTile, ResourceKind, TerrainType } from './types.js';
 
@@ -186,8 +187,9 @@ export const FIXED_PLACEMENTS: readonly FixedPlacement[] = [
 function hexNeighborsForCapital(): string[] {
   return ['0,0','-1,0','0,-1','1,0','0,1','1,-1','-1,1'];
 }
-export interface WorldOptions { geography?: 'legacy' | 'waterways' | 'waterways-v1'; coastal?: boolean }
+export interface WorldOptions { geography?: 'legacy' | 'waterways' | 'waterways-v1' | 'regional-v1'; coastal?: boolean }
 export function generateWorld(seed = 42, radius = DEFAULT_MAP_RADIUS, options: WorldOptions = {}): GeneratedWorld {
+  const regional = options.geography === 'regional-v1' && radius >= MAP_SIZES[0].radius;
   const rng = createRng(seed);
   const tiles = new Map<string, HexTile>();
 
@@ -309,7 +311,18 @@ export function generateWorld(seed = 42, radius = DEFAULT_MAP_RADIUS, options: W
   connectPublic({ q: 0, r: 0 }, { q: -1, r: 0 });
   connectPublic({ q: 0, r: 0 }, { q: 0, r: -1 });
 
-  for (const p of FIXED_PLACEMENTS) setTile(p.coord, p.terrain, p.building);
+  // Preserve old layouts exactly. Regional worlds only hand-place the
+  // three proven starter industries and their minimum dry approaches.
+  const starterKeys = new Set(hexNeighborsForCapital());
+  if(regional){
+    for(const p of FIXED_PLACEMENTS.slice(0,6)){
+      setTile(p.coord,p.terrain,p.building);starterKeys.add(hexKey(p.coord));
+    }
+    // Two starter producer approaches, plus a dry bank to the first
+    // prospective settlement at (0,5). This is not a pre-founded town.
+    const safe:HexCoord[]=[{q:2,r:-1},{q:-1,r:-2},{q:0,r:2},{q:0,r:3},{q:0,r:4},{q:0,r:5},{q:-1,r:5}];
+    for(const c of safe){setTile(c,'plains');starterKeys.add(hexKey(c));}
+  }else for (const p of FIXED_PLACEMENTS) setTile(p.coord, p.terrain, p.building);
 
   const capitalId = 'city-1';
   const capitalTiles: HexCoord[] = [
@@ -344,7 +357,9 @@ export function generateWorld(seed = 42, radius = DEFAULT_MAP_RADIUS, options: W
     settlerProgress: 0,
   };
 
-  if (options.geography !== 'legacy') {
+  if(regional) {
+    generateRegionalGeography(tiles,seed,radius,options.coastal??false,starterKeys);
+  } else if (options.geography !== 'legacy') {
     // v2 protects a minimal dry trail corridor to each starter producer.
     // The prior hydrology could isolate the visible eastern quarry in five
     // of six seed classes. Preserve v1 explicitly for comparative QA/saves.
