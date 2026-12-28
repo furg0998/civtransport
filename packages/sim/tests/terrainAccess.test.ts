@@ -3,11 +3,11 @@ import { GameSimulation, MOUNTAIN_TOPOLOGY, FIXED_PLACEMENTS, canAddRoadEdge, fi
   isRoadMaskAllowed, mountainTopology, oppositeDir } from '../src/index.js';
 
 describe('terrain access is a simulation rule, not an artwork hint',()=>{
-  it('covers every possible mask using the six stable mountain contracts',()=>{
+  it('allows every entry and exit while retaining the six stable art variants',()=>{
     for(let q=-6;q<6;q++){
       const tile={q,r:0,terrain:'mountain' as const,roadMask:0};
       const topology=mountainTopology(tile)!;
-      const masks=new Set<number>([0,...topology.access.map(d=>1<<d),...topology.pairs.map(([a,b])=>(1<<a)|(1<<b))]);
+      const masks=new Set<number>(Array.from({length:64},(_,m)=>m).filter(m=>m.toString(2).replaceAll("0","").length<=2));
       for(let mask=0;mask<64;mask++){
         expect(isRoadMaskAllowed(tile,mask)).toBe(masks.has(mask));
         for(let direction=0;direction<6;direction++)
@@ -18,16 +18,14 @@ describe('terrain access is a simulation rule, not an artwork hint',()=>{
     expect(mountainTopology({q:4,r:-2,terrain:'mountain'})?.id).toBe('mountain_horn');
   });
 
-  it('allows construction of a named pass and rejects cliff or a third port without charging money',()=>{
+  it('allows previously blocked approaches and rejects a third port without charging money',()=>{
     const sim=new GameSimulation(42,undefined,{discovery:'all',geography:'legacy'});
     sim.state.playerMoney=10000;
     const mountain=sim.getTile({q:4,r:-2})!;
     const west=hexNeighbor(mountain,3),east=hexNeighbor(mountain,0),north=hexNeighbor(mountain,2),se=hexNeighbor(mountain,5);
     const initial=sim.state.playerMoney;
-    expect(sim.canBuildRoadSegment(north,mountain,'trail').ok).toBe(false);
-    expect(sim.getRoadSegmentCost(north,mountain,'trail')).toBe(Infinity);
-    expect(sim.connectHexes(north,mountain,false,'trail').ok).toBe(false);
-    expect(sim.connectHexes(mountain,north,true).ok).toBe(false);
+    expect(sim.canBuildRoadSegment(north,mountain,'trail').ok).toBe(true);
+    expect(sim.getRoadSegmentCost(north,mountain,'trail')).toBeGreaterThan(0);
     expect(sim.state.playerMoney).toBe(initial);
     expect(mountain.roadMask).toBe(0);
     expect(sim.connectHexes(west,mountain,false,'trail').ok).toBe(true);
@@ -47,6 +45,17 @@ describe('terrain access is a simulation rule, not an artwork hint',()=>{
     expect(sim.upgradeRoadToCobble(mountain).ok).toBe(true);
     expect(mountain.roadMask).toBe(9);
     expect(sim.connectHexes(west,mountain,false,'dirt')).toEqual({ok:true,cost:0});
+  });
+
+  it('builds a winding pass across adjacent mountains of different art variants',()=>{
+    const s=new GameSimulation(42,undefined,{discovery:'all',geography:'legacy'});
+    s.state.playerMoney=10000;
+    const path=[{q:3,r:-2},{q:4,r:-2},{q:4,r:-3},{q:5,r:-4}];
+    expect(path.slice(1).every(c=>s.getTile(c)?.terrain==='mountain')).toBe(true);
+    const quote=s.previewRoadRoute(path,'trail');
+    expect(quote.ok).toBe(true);
+    expect(s.buildRoadRoute(path,'trail',quote.cost).ok).toBe(true);
+    expect(s.previewRoute(path[0],path.at(-1)!,'donkey')).not.toBeNull();
   });
 
   it('retains possible routes to starter industries across sampled seeds and all fixed resources on seed 42',()=>{
@@ -74,7 +83,7 @@ describe('terrain access is a simulation rule, not an artwork hint',()=>{
     }
   });
 
-  it('cannot route through a malformed pre-existing cliff or multi-port mountain mask',()=>{
+  it('cannot route through a malformed multi-port mountain mask',()=>{
     const sim=new GameSimulation(42,undefined,{discovery:'all',geography:'legacy'});
     const mountain=sim.getTile({q:4,r:-2})!;
     const A=sim.getTile(hexNeighbor(mountain,3))!,B=sim.getTile(hexNeighbor(mountain,0))!;
@@ -88,6 +97,6 @@ describe('terrain access is a simulation rule, not an artwork hint',()=>{
     expect(findRoadRoute(tileMap,A,mountain,'donkey',[])).toBeNull();
     expect(sim.upgradeRoadToCobble(mountain).ok).toBe(false);
     mountain.roadMask=1<<2;
-    expect(findRoadRoute(tileMap,mountain,mountain,'donkey',[])).toBeNull();
+    expect(findRoadRoute(tileMap,mountain,mountain,'donkey',[])).not.toBeNull();
   });
 });

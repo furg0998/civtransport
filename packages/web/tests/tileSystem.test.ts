@@ -52,7 +52,7 @@ describe('native 00b tile catalog resolver',()=>{
       }
     }
   });
-  it('renders only authored mountain routes and does not silently invent cliff paths',()=>{
+  it('retains authored mountain roads and draws all other legal passes with shared winding geometry',()=>{
     for(let q=-6;q<6;q++){
       const t=tile(q,0,'mountain');
       const m=map(t);const tmpl=resolveTilePlan(t,m).template!;
@@ -64,7 +64,8 @@ describe('native 00b tile catalog resolver',()=>{
         t.roadMask=mask;t.roadSurface='trail';
         const plan=resolveTilePlan(t,m);
         const single=tmpl.arms.some(a=>mask===(1<<a.edge));
-        expect(!!plan.template).toBe(single||allowed.has(mask));
+        expect(!!plan.template).toBe(isRoadMaskAllowed(t,mask));
+        if(plan.template)expect(!!plan.proceduralRoad).toBe(!single&&!allowed.has(mask));
         expect(!!plan.template).toBe(isRoadMaskAllowed(t,mask));
         if(plan.template){checkEndpoints(t,plan);t.roadSurface='cobble';expect(resolveTilePlan(t,m).template?.id).toBe(tmpl.id);}
         else expect(plan.fallbackReason).toBe('mountain-mask');
