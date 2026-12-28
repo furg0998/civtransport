@@ -1,11 +1,12 @@
-import {CARGO_DEFS,CARGO_TIME_PROFILES,VEHICLE_DEFS,cargoPayment,paymentRetention,
+import {CARGO_DEFS,CARGO_KINDS,CARGO_TIME_PROFILES,VEHICLE_DEFS,cargoPayment,paymentRetention,
   estimateWaterwayTrip,estimateRoundTrip,companyFinancials,operatingTotals,type GameSimulation,type ResourceKind,
   type VehicleKind,type BuildableRoadSurface,type EstimateTerrain} from '@civtransport/sim';
 
 import {cargoWeightLabel} from './cargoLabels.js';
 
 const kinds=(Object.keys(VEHICLE_DEFS) as VehicleKind[]).filter(k=>k!=='barge');
-const cargoKinds=['mail','food','wood','stone'] as const;
+// Preserve the courier-first default; the rest comes from the catalogue.
+const cargoKinds: readonly ResourceKind[]=['mail',...CARGO_KINDS.filter(c=>c!=='mail')];
 const colors=['#e9b562','#c2cbd8','#7bddb4','#77b8f5','#d998df'];
 const distances=[2,5,10,15,20,25];
 type Series={label:string;color:string;values:(number|null)[]};

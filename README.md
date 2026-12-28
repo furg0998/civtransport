@@ -2,6 +2,10 @@
 
 Playable tech demo and design documentation for a transport-network management game set within an independently developing civilisation.
 
+## Contributor and agent guidance
+
+Read [AGENTS.md](AGENTS.md) and the [cargo extension guide](docs/adding-cargo.md) before extending the game.
+
 ## Running the Tech Demo
 
 From a clean checkout, with Node.js 22+ and npm:

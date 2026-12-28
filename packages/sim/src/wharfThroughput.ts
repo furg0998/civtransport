@@ -1,10 +1,9 @@
 import {hexKey,type HexCoord} from './hex.js';
 import type {ResourceKind,SimState,WharfFlow,WharfFlowPeriod} from './types.js';
-import {SIM_CONFIG} from './config.js';
+import {SIM_CONFIG,CARGO_KINDS,emptyCargoStock} from './config.js';
 
-export const WHARF_CARGOS:readonly ResourceKind[]=['food','wood','stone','mail'];
-const emptyCargo=():Record<ResourceKind,number>=>({food:0,wood:0,stone:0,mail:0});
-const emptyPeriod=():WharfFlowPeriod=>({incoming:emptyCargo(),outgoing:emptyCargo()});
+export const WHARF_CARGOS = CARGO_KINDS;
+const emptyPeriod=():WharfFlowPeriod=>({incoming:emptyCargoStock(),outgoing:emptyCargoStock()});
 export const newWharfFlow=():WharfFlow=>({current:emptyPeriod(),last:null});
 /** Count only units physically accepted by a wharf or removed by a carrier. */
 export function recordWharfTransfer(state:SimState,coord:HexCoord,direction:'incoming'|'outgoing',cargo:ResourceKind,units:number){

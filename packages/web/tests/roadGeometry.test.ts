@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  GameSimulation, hexKey, hexNeighbor, listEdges, mountainTopology, oppositeDir,
+  emptyCargoStock, GameSimulation, hexKey, hexNeighbor, listEdges, mountainTopology, oppositeDir,
   directionBetween, type HexTile, type RoadSurface,
 } from '@civtransport/sim';
 import { TileSystem } from '../src/renderer/tileSystem.js';
@@ -9,7 +9,7 @@ import { drawHexRoads } from '../src/renderer/terrainArt.js';
 
 const makeTile=(q:number,r:number,terrain:HexTile['terrain'],roadMask:number,elevation=1,roadSurface:RoadSurface='trail'):HexTile=>({
   q,r,terrain,roadMask,elevation,roadSurface,roadOwner:'player',cityId:null,building:'none',
-  stockpile:{food:0,wood:0,stone:0,mail:0},productionRate:{},decorSeed:12,
+  stockpile:emptyCargoStock(),productionRate:{},decorSeed:12,
 });
 const map=(...tiles:HexTile[])=>new Map(tiles.map(t=>[hexKey(t),t]));
 const system=(native:boolean)=>{const ts=new TileSystem(false); if(native)ts.stats.assetState='ready';return ts;};

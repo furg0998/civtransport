@@ -1,5 +1,9 @@
 import {
   CARGO_DEFS,
+  CARGO_ICONS,
+  CARGO_KINDS,
+  BULK_CARGO_KINDS,
+  producedCargoKinds,
   cargoTransitStatus,
   wharfThroughput,
   monthlyUpkeep,
@@ -53,13 +57,6 @@ const MONTH_NAMES = [
   'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
 ];
 
-const CARGO_ICONS: Record<ResourceKind, string> = {
-  food: '🌾',
-  wood: '🪵',
-  stone: '🪨',
-  mail: '✉️',
-};
-
 const VEHICLE_ICONS: Record<VehicleKind, string> = {
   runner: '🏃',
   donkey: '🫏',
@@ -96,7 +93,7 @@ export class AppController {
   private operations: OperationsDialog;
   private spriteViewer: SpriteViewerController | null = null;
 
-  private bargeCargo:ResourceKind[]=['food','wood','stone'];
+  private bargeCargo:ResourceKind[]=[...BULK_CARGO_KINDS];
   private bargeStops:BargeStop[]=[];
   private orderFinalCity:HexCoord|undefined;
   private orderLoading:LoadingPolicy={mode:'available',percent:75,timeoutSeconds:24};
@@ -429,7 +426,7 @@ export class AppController {
       if(!clickedHex||!this.sim.dockWater(clickedHex)){this.showToast('Select a freshwater wharf');return;}
       const prev=this.bargeStops.at(-1);
       if(prev&&prev.wharf.q===clickedHex.q&&prev.wharf.r===clickedHex.r){this.showToast('Choose a different next wharf');return;}
-      this.bargeStops.push({wharf:{...clickedHex},load:prev?[]:['food','wood','stone'],unload:prev?['food','wood','stone']:[]});
+      this.bargeStops.push({wharf:{...clickedHex},load:prev?[]:[...BULK_CARGO_KINDS],unload:prev?[...BULK_CARGO_KINDS]:[]});
       this.refreshUI();return;
     }
     if (this.mode === 'pick_origin') {
@@ -442,10 +439,7 @@ export class AppController {
       // Auto-select from the source unless already carrying an existing load.
       const selected = this.sim.knownVehicles.find(v => v.id === this.selectedVehicleId);
       if (selected?.cargoKind && selected.cargoAmount > 0) this.orderCargo = selected.cargoKind;
-      else if (tile.building === 'farm') this.orderCargo = 'food';
-      else if (tile.building === 'lumber_camp') this.orderCargo = 'wood';
-      else if (tile.building === 'quarry') this.orderCargo = 'stone';
-      else if (tile.building === 'city_hall') this.orderCargo = 'mail';
+      else this.orderCargo = producedCargoKinds(tile)[0] ?? this.orderCargo;
       this.mode = 'pick_destination';
       this.refreshUI();
       return;
@@ -593,8 +587,7 @@ export class AppController {
       }
       const tDef = TERRAIN_DEFS[tile.terrain];
       const city = this.sim.getKnownCityAt(this.hoveredHex);
-      const isProducer =
-        tile.building === 'farm' || tile.building === 'lumber_camp' || tile.building === 'quarry';
+      const produced = producedCargoKinds(tile);
 
       if (city) {
         const ci = this.sim.knownCities.indexOf(city);
@@ -620,20 +613,18 @@ export class AppController {
         chip('📦',`${Math.floor(flow.stock)}/${flow.capacity}`);
         const recent=flow.last??flow.current;chip('⇄',`${recent.incoming} in / ${recent.outgoing} out`);
         hints.push('Click for cargo throughput');
-      } else if (isProducer) {
-        const kind: ResourceKind =
-          tile.building === 'farm' ? 'food' : tile.building === 'lumber_camp' ? 'wood' : 'stone';
-        title = `${CARGO_ICONS[kind]} ${labelize(tile.building)}`;
-        chip('⚙️', `+${tile.productionRate[kind]}/mo`);
-        chip(cargoWeightClass(kind).icon,cargoWeightClass(kind).label);
-        chip('📦', `${Math.floor(tile.stockpile[kind])}/${SIM_CONFIG.MAX_TILE_STOCKPILE}`);
+      } else if (produced.length) {
+        title = `${CARGO_ICONS[produced[0]]} ${labelize(tile.building)}`;
+        for (const kind of produced) {
+          chip(CARGO_ICONS[kind], `+${tile.productionRate[kind]}/mo · ${cargoWeightClass(kind).icon} ${cargoWeightClass(kind).label} · ${Math.floor(tile.stockpile[kind])}/${SIM_CONFIG.MAX_TILE_STOCKPILE}`);
+        }
       } else {
         title = tile.building !== 'none' ? labelize(tile.building) : tDef.label;
         chip(TERRAIN_ICONS[tile.terrain] ?? '🗺️', tDef.label);
       }
 
       if(tile.building==='station'){
-        chip('📦',(['food','wood','stone','mail'] as const).filter(c=>tile.stockpile[c]>0).map(c=>CARGO_ICONS[c]+Math.floor(tile.stockpile[c])).join(' · ')||'Empty');
+        chip('📦',CARGO_KINDS.filter(c=>tile.stockpile[c]>0).map(c=>CARGO_ICONS[c]+Math.floor(tile.stockpile[c])).join(' · ')||'Empty');
         hints.push('Click for stored cargo');
       }
       if (tile.roadMask > 0 && tile.roadSurface !== 'none') {
@@ -649,7 +640,7 @@ export class AppController {
         hints.push('🌉 needs a Timber Bridge');
       } else if (tile.terrain === 'mountain' || tile.terrain === 'marsh') {
         hints.push('⚠️ carts need a Cobblestone Road here');
-      } else if (isProducer) {
+      } else if (produced.length) {
         hints.push('⚠️ no road — connect one to haul goods out');
       } else if (!city && tile.building === 'none') {
         hints.push(`🛣️ ${tDef.allowedRoadSurfaces.map((s) => ROAD_DEFS[s].label).join(' · ')}`);
@@ -1006,15 +997,11 @@ export class AppController {
       `;
     } else if(tile.building==='wharf'){
       statsHtml=wharfDetailsHtml(this.sim,tile);
-    } else if (tile.building === 'farm'  || tile.building === 'lumber_camp' || tile.building === 'quarry') {
-      const kind: ResourceKind =
-        tile.building === 'farm' ? 'food' : tile.building === 'lumber_camp' ? 'wood' : 'stone';
-      statsHtml = `
-        <div class="tile-stats">
+    } else if (producedCargoKinds(tile).length) {
+      statsHtml = `<div class="tile-stats">${producedCargoKinds(tile).map(kind => `
           <div class="stat-row"><span>Produces</span><strong>${cargoWeightLabel(kind)} · ${cargoWeightClass(kind).label} (${tile.productionRate[kind]}/mo)</strong></div>
           <div class="stat-row"><span>Stockpile</span><strong>${Math.floor(tile.stockpile[kind])} / ${SIM_CONFIG.MAX_TILE_STOCKPILE}</strong></div>
-        </div>
-      `;
+        `).join('')}</div>`;
     } else {
       const surfaceLabel =
         tile.roadSurface === 'none'
@@ -1386,7 +1373,7 @@ export class AppController {
         </div>
       `;
     } else if(this.mode==='barge_order'){
-      const cargos=['food','wood','stone','mail'] as ResourceKind[];
+      const cargos=CARGO_KINDS;
       this.bannerEl.innerHTML=`<div class="mode-banner road-banner"><div class="road-banner-row"><strong>Barge route · select wharves on map</strong><button class="hud-btn" data-repeat="toggle">${this.orderRepeat?'Repeat':'One trip'}</button><button class="hud-btn" data-barge-undo>Remove last</button><button class="hud-btn primary" data-barge-confirm ${this.bargeStops.length<2?'disabled':''}>Assign route</button><button class="hud-btn" data-banner="done">Cancel</button></div>
       <div class="barge-stops">${this.bargeStops.map((s,i)=>`<div class="barge-stop"><strong>${i+1}. Wharf (${s.wharf.q}, ${s.wharf.r})</strong><div>Load ${cargos.map(c=>`<button class="hud-btn ${s.load.includes(c)?'active':''}" data-barge-cargo="${i}:load:${c}">${cargoWeightLabel(c)}</button>`).join('')}</div><div>Unload ${cargos.map(c=>`<button class="hud-btn ${s.unload.includes(c)?'active':''}" data-barge-cargo="${i}:unload:${c}">${cargoWeightLabel(c)}</button>`).join('')}</div></div>`).join('')}</div>
       ${this.mailFinalCityControl()}${this.loadingControl()}</div>`;
@@ -1405,13 +1392,13 @@ export class AppController {
     } else if (this.mode === 'pick_origin') {
       this.bannerEl.innerHTML = `
         <div class="mode-banner">
-          <span>Step 1/2: Tap or click the origin tile to load cargo (Farm, Forest, Quarry, City Hall for mail, or Station)</span>
+          <span>Step 1/2: Tap or click the origin tile to load cargo (producer, City Hall for mail, station or wharf)</span>
           <button class="hud-btn" data-banner="done">Cancel</button>
         </div>
       `;
     } else if (this.mode === 'pick_destination') {
       const selected=this.sim.knownVehicles.find(v=>v.id===this.selectedVehicleId);
-      const cargoBtns = (['food', 'wood', 'stone', 'mail'] as ResourceKind[]).filter(c=>selected?.kind!=='barge'||c!=='mail')
+      const cargoBtns = CARGO_KINDS.filter(c=>selected?.kind!=='barge'||c!=='mail')
         .map(
           (c) =>
             `<button class="hud-btn ${(selected?.kind==='barge'?this.bargeCargo.includes(c):this.orderCargo === c) ? 'active' : ''}" data-cargo="${c}" title="${cargoWeightDescription(c)}">${cargoWeightLabel(c)}${selected?' · '+this.sim.getCargoCapacity(selected.kind,c).units:''}</button>`

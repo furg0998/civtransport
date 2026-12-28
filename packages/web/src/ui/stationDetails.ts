@@ -1,10 +1,10 @@
-import {CARGO_DEFS,SIM_CONFIG,type HexTile} from '@civtransport/sim';
+import {CARGO_DEFS,CARGO_KINDS,SIM_CONFIG,type HexTile} from '@civtransport/sim';
 import {cargoWeightLabel} from './cargoLabels.js';
 
 /** Station storage is per cargo, unlike the shared wharf hold. Ordinary
  * stations do not accept mail; show legacy/existing mail only if nonempty. */
 export function stationDetailsHtml(tile:HexTile):string{
-  const kinds=(['food','wood','stone','mail'] as const).filter(c=>c!=='mail'||tile.stockpile.mail>0);
+  const kinds=CARGO_KINDS.filter(c=>c!=='mail'||tile.stockpile.mail>0);
   return `<div class="tile-stats station-details">
     <div class="stat-row"><span>Stored cargo</span><strong>${kinds.reduce((n,c)=>n+Math.floor(tile.stockpile[c]),0)} units</strong></div>
     ${kinds.map(c=>{

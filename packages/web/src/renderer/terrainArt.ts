@@ -1,4 +1,7 @@
 import {
+  CARGO_DEFS,
+  producedCargoKinds,
+  type ResourceKind,
   hexKey,
   hexNeighbor,
   type City,
@@ -1521,7 +1524,7 @@ function drawFeatureAndBuildingArt(
       }
       // Small timber barn
       drawHouse(ctx, x + 11, y - 5, 0.78, '#9e5332');
-      drawResourceBadge(ctx, x, y - 25, 'Food', Math.floor(tile.stockpile.food), '#d9a441');
+      drawResourceBadge(ctx, x, y - 25, 'food', Math.floor(tile.stockpile.food));
       break;
     }
 
@@ -1532,7 +1535,7 @@ function drawFeatureAndBuildingArt(
       for (let i = 0; i < 3; i++) {
         ctx.fillRect(x + 6, y + 2 + i * 3.5, 13, 2.8);
       }
-      drawResourceBadge(ctx, x, y - 24, 'Wood', Math.floor(tile.stockpile.wood), '#8f5d38');
+      drawResourceBadge(ctx, x, y - 24, 'wood', Math.floor(tile.stockpile.wood));
       break;
     }
 
@@ -1551,7 +1554,7 @@ function drawFeatureAndBuildingArt(
       ctx.fillRect(x - 10, y - 2, 7, 5);
       ctx.fillRect(x - 1, y - 4, 8, 5);
       ctx.fillRect(x + 6, y + 1, 7, 5);
-      drawResourceBadge(ctx, x, y - 23, 'Stone', Math.floor(tile.stockpile.stone), '#7d8892');
+      drawResourceBadge(ctx, x, y - 23, 'stone', Math.floor(tile.stockpile.stone));
       break;
     }
 
@@ -1582,10 +1585,13 @@ function drawFeatureAndBuildingArt(
 export function drawPixelBuildingLabels(ctx: CanvasRenderingContext2D, tile: HexTile, placement: BuildingPlacement, cities: City[]): void {
   const {x,y}=placement.position, [,top,,bottom]=placement.variant.bounds;
   const labelY=y+top-9;
+  if (placement.kind !== 'city_hall') {
+    producedCargoKinds(tile).forEach((cargo, i) => {
+      const badgeY = labelY - i * 18;
+      withArtScale(ctx,x,badgeY,()=>drawResourceBadge(ctx,x,badgeY,cargo,Math.floor(tile.stockpile[cargo])));
+    });
+  }
   switch (placement.kind) {
-    case 'farm': withArtScale(ctx,x,labelY,()=>drawResourceBadge(ctx,x,labelY,'Food',Math.floor(tile.stockpile.food),'#d9a441')); break;
-    case 'lumber_camp': withArtScale(ctx,x,labelY,()=>drawResourceBadge(ctx,x,labelY,'Wood',Math.floor(tile.stockpile.wood),'#8f5d38')); break;
-    case 'quarry': withArtScale(ctx,x,labelY,()=>drawResourceBadge(ctx,x,labelY,'Stone',Math.floor(tile.stockpile.stone),'#7d8892')); break;
     case 'city_hall': {
       const city=cities.find(c=>c.id===tile.cityId);
       if(city) {
@@ -1601,22 +1607,21 @@ function drawResourceBadge(
   ctx: CanvasRenderingContext2D,
   x: number,
   y: number,
-  label: string,
-  amount: number,
-  color: string
+  cargo: ResourceKind,
+  amount: number
 ): void {
-  withUnscaledLabel(ctx, x, y, () => drawResourceBadgeUnscaled(ctx, x, y, label, amount, color), LABEL_SCALE);
+  withUnscaledLabel(ctx, x, y, () => drawResourceBadgeUnscaled(ctx, x, y, cargo, amount), LABEL_SCALE);
 }
 
 function drawResourceBadgeUnscaled(
   ctx: CanvasRenderingContext2D,
   x: number,
   y: number,
-  label: string,
-  amount: number,
-  color: string
+  cargo: ResourceKind,
+  amount: number
 ): void {
-  const iconOnly=label==='Food';
+  const {label,color} = CARGO_DEFS[cargo];
+  const iconOnly=cargo==='food';
   const text = iconOnly ? String(amount) : `${label}: ${amount}`;
   ctx.save();
   ctx.font = '600 10px system-ui, -apple-system, sans-serif';

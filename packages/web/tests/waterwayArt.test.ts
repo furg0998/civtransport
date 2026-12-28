@@ -1,5 +1,6 @@
 import {describe,it,expect,vi} from 'vitest';
-import {GameSimulation} from '@civtransport/sim';
+import {readFileSync} from 'node:fs';
+import {CARGO_KINDS,emptyCargoStock,GameSimulation} from '@civtransport/sim';
 import {bargeFrame,bargePixelBounds,getWaterwayAtlas,wakeFrame,wharfCargoFrame,wharfFrame} from '../src/renderer/waterwayAtlas.js';
 import {drawWharf} from '../src/renderer/waterArt.js';
 import {TransportAtlas,transportHitBounds} from '../src/renderer/transportArt.js';
@@ -13,9 +14,11 @@ describe('native waterway pixel art',()=>{
       rects.push(wharfFrame(d),bargeFrame(d,false),bargeFrame(d,true));
       for(let f=0;f<4;f++)rects.push(wakeFrame(d,f));
     }
-    for(const c of ['food','wood','stone','mail'] as const)rects.push(wharfCargoFrame(c));
-    expect(new Set(rects.map(r=>r.join(','))).size).toBe(46);
-    for(const [x,y,w,h] of rects){expect(x).toBeGreaterThanOrEqual(0);expect(y).toBeGreaterThanOrEqual(0);expect(x+w).toBeLessThanOrEqual(384);expect(y+h).toBeLessThanOrEqual(448);}
+    for(const c of CARGO_KINDS)rects.push(wharfCargoFrame(c));
+    expect(new Set(rects.map(r=>r.join(','))).size).toBe(42+CARGO_KINDS.length);
+    const png=readFileSync(new URL('../../../artwork/07/waterways.png',import.meta.url));
+    const width=png.readUInt32BE(16),height=png.readUInt32BE(20);
+    for(const [x,y,w,h] of rects){expect(x).toBeGreaterThanOrEqual(0);expect(y).toBeGreaterThanOrEqual(0);expect(x+w).toBeLessThanOrEqual(width);expect(y+h).toBeLessThanOrEqual(height);}
     expect(wharfFrame(-1)).toEqual(wharfFrame(5));
     expect(wakeFrame(6,4)).toEqual(wakeFrame(0,0));
     expect(transportHitBounds('barge')).toEqual(bargePixelBounds);
@@ -32,10 +35,10 @@ describe('native waterway pixel art',()=>{
       sim.buildWharf(tile);
       const p=hexToWorld(tile.q,tile.r,tile.elevation);
       for(let dir=0;dir<6;dir++){
-        tile.dockEdge=dir;tile.stockpile={food:0,wood:0,stone:0,mail:0};calls.length=0;
+        tile.dockEdge=dir;tile.stockpile=emptyCargoStock();calls.length=0;
         drawWharf(ctx,tile);
         expect(calls).toEqual([[...wharfFrame(dir),Math.round(p.x)-32,Math.round(p.y)-34,64,56]]);
-        tile.stockpile={food:30,wood:30,stone:30,mail:30};calls.length=0;
+        tile.stockpile=emptyCargoStock({food:30,wood:30,stone:30,mail:30});calls.length=0;
         drawWharf(ctx,tile);
         expect(calls).toHaveLength(13);
         for(const kind of ['food','wood','stone','mail'] as const){

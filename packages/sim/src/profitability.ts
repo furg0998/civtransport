@@ -1,5 +1,5 @@
 import {CURRENT_MULTIPLIERS} from './waterRoutes.js';
-import {SIM_CONFIG,VEHICLE_DEFS,isRoadSurfaceAllowedOnTerrain} from './config.js';
+import {SIM_CONFIG,VEHICLE_DEFS,isRoadSurfaceAllowedOnTerrain,emptyCargoStock} from './config.js';
 import {mixedHold,cargoCapacity,cargoFatigueMultiplier} from './capacity.js';
 import {travelEnduranceSpeed,travelEndurance,restEndurance,arrivalEndurance} from './endurance.js';
 import {edgeTraversalCost,canVehicleEnterTile} from './pathfinding.js';
@@ -29,7 +29,7 @@ export function estimateRoundTrip(params:EstimateInput):RoundTripEstimate|null {
   if(!Number.isInteger(distance)||distance<1||distance>100)throw new RangeError('Estimate distance must be 1–100 hexes');
   if(supplyPerMonth!==undefined&&(!Number.isFinite(supplyPerMonth)||supplyPerMonth<=0))throw new RangeError('Supply must be positive units/month');
   const tile:HexTile={q:0,r:0,terrain,elevation:terrain==='mountain'?3:terrain==='hills'?2:1,roadMask:9,roadSurface:surface,roadOwner:'player',
-    cityId:null,building:'none',stockpile:{food:0,wood:0,stone:0,mail:0},productionRate:{},decorSeed:42};
+    cityId:null,building:'none',stockpile:emptyCargoStock(),productionRate:{},decorSeed:42};
   const pass=mountainTopology(tile)?.pairs[0];if(pass)tile.roadMask=(1<<pass[0])|(1<<pass[1]);
   if(!isRoadSurfaceAllowedOnTerrain(terrain,surface)||!canVehicleEnterTile(tile,kind))return null;
   let units=cargoCapacity(kind,cargo,techs,params.neutralWeights).units;if(!units)return null;

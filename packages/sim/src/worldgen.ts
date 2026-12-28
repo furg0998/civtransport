@@ -7,8 +7,8 @@ import {
   type HexCoord,
 } from './hex.js';
 import { generateHydrology } from './hydrology.js';
-import { CITY_NAMES, SIM_CONFIG, TERRAIN_DEFS } from './config.js';
-import type { City, HexTile, ResourceKind, TerrainType } from './types.js';
+import { CITY_NAMES, SIM_CONFIG, TERRAIN_DEFS, emptyCargoStock } from './config.js';
+import type { City, HexTile, TerrainType } from './types.js';
 
 /** Deterministic PRNG (Mulberry32) */
 export function createRng(seed: number): () => number {
@@ -20,10 +20,6 @@ export function createRng(seed: number): () => number {
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
-}
-
-function emptyStockpile(): Record<ResourceKind, number> {
-  return { food: 0, wood: 0, stone: 0, mail: 0 };
 }
 
 export interface GeneratedWorld {
@@ -230,7 +226,7 @@ export function generateWorld(seed = 42, radius = DEFAULT_MAP_RADIUS, options: W
         roadOwner: 'none',
         building: 'none',
         cityId: null,
-        stockpile: emptyStockpile(),
+        stockpile: emptyCargoStock(),
         productionRate: {},
         decorSeed: Math.floor(rng() * 100000),
       };
