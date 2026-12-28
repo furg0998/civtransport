@@ -1,4 +1,4 @@
-import { mixedHold, cargoTransitStatus, operatingTotals, vehicleSaleQuote, VEHICLE_DEFS, type GameSimulation, type HexCoord, type Vehicle, type VehicleState } from '@civtransport/sim';
+import { CARGO_KINDS, mixedHold, cargoTransitStatus, operatingTotals, vehicleSaleQuote, VEHICLE_DEFS, type GameSimulation, type HexCoord, type Vehicle, type VehicleState } from '@civtransport/sim';
 
 import {cargoWeightLabel} from './cargoLabels.js';
 
@@ -38,7 +38,7 @@ export function vehicleDetails(sim: GameSimulation, v: Vehicle) {
     destination: next?describeOrderLocation(sim,next.wharf):v.order ? describeOrderLocation(sim, v.order.destination) : null,
     assignedCargo: next?'Mixed cargo':v.order ? cargoWeightLabel(v.order.cargo) : null,
     repeat: v.bargeOrder?(v.bargeOrder.repeat?'Continuous':'One trip'):v.order ? (v.order.repeat ? 'Continuous' : 'One delivery') : null,
-    cargo: hold?`${hold.units}/${hold.space} · weight ${hold.weight}/${hold.limit} · ${(['food','wood','stone','mail'] as const).map(c=>cargoWeightLabel(c)+' '+v.cargoLots.filter(l=>l.cargo===c).reduce((n,l)=>n+l.units,0)).join(' · ')}`:cargoKind && cap
+    cargo: hold?`${hold.units}/${hold.space} · weight ${hold.weight}/${hold.limit} · ${CARGO_KINDS.map(c=>cargoWeightLabel(c)+' '+v.cargoLots.filter(l=>l.cargo===c).reduce((n,l)=>n+l.units,0)).join(' · ')}`:cargoKind && cap
       ? `${v.cargoAmount} / ${cap.units} ${cargoWeightLabel(cargoKind)} · ${cap.weightLimited?'Weight limited':'Full capacity'}`
       : `Empty (nominal space ${sim.getVehicleCapacity(v.kind)})`,
     loadedFrom: v.cargoAmount > 0 && v.cargoOrigin && v.order &&

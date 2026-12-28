@@ -1,11 +1,11 @@
-import { GameSimulation, hexKey, type City, type HexCoord, type HexTile, type ResourceKind, type Vehicle, type VehicleKind, type RoadSurface, type SimulationOptions } from '../src/index.js';
+import { emptyCargoStock, GameSimulation, hexKey, type City, type HexCoord, type HexTile, type ResourceKind, type Vehicle, type VehicleKind, type RoadSurface, type SimulationOptions } from '../src/index.js';
 
 export const A={q:0,r:0}, B={q:2,r:0}, FARM={q:-1,r:0}, WOOD={q:3,r:0},
   MID={q:1,r:0}, HOUSE={q:0,r:-1}, RELAY={q:-2,r:0}, APPROACH={q:0,r:1}, ADJACENT_STATION={q:1,r:-1};
 
 export function makeTile(coord:HexCoord,building:HexTile['building']='none',cityId:string|null=null): HexTile {
   return {...coord,building,cityId,terrain:'plains',elevation:1,roadMask:0,roadSurface:'none',roadOwner:'none',
-    stockpile:{food:0,wood:0,stone:0,mail:0},productionRate:{},decorSeed:42};
+    stockpile:emptyCargoStock(),productionRate:{},decorSeed:42};
 }
 
 export function orderFixture(surface:'trail'|'dirt'|'cobble'='dirt',options:SimulationOptions={}) {

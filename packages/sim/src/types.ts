@@ -1,8 +1,8 @@
 import type { HexCoord } from './hex.js';
+import type { ResourceKind } from './cargoCatalog.js';
+export type { ResourceKind } from './cargoCatalog.js';
 
 export type TerrainType = 'plains' | 'forest' | 'hills' | 'mountain' | 'marsh' | 'river';
-
-export type ResourceKind = 'food' | 'wood' | 'stone' | 'mail';
 
 export type RoadSurface = 'none' | 'trail' | 'dirt' | 'cobble' | 'bridge';
 

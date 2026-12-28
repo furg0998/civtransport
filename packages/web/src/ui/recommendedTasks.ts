@@ -1,7 +1,5 @@
-import {CARGO_DEFS,hexDistance,hexEquals,hexKey,type City,type GameSimulation,type HexCoord,type ResourceKind} from '@civtransport/sim';
+import {CARGO_DEFS,CARGO_KINDS,cargoRecord,producedCargoKinds,hexDistance,hexEquals,hexKey,type City,type GameSimulation,type HexCoord,type ResourceKind} from '@civtransport/sim';
 
-const materials=['wood','stone'] as const;
-const cargoes=['food','wood','stone','mail'] as const;
 export interface RecommendedTask {
   id:string; cargo:ResourceKind; city:Pick<City,'id'|'name'|'center'>; origin:HexCoord|null; stock:number;
   reason:string; amount:number; priority:'Urgent'|'Growth'|'Opportunity';
@@ -15,11 +13,11 @@ interface Source { pos:HexCoord; stock:number; cityId:string|null }
  * Keep pathfinding bounded to the displayed shortlist, not every pair of tiles. */
 export function recommendedTasks(sim:GameSimulation,limit=16):RecommendedTask[] {
   const cities=sim.knownCities;
-  const sources:Record<ResourceKind,Source[]>={food:[],wood:[],stone:[],mail:[]};
+  const sources = cargoRecord<Source[]>(()=>[]);
   for(const t of sim.state.tiles.values()){
     if(!sim.isDiscovered(t))continue;
-    if(!['farm','lumber_camp','quarry','station','wharf','city_hall'].includes(t.building))continue;
-    for(const cargo of cargoes){
+    if(!['farm','lumber_camp','quarry','station','wharf','city_hall'].includes(t.building)&&!producedCargoKinds(t).length)continue;
+    for(const cargo of CARGO_KINDS){
       // Ordinary mail must originate from a city hall. Wharf mail has a
       // specific final city, so don't suggest generic mail from a relay.
       if(cargo==='mail'&&t.building!=='city_hall')continue;
@@ -63,7 +61,7 @@ export function recommendedTasks(sim:GameSimulation,limit=16):RecommendedTask[] 
         urgent?'Urgent':'Growth', (urgent?100:65)+Math.min(15,deficit));
     }
     const p=city.activeProject;
-    if(p&&sim.isDiscovered(p.targetCoord))for(const cargo of materials){
+    if(p&&sim.isDiscovered(p.targetCoord))for(const cargo of CARGO_KINDS){
       const remaining=Math.ceil((p.quota[cargo]??0)-(p.delivered[cargo]??0));
       if(remaining>0)need(city,cargo,remaining,`${p.kind.replaceAll('_',' ')} project needs ${remaining} ${CARGO_DEFS[cargo].label.toLowerCase()}`,'Growth',50+Math.min(15,remaining));
     }

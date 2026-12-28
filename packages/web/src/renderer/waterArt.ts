@@ -1,4 +1,4 @@
-import { listEdges, SIM_CONFIG, WHARF_CARGOS, type HexTile, type ResourceKind } from '@civtransport/sim';
+import { CARGO_DEFS, BULK_CARGO_KINDS, listEdges, SIM_CONFIG, WHARF_CARGOS, type HexTile, type ResourceKind } from '@civtransport/sim';
 import { hexCorners, hexEdgeMidpoint, hexToWorld, HEX_Y_SCALE } from './geometry.js';
 import { getWaterwayAtlas, wharfFrame, wharfCargoFrame } from './waterwayAtlas.js';
 
@@ -69,6 +69,7 @@ export function stockCargoPiles(stock:Readonly<Record<ResourceKind,number>>,capa
 }
 function drawCargoPile(ctx:CanvasRenderingContext2D,cargo:ResourceKind,x:number,y:number){
   const rect=(color:string,dx:number,dy:number,w:number,h:number)=>{ctx.fillStyle=color;ctx.fillRect(x+dx,y+dy,w,h);};
+  const color = CARGO_DEFS[cargo].color;
   // Palette and shape communicate the cargo type, not only its colour.
   rect('#493e37',-3,0,7,2);
   if(cargo==='wood'){
@@ -78,8 +79,11 @@ function drawCargoPile(ctx:CanvasRenderingContext2D,cargo:ResourceKind,x:number,
     rect('#6f7778',-3,-3,7,4);rect('#b1b7b2',-3,-4,6,2);rect('#d2d3c7',-2,-4,4,1);rect('#909a98',1,-2,3,2);rect('#545e62',0,-1,1,2);
   }else if(cargo==='food'){
     rect('#8f632e',-3,-2,7,3);rect('#dda653',-3,-4,3,4);rect('#eec47e',1,-3,3,4);rect('#fae29f',-2,-4,1,1);rect('#8d5e32',1,-3,2,1);
-  }else{
+  }else if(cargo==='mail'){
     rect('#8c6b52',-3,-2,7,3);rect('#deccaa',-3,-4,7,4);rect('#f2e4c9',-2,-4,5,1);rect('#a14d49',0,-3,1,3);rect('#765744',-2,0,5,1);
+  }else{
+    // Generic crate fallback while the cargo-specific atlas is loading.
+    rect('#765136',-3,-4,7,5);rect(color,-2,-3,5,3);rect('#d9be88',-3,-4,7,1);
   }
 }
 
@@ -118,7 +122,7 @@ export function drawWharf(ctx:CanvasRenderingContext2D,tile:HexTile) {
  * not the wharf's shared 120-unit capacity. Render only stored inventory,
  * not cargo in vehicles or adjacent producers. Same native cargo sprites. */
 export function stationCargoPiles(stock:Readonly<Record<ResourceKind,number>>):ResourceKind[]{
-  return stockCargoPiles(stock,3*SIM_CONFIG.MAX_TILE_STOCKPILE);
+  return stockCargoPiles(stock,BULK_CARGO_KINDS.length*SIM_CONFIG.MAX_TILE_STOCKPILE);
 }
 export function drawStationStock(ctx:CanvasRenderingContext2D,tile:HexTile,position:{x:number;y:number}){
   if(tile.building!=='station')return;
