@@ -76,8 +76,15 @@ A green build is necessary but not sufficient. A visually convincing screenshot 
 | 08b | [Adventurers and expedition endurance](08b-adventurers-and-expedition-endurance.md) | After 08a accepted |
 | 08c | [Settlers and independent city founding](08c-settlers-and-independent-city-founding.md) | After 08b accepted |
 | 08d | [Exploration, settlement and early-era validation](08d-exploration-settlement-and-early-era-validation.md) | After 08c accepted |
+| 09a | [Peaceful/conflict modes and rebel camp generation](09a-peaceful-conflict-modes-and-camps.md) | After post-08 regional map acceptance; owner approval to start required. |
+| 09b | [Physical rebel scouts, fog and city warning](09b-rebel-scouting-and-city-alerts.md) | After 09a accepted and owner authorises start. |
+| 09c | [Civic defence demand, deliveries and training](09c-defence-supplies-and-training.md) | After 09b accepted and owner authorises start. |
+| 09d | [Single infantry type, automatic movement and combat](09d-infantry-movement-and-combat.md) | After 09c accepted and owner authorises start. |
+| 09e | [Infrastructure damage, destruction and logistics recovery](09e-infrastructure-damage-and-repair.md) | After 09d accepted and owner authorises start. |
+| 09f | [Autonomous counterattack, camp clearance and garrisons](09f-counterattacks-camp-clearance-and-garrisons.md) | After 09e accepted and owner authorises start. |
+| 09g | [Runner-based art, integration, balance and extension guide](09g-conflict-integration-art-and-unit-guide.md) | After 09f accepted and owner authorises start. |
 | 14a | [Mechanical condition and reliability (gated)](14a-mechanical-condition-and-reliability.md) | Not eligible until milestone 14 and specific mechanical service approved |
 
 Only move to the next prompt after the current increment has been reviewed and accepted. The [endurance and delivery economics extension](../../outlines/05_transport_endurance_and_delivery_economics.md) is authoritative for the new qualitative direction. Its experimental values and candidate policies must be explicitly identified in each report. The tracker is the execution source of truth; do not skip the single NEXT row, and do not automatically advance to a gated/TBD stage.
 
-The [waterways and exploration extension](../../outlines/06_waterways_and_exploration.md) is the authoritative scope for 07 and 08. See the [strategic roadmap](../../outlines/07_development_roadmap.md) for milestones 09–17: not runnable prompt rows. The preserved 14a mechanical spec is gated independently, not the automatic next task after 08d.
+The [waterways and exploration extension](../../outlines/06_waterways_and_exploration.md) is the authoritative scope for 07 and 08. See the [strategic roadmap](../../outlines/07_development_roadmap.md) for the later strategic sequence. The [conflict and civic defence design](../../outlines/09_rebel_conflict_and_civic_defence.md) governs 09a–09g, now authored but QUEUED until explicit start approval. The preserved 14a mechanical spec is gated independently, not the automatic next task after 09g. All later strategic milestones need their own detailed approved prompts.
