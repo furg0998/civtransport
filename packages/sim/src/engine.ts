@@ -1021,7 +1021,11 @@ export class GameSimulation {
       // Step vehicles on a fixed timestep so throughput is identical across playback speeds
       this.stepVehicles(FIXED_STEP);
       this.stepExpeditions(FIXED_STEP);
-      if(this.state.conflict){stepScouts(this.state,FIXED_STEP);stepTraining(this.state);stepInfantry(this.state,FIXED_STEP);observeCamps(this.state);}
+      if(this.state.conflict){stepScouts(this.state,FIXED_STEP);stepTraining(this.state);stepInfantry(this.state,FIXED_STEP);
+        for(const u of this.state.conflict.infantry)if(u.faction==='city'&&u.observedKey!==hexKey(u.pos)){
+          u.observedKey=hexKey(u.pos);this.revealFromObservation(u.pos,2);
+        }
+        observeCamps(this.state);}
 
       // Step economic months on fixed interval
       this.monthAccumulator += FIXED_STEP;

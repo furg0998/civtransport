@@ -82,7 +82,7 @@ describe('09d autonomous infantry',()=>{
   it('musters once after report; three trained defenders defeat a two-unit wave with a possible casualty',()=>{
     const sim=new GameSimulation(42,12,{mode:'conflict'}),s=sim.state,c=s.conflict!,city=s.cities[0];
     city.population=40;
-    const home={q:city.center.q+1,r:city.center.r};
+    const home={q:city.center.q+6,r:city.center.r};
     for(const t of s.tiles.values()){t.terrain='plains';delete t.water;t.roadMask=0;t.roadSurface='none';s.discovered[hexKey(t)]=true;}
     c.camps.push({id:'camp-1',pos:home,eligibleCityId:city.id,foundedMonth:12,phase:'reported',targetCityId:city.id,known:{...s.discovered},nextAction:0});c.nextId=2;
     c.alerts.push({id:'alert-2',cityId:city.id,campId:'camp-1',observed:home,reported:true,at:0});c.nextId=3;
@@ -113,5 +113,28 @@ describe('09e infrastructure damage',()=>{
     const result=sim.repairInfrastructure(d.id);expect(result.ok).toBe(true);
     expect(s.playerMoney).toBe(money-result.cost!);expect(a.roadMask&(1<<dir)).not.toBe(0);expect(b.roadMask&(1<<((dir+3)%6))).not.toBe(0);
     expect(sim.repairInfrastructure(d.id).ok).toBe(false);
+  });
+});
+
+describe('09f counterattack and garrison',()=>{
+  it('uses observed trail, physically clears camp once and returns living defender without reward',()=>{
+    const sim=new GameSimulation(42,12,{mode:'conflict'}),s=sim.state,c=s.conflict!,city=s.cities[0];
+    city.population=40;const start={...city.center},site={q:start.q+6,r:start.r};
+    for(const t of s.tiles.values()){t.terrain='plains';delete t.water;t.roadMask=0;t.roadSurface='none';}
+    c.camps.push({id:'camp-1',pos:site,eligibleCityId:city.id,phase:'ended',foundedMonth:12,nextAction:500});c.nextId=2;
+    c.alerts.push({id:'alert-2',cityId:city.id,campId:'camp-1',observed:{q:start.q+4,r:start.r},reported:true,at:0});c.nextId=3;
+    receiveDefence(s,city,'wood',20);receiveDefence(s,city,'stone',10);stepTraining(s);s.elapsedSeconds=12;stepTraining(s);
+    c.alerts=[];const money=s.playerMoney;
+    // Authorised friendly knowledge of trail, not camp tile.
+    for(const p of hexDisk({q:start.q+2,r:start.r},2))if(s.tiles.has(hexKey(p)))s.discovered[hexKey(p)]=true;
+    expect(s.discovered[hexKey(site)]).toBeUndefined();
+    const g=c.infantry[0];expect(g.pos).toEqual(start);
+    for(let i=0;i<2500;i++){
+      s.elapsedSeconds+=.025;stepInfantry(s,.025);
+      // Integration survey callback as used in GameSimulation fixed step.
+      if(g.observedKey!==hexKey(g.pos)){g.observedKey=hexKey(g.pos);sim.revealFromObservation(g.pos,2);}
+    }
+    expect(c.clearedCamps).toBe(1);expect(c.camps).toHaveLength(0);expect(c.infantry).toHaveLength(1);
+    expect(g.pos).toEqual(start);expect(s.playerMoney).toBe(money);expect(c.cooldowns[city.id]).toBeGreaterThan(s.monthIndex);
   });
 });

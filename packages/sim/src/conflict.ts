@@ -7,7 +7,7 @@ export type GameMode='peaceful'|'conflict';
 export const CONFLICT_CONFIG={
   graceMonths:12, cooldownMonths:12, minRange:6,maxRange:15,maxCost:25,
   spawnChance:.28,maxCamps:8,citiesPerCamp:2,vision:2,checksPerMonth:3,
-  observationSeconds:.25,scoutDelay:12,scoutDuration:96,scoutSpeed:1.6,scoutSight:2,scoutRange:17,musterSeconds:18,raidSeconds:90,retreatSeconds:30,raidSize:2,combatInterval:.5,damagePerWork:20,damageTargets:3,repairCityWork:25
+  observationSeconds:.25,scoutDelay:12,scoutDuration:96,scoutSpeed:1.6,scoutSight:2,scoutRange:17,musterSeconds:18,raidSeconds:90,retreatSeconds:30,raidSize:2,combatInterval:.5,damagePerWork:20,damageTargets:3,repairCityWork:25,searchSeconds:72,searchRange:17,homeRecovery:.8
 } as const;
 export interface RebelCamp {
   id:string; pos:HexCoord; eligibleCityId:string; foundedMonth:number;
@@ -22,8 +22,9 @@ export interface CityAlert {id:string;cityId:string;campId:string;observed:HexCo
 export const INFANTRY={id:'infantry',recipe:{wood:20,stone:10},residents:1,trainingSeconds:12,health:100,speed:1.2,attack:12,cityDefence:.8,cap:3,residentFloor:18,urgency:1.5} as const;
 export type DefenceCargo=keyof typeof INFANTRY.recipe;
 export interface TrainingJob {id:string;finishAt:number}
-export interface Infantry {id:string;kind:typeof INFANTRY.id;faction:'city'|'rebel';homeId:string;pos:HexCoord;health:number;nextPos?:HexCoord;progress:number;entry:number;path:HexCoord[];nextPlan:number;status:'garrison'|'moving'|'fighting'|'retreating'|'blocked';goal?:HexCoord;known:Record<string,true>}
-export interface DefenceStock {wood:number;stone:number;training:TrainingJob[];received:Record<DefenceCargo,number>;consumed:Record<DefenceCargo,number>}
+export interface Infantry {id:string;kind:typeof INFANTRY.id;faction:'city'|'rebel';homeId:string;pos:HexCoord;health:number;nextPos?:HexCoord;progress:number;entry:number;path:HexCoord[];nextPlan:number;status:'garrison'|'moving'|'fighting'|'retreating'|'blocked';observedKey?:string;goal?:HexCoord;known:Record<string,true>}
+export interface SearchMemory {last:HexCoord;deadline:number;visited:Record<string,true>;nextSearch:number;goal?:HexCoord}
+export interface DefenceStock {search?:SearchMemory;wood:number;stone:number;training:TrainingJob[];received:Record<DefenceCargo,number>;consumed:Record<DefenceCargo,number>}
 export interface DamageRecord {
   id:string;type:'road'|'building';pos:HexCoord;other?:HexCoord;integrity:number;
   playerOwned:boolean;seen:boolean;cost:number;
@@ -32,11 +33,11 @@ export interface CampSighting {id:string;pos:HexCoord;seenAt:number}
 export interface ConflictState {
   nextId:number;random:number;nextMonth:number;cityCursor:number;nextObservation:number;
   camps:RebelCamp[];damage:Record<string,DamageRecord>;damageCount:number;repairCount:number;defence:Record<string,DefenceStock>;infantry:Infantry[];scouts:Scout[];alerts:CityAlert[];sightings:CampSighting[];cooldowns:Record<string,number>;
-  candidateChecks:number;pathSearches:number;nextCombat:number;cityDeaths:number;rebelDeaths:number;confirmedRaids:number;
+  candidateChecks:number;pathSearches:number;nextCombat:number;cityDeaths:number;rebelDeaths:number;confirmedRaids:number;clearedCamps:number;
 }
 export function newConflict(seed:number):ConflictState {
   return {nextId:1,random:(seed^0x89abcd01)>>>0,nextMonth:CONFLICT_CONFIG.graceMonths,
-    cityCursor:0,nextObservation:0,camps:[],damage:{},damageCount:0,repairCount:0,defence:{},infantry:[],scouts:[],alerts:[],sightings:[],cooldowns:{},candidateChecks:0,pathSearches:0,nextCombat:0,cityDeaths:0,rebelDeaths:0,confirmedRaids:0};
+    cityCursor:0,nextObservation:0,camps:[],damage:{},damageCount:0,repairCount:0,defence:{},infantry:[],scouts:[],alerts:[],sightings:[],cooldowns:{},candidateChecks:0,pathSearches:0,nextCombat:0,cityDeaths:0,rebelDeaths:0,confirmedRaids:0,clearedCamps:0};
 }
 function random(c:ConflictState):number {
   c.random=(Math.imul(c.random,1664525)+1013904223)>>>0;
@@ -211,6 +212,8 @@ export function stepTraining(s:SimState):void {
     const active=c.alerts.some(a=>a.cityId===city.id);
     if(!active&&!c.defence[city.id])continue;
     const d=defenceStock(s,city.id);
+    const alert=c.alerts.find(a=>a.cityId===city.id);
+    if(alert&&!d.search)d.search={last:coord(alert.observed),deadline:s.elapsedSeconds+CONFLICT_CONFIG.searchSeconds,visited:{},nextSearch:0};
     // Already committed jobs finish even if the warning stands down. No free materials or new jobs while calm.
     for(const j of d.training.filter(j=>s.elapsedSeconds>=j.finishAt)){
       c.infantry.push({id:j.id,kind:INFANTRY.id,faction:'city',homeId:city.id,pos:coord(city.center),health:INFANTRY.health,progress:0,entry:-1,path:[],nextPlan:0,status:'garrison',known:{}});
@@ -259,15 +262,17 @@ function moveInfantry(s:SimState,u:Infantry,goal:HexCoord|undefined,dt:number):v
 function endRaid(s:SimState,camp:RebelCamp):void {
   const c=s.conflict!;camp.phase='ended';camp.nextAction=s.elapsedSeconds+CONFLICT_CONFIG.cooldownMonths*SIM_CONFIG.SECONDS_PER_MONTH;
   c.cooldowns[camp.eligibleCityId]=s.monthIndex+CONFLICT_CONFIG.cooldownMonths;
+  if(camp.targetCityId)c.cooldowns[camp.targetCityId]=s.monthIndex+CONFLICT_CONFIG.cooldownMonths;
   c.alerts=c.alerts.filter(a=>a.campId!==camp.id);
 }
 export function stepInfantry(s:SimState,dt:number):void {
   const c=s.conflict;if(!c)return;const C=CONFLICT_CONFIG;
   for(const camp of c.camps){
-    if(camp.phase==='reported'){camp.phase='muster';camp.nextAction=s.elapsedSeconds+C.musterSeconds;}
+    if(camp.phase==='ended'&&s.elapsedSeconds>=camp.nextAction){camp.phase='dormant';camp.targetCityId=undefined;camp.known=undefined;camp.damaged=[];camp.nextAction=s.elapsedSeconds+C.scoutDelay;}
+    else if(camp.phase==='reported'){camp.phase='muster';camp.nextAction=s.elapsedSeconds+C.musterSeconds;}
     else if(camp.phase==='muster'&&s.elapsedSeconds>=camp.nextAction){
       if(!s.cities.some(x=>x.id===camp.targetCityId)){endRaid(s,camp);continue;}
-      camp.phase='raid';camp.nextAction=s.elapsedSeconds+C.raidSeconds;c.confirmedRaids++;
+      camp.phase='raid';camp.damaged=[];camp.nextAction=s.elapsedSeconds+C.raidSeconds;c.confirmedRaids++;
       for(let i=0;i<C.raidSize;i++)c.infantry.push({id:'infantry-'+c.nextId++,kind:INFANTRY.id,faction:'rebel',homeId:camp.id,pos:coord(camp.pos),health:INFANTRY.health,progress:0,entry:-1,path:[],nextPlan:0,status:'moving',known:{...camp.known}});
     }else if(camp.phase==='raid'&&(s.elapsedSeconds>=camp.nextAction||!c.infantry.some(u=>u.faction==='rebel'&&u.homeId===camp.id))){
       camp.phase='retreat';camp.nextAction=s.elapsedSeconds+C.retreatSeconds;
@@ -291,14 +296,35 @@ export function stepInfantry(s:SimState,dt:number):void {
     let goal:HexCoord|undefined;
     if(city){
       const near=enemies[0];
+      const clue=near?.pos??scout?.pos;
+      if(clue){
+        const d=defenceStock(s,city.id);
+        if(!d.search)d.search={last:coord(clue),deadline:s.elapsedSeconds+C.searchSeconds,visited:{},nextSearch:0};
+        if(hexDistance(clue,city.center)>hexDistance(d.search.last,city.center)){d.search.last=coord(clue);d.search.goal=undefined;}
+        d.search.deadline=s.elapsedSeconds+C.searchSeconds;
+      }
       if(near&&hexDistance(near.pos,city.center)<=5)goal=near.pos;
       else if(scout&&hexDistance(scout.pos,city.center)<=5)goal=scout.pos;
-      else goal=city.center;
+      else {
+        const d=c.defence[city.id],active=c.alerts.some(a=>a.cityId===city.id);
+        const homeGuard=troops.filter(v=>v.faction==='city'&&v.homeId===city.id).sort((a,b)=>a.id.localeCompare(b.id));
+        // Reserve one home guard while others search. If only one survives, search only once warning ends.
+        const canSearch=homeGuard.length>1?homeGuard[0].id!==u.id:!active;
+        if(d?.search&&canSearch&&!active)goal=counterattackGoal(s,u,city,d.search);
+        goal??=city.center;
+        if(hexKey(u.pos)===hexKey(city.center)&&hexKey(goal)===hexKey(city.center))u.health=Math.min(INFANTRY.health,u.health+dt*C.homeRecovery);
+      }
     }else if(camp){
       goal=camp.phase==='retreat'?camp.pos:enemies[0]?.pos??s.cities.find(x=>x.id===camp.targetCityId)?.center;
     }
     moveInfantry(s,u,goal,dt);
   }
+  for(const u of troops)if(u.faction==='city'&&!u.nextPos){
+    const reached=c.camps.find(camp=>legalCombat(s,u.pos,camp.pos)&&
+      !troops.some(v=>v.faction==='rebel'&&v.homeId===camp.id&&v.health>0));
+    if(reached)clearCamp(s,reached,u.homeId);
+  }
+  for(const d of Object.values(c.defence))if(d.search&&s.elapsedSeconds>=d.search.deadline)delete d.search;
   if(s.elapsedSeconds+1e-8<c.nextCombat)return;
   c.nextCombat=s.elapsedSeconds+C.combatInterval;
   const damage=new Map<string,number>();
@@ -399,3 +425,43 @@ export function stepCivicRepairs(s:SimState):boolean {
   return changed;
 }
 export function damagedRoad(s:SimState,a:HexCoord,b:HexCoord):boolean{return !!s.conflict?.damage[roadDamageId(a,b)];}
+
+function clearCamp(s:SimState,camp:RebelCamp,cityId:string):void {
+  const c=s.conflict!;if(!c.camps.some(x=>x.id===camp.id))return;
+  for(const g of [...c.scouts])if(g.campId===camp.id)clearScout(s,g,false);
+  endRaid(s,camp);
+  c.camps=c.camps.filter(x=>x.id!==camp.id);c.sightings=c.sightings.filter(x=>x.id!==camp.id);
+  c.clearedCamps++;
+  if(c.defence[cityId])delete c.defence[cityId].search;
+}
+function counterattackGoal(s:SimState,u:Infantry,city:City,search:SearchMemory):HexCoord|undefined {
+  const c=s.conflict!,C=CONFLICT_CONFIG;
+  if(s.elapsedSeconds>=search.deadline)return undefined;
+  // Only a camp that the unit can physically see becomes a goal. Do not route to camps from hidden report IDs.
+  const seen=c.camps.find(camp=>hexDistance(u.pos,camp.pos)<=C.vision&&
+    !!u.known[hexKey(camp.pos)]);
+  if(seen)return seen.pos;
+  if(search.goal&&hexKey(u.pos)!==hexKey(search.goal)&&s.elapsedSeconds<search.nextSearch)return search.goal;
+  if(u.nextPos)return search.goal;
+  search.visited[hexKey(u.pos)]=true;
+  if(s.elapsedSeconds<search.nextSearch)return search.goal;
+  search.nextSearch=s.elapsedSeconds+2;
+  infantrySurvey(s,u);
+  const known=(p:HexCoord)=>hexDistance(city.center,p)<=C.searchRange&&
+    (!!s.discovered[hexKey(p)]||!!u.known[hexKey(p)]);
+  c.pathSearches++;
+  const routes=expeditionRoutes(s.tiles,u.pos,known,u.entry);
+  if(!search.visited[hexKey(search.last)]&&routes.has(hexKey(search.last))){
+    search.goal=coord(search.last);return search.goal;
+  }
+  let best=-Infinity;search.goal=undefined;
+  for(const [key,r] of routes){
+    if(search.visited[key]||r.path.length<2||r.cost>7)continue;
+    const p=r.path.at(-1)!;
+    if(!expeditionRestTile(s.tiles.get(key)!))continue;
+    const unknown=Array.from({length:6},(_,i)=>hexNeighbor(p,i)).filter(n=>!known(n)).length;
+    const score=unknown*3+hexDistance(p,city.center)*.35-hexDistance(p,search.last)*.15-r.cost*.3;
+    if(score>best){best=score;search.goal=coord(p);}
+  }
+  return search.goal;
+}
