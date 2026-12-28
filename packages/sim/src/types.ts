@@ -62,7 +62,7 @@ export interface HexTile {
 
 export interface ConstructionProject {
   id: string;
-  kind: 'house' | 'workshop' | 'public_road' | 'farm';
+  kind: 'house' | 'workshop' | 'public_road' | 'farm' | 'lumber_camp' | 'quarry';
   targetCoord: HexCoord;
   roadFromCoord?: HexCoord;
   totalMonths: number;
