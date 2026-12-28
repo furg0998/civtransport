@@ -454,6 +454,12 @@ export class WorldCanvasRenderer {
       }
     }
 
+    for(const d of this.sim.knownDamage){
+      const t=this.sim.getKnownTile(d.pos);if(!t)continue;
+      const p=hexToWorld(t.q,t.r,t.elevation);ctx.save();
+      ctx.translate(Math.round(p.x),Math.round(p.y));ctx.fillStyle='#593d35';ctx.fillRect(-6,0,12,6);
+      ctx.fillStyle=d.integrity===0?'#ca6b50':'#e4b36d';ctx.fillRect(-5,1,3,4);ctx.fillRect(2,1,3,4);ctx.restore();
+    }
     for(const camp of this.sim.knownCamps){
       const t=this.sim.getKnownTile(camp.pos);if(!t)continue;
       const p=hexToWorld(t.q,t.r,t.elevation);

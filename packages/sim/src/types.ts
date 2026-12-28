@@ -40,6 +40,9 @@ export interface WaterGeometry {
   downstream?: number;
 }
 export interface HexTile {
+  buildingIntegrity?:number;
+  /** Canonical anchor direction only; reciprocal link integrity is not duplicated. */
+  roadIntegrity?:Partial<Record<number,number>>;
   water?: WaterGeometry;
   dockEdge?: number;
   q: number;

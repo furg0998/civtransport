@@ -1028,6 +1028,8 @@ export class AppController {
       `;
     }
 
+    const damage=this.sim.knownDamage.filter(d=>d.pos.q===tile.q&&d.pos.r===tile.r||d.other?.q===tile.q&&d.other?.r===tile.r);
+    if(damage.length)statsHtml+=damage.map(d=>'<div class="stat-row"><span>'+ (d.type==='road'?'Road':'Building')+' integrity</span><strong>'+d.integrity+'%'+(d.playerOwned?'':' · city repair')+'</strong></div>').join('');
     if(tile.building==='station')statsHtml+=stationDetailsHtml(tile);
 
     if (tile.roadMask > 0) {
@@ -1074,6 +1076,7 @@ export class AppController {
     } else {
       bodyHtml = `
         <div class="context-actions">
+          ${damage.filter(d=>d.playerOwned).map(d=>'<button class="action-btn" data-repair-id="'+d.id+'"><span>Repair '+d.type+'</span><span class="action-cost">$'+Math.max(1,Math.ceil(d.cost*(100-d.integrity)/100))+'</span></button>').join('')}
           <button class="action-btn" data-ctx="build_road">
             <span>Build Road from here</span>
             <span class="action-cost">Tap or click adjacent</span>
@@ -1165,6 +1168,9 @@ export class AppController {
     });
     this.menuEl.querySelectorAll<HTMLElement>('[data-wharf-edge]').forEach(btn=>btn.addEventListener('click',()=>{
       const res=this.sim.buildWharf(this.selectedHex!,Number(btn.dataset.wharfEdge));this.showToast(res.ok?'Wharf built':res.reason??'Cannot build wharf');this.refreshUI();
+    }));
+    this.menuEl.querySelectorAll<HTMLElement>('[data-repair-id]').forEach(btn=>btn.addEventListener('click',()=>{
+      const res=this.sim.repairInfrastructure(btn.dataset.repairId!);this.showToast(res.ok?'Infrastructure repaired':res.reason??'Repair unavailable');this.refreshUI();
     }));
     this.menuEl.querySelector('[data-ctx="build_station"]')?.addEventListener('click', () => {
       const res = this.sim.buildStation(this.selectedHex!);

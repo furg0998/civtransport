@@ -15,7 +15,7 @@ export function recommendedTasks(sim:GameSimulation,limit=16):RecommendedTask[] 
   const cities=sim.knownCities;
   const sources = cargoRecord<Source[]>(()=>[]);
   for(const t of sim.state.tiles.values()){
-    if(!sim.isDiscovered(t))continue;
+    if(!sim.isDiscovered(t)||t.buildingIntegrity===0)continue;
     if(!['farm','lumber_camp','quarry','station','wharf','city_hall'].includes(t.building)&&!producedCargoKinds(t).length)continue;
     for(const cargo of CARGO_KINDS){
       // Ordinary mail must originate from a city hall. Wharf mail has a

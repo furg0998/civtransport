@@ -1,5 +1,5 @@
 import {describe,it,expect} from 'vitest';
-import {GameSimulation,CONFLICT_CONFIG,generateCamps,hexDistance,hexKey,expeditionRoutes} from '../src/index.js';
+import {GameSimulation,CONFLICT_CONFIG,directionBetween,generateCamps,hexDistance,hexKey,expeditionRoutes} from '../src/index.js';
 
 describe('09a optional camps',()=>{
   it('leaves peaceful worlds and legacy saves unchanged',()=>{
@@ -95,5 +95,23 @@ describe('09d autonomous infantry',()=>{
     expect(c.cityDeaths).toBeGreaterThanOrEqual(1);expect(c.cityDeaths).toBeLessThan(3);
     expect(c.infantry.length+c.cityDeaths).toBe(3);
     expect(c.alerts).toHaveLength(0);
+  });
+});
+
+describe('09e infrastructure damage',()=>{
+  it('a finite raid destroys reciprocal road links; paid repairs restore them without duplicated cash',()=>{
+    const sim=orderFixture('dirt',{mode:'conflict'}),s=sim.state,c=s.conflict!,city=s.cities[1];
+    c.camps.push({id:'camp-1',pos:WOOD,eligibleCityId:city.id,targetCityId:city.id,phase:'raid',foundedMonth:12,nextAction:100,known:{}});c.nextId=2;
+    c.infantry.push({id:'infantry-2',kind:'infantry',faction:'rebel',homeId:'camp-1',pos:WOOD,health:100,progress:0,entry:-1,path:[],nextPlan:0,status:'moving',known:{}});
+    s.discovered[hexKey(WOOD)]=true;s.discovered[hexKey(B)]=true;
+    for(let i=0;i<160;i++){s.elapsedSeconds+=.025;stepInfantry(s,.025);observeCamps(s);}
+    const d=Object.values(c.damage).find(d=>d.type==='road'&&d.integrity===0)!;
+    expect(d).toBeDefined();expect(d.playerOwned).toBe(true);
+    const a=sim.getTile(d.pos)!,b=sim.getTile(d.other!)!;
+    const dir=directionBetween(a,b);expect(a.roadMask&(1<<dir)).toBe(0);expect(b.roadMask&(1<<((dir+3)%6))).toBe(0);
+    c.infantry=[];d.seen=true;const money=s.playerMoney;
+    const result=sim.repairInfrastructure(d.id);expect(result.ok).toBe(true);
+    expect(s.playerMoney).toBe(money-result.cost!);expect(a.roadMask&(1<<dir)).not.toBe(0);expect(b.roadMask&(1<<((dir+3)%6))).not.toBe(0);
+    expect(sim.repairInfrastructure(d.id).ok).toBe(false);
   });
 });

@@ -1,4 +1,4 @@
-import { newConflict, validateConflict, observeCamps, stepScouts, stepTraining, stepInfantry, defenceNeed, receiveDefence, INFANTRY, generateCamps, campReserved, currentlyObserved, type GameMode } from './conflict.js';
+import { newConflict, validateConflict, observeCamps, stepScouts, stepTraining, stepInfantry, defenceNeed, receiveDefence, INFANTRY, repairDamage, damagedRoad, buildingIntegrity, stepCivicRepairs, generateCamps, campReserved, currentlyObserved, type GameMode } from './conflict.js';
 import {
   addEdge,
   directionBetween,
@@ -255,6 +255,17 @@ export class GameSimulation {
     if(!alert&&!d&&!ready)return undefined;
     return {alert,wood:d?.wood??0,stone:d?.stone??0,woodNeed:defenceNeed(this.state,city,'wood'),stoneNeed:defenceNeed(this.state,city,'stone'),training:d?.training.length??0,ready};
   }
+  public get knownDamage(){return Object.values(this.state.conflict?.damage??{}).filter(d=>d.seen&&this.isDiscovered(d.pos)&&(!d.other||this.isDiscovered(d.other))).map(d=>({...d}));}
+  public repairInfrastructure(id:string):ActionResult {
+    const d=this.state.conflict?.damage[id];
+    if(!d||!this.knownDamage.some(x=>x.id===id)||!d.playerOwned)return {ok:false,reason:'Repair not available'};
+    if(this.state.conflict!.infantry.some(u=>u.faction==='rebel'&&hexDistance(u.pos,d.pos)<=2))return {ok:false,reason:'Site unsafe'};
+    const cost=Math.max(1,Math.ceil(d.cost*(100-d.integrity)/100));
+    if(this.state.playerMoney<cost)return {ok:false,reason:'Insufficient funds',cost};
+    if(!repairDamage(this.state,d,100))return {ok:false,reason:'Repair failed'};
+    this.state.playerMoney-=cost;this.state.metrics.totalInfrastructureSpent+=cost;
+    this.waterRouter.invalidate();this.repathBlockedVehicles();return {ok:true,cost};
+  }
   public get knownCities(): City[] {
     return this.state.cities.filter(c => this.isDiscovered(c.center));
   }
@@ -387,6 +398,7 @@ export class GameSimulation {
   private checkRoadSegment(
     ta: HexTile, tb: HexTile, dir: number, requestedSurface?: BuildableRoadSurface
   ): ActionResult {
+    if(damagedRoad(this.state,ta,tb))return {ok:false,reason:'Repair this damaged road first'};
     if(campReserved(this.state,ta)||campReserved(this.state,tb))return {ok:false,reason:'Site unavailable'};
     if(ta.water?.kind==='river'&&tb.water?.kind==='river')return {ok:false,reason:'Cannot build along a water channel'};
     if((ta.building==='wharf'&&ta.dockEdge===dir)||(tb.building==='wharf'&&tb.dockEdge===oppositeDir(dir)))return {ok:false,reason:'Dock edge is reserved for water access'};
@@ -691,7 +703,7 @@ export class GameSimulation {
   public dockWater(coord:HexCoord):HexCoord|null {
     if(!this.isDiscovered(coord))return null;
     const t=this.getTile(coord);
-    if(t?.building!=='wharf'||t.dockEdge===undefined)return null;
+    if(t?.building!=='wharf'||t.dockEdge===undefined||buildingIntegrity(t)<=0)return null;
     const node=hexNeighbor(coord,t.dockEdge);
     return this.isDiscovered(node)&&navigableWater(this.getTile(node))?node:null;
   }
@@ -1033,6 +1045,7 @@ export class GameSimulation {
 
   private repathBlockedVehicles(): void {
     for (const v of this.state.vehicles) {
+      if(this.state.conflict&&!v.paused&&v.state==='blocked'&&v.bargeOrder){this.routeBarge(v,true);continue;}
       if (!v.paused && v.state === 'blocked' && v.order) {
         if (v.cargoAmount > 0) {
           this.routeVehicleTo(v, v.order.destination, 'to_destination', true);
@@ -1436,7 +1449,7 @@ export class GameSimulation {
   private tryLoadCargo(vehicle: Vehicle, origin: HexCoord, cargo: ResourceKind): number {
     const cap = Math.max(0,this.getCargoCapacity(vehicle.kind,cargo).units-vehicle.cargoAmount);
     const tile = this.getTile(origin);
-    if (!tile || cap<=0) return 0;
+    if (!tile || cap<=0||buildingIntegrity(tile)<=0) return 0;
     const lots:CargoLot[]=[];
     let taken = Math.max(0,Math.min(cap,Math.floor(tile.stockpile[cargo])));
     if(cargo==='mail'&&tile.building==='wharf'){
@@ -1458,7 +1471,7 @@ export class GameSimulation {
       for (const n of hexNeighbors(origin)) {
         if(taken>=cap) break;
         const nt=this.getTile(n);
-        if(!nt||(!['farm','lumber_camp','quarry'].includes(nt.building)&&
+        if(!nt||buildingIntegrity(nt)<=0||(!['farm','lumber_camp','quarry'].includes(nt.building)&&
           !(nt.building!=='station'&&nt.building!=='wharf'&&nt.building!=='city_hall'&&(nt.productionRate[cargo]??0)>0)))continue;
         const pull=Math.max(0,Math.min(cap-taken,Math.floor(nt.stockpile[cargo])));
         if(pull>0){
@@ -1485,6 +1498,7 @@ export class GameSimulation {
     const originTile = this.getTile(actualOrigin);
     const destTile = this.getTile(vehicle.order.destination);
 
+    if(buildingIntegrity(destTile)<=0)return false;
     let units = vehicle.cargoAmount;
     if (!destCity && destTile) {
       const freeSpace = Math.max(
@@ -1527,8 +1541,7 @@ export class GameSimulation {
 
     // Apply delivery to destination city, or stage cargo at a relay station (payout only on city delivery)
     if (destCity) {
-      const legacyPayout = Math.round(((units-emergencyUnits)*urgencyBonus+emergencyUnits*INFANTRY.urgency) * (cargoDef.basePayPerUnit + dist * cargoDef.distancePayPerUnitPerHex) *
-          SIM_CONFIG.DELIVERY_PAYOUT_SCALE * stationBonus);
+      const legacyPayout = Math.round(emergencyUnits?((units-emergencyUnits)*urgencyBonus+emergencyUnits*INFANTRY.urgency)*(cargoDef.basePayPerUnit+dist*cargoDef.distancePayPerUnitPerHex)*SIM_CONFIG.DELIVERY_PAYOUT_SCALE*stationBonus:units*(cargoDef.basePayPerUnit+dist*cargoDef.distancePayPerUnitPerHex)*SIM_CONFIG.DELIVERY_PAYOUT_SCALE*urgencyBonus*stationBonus);
       const settlement=acceptedLots.map(l=>{
         const usefulDistance=Math.max(1,hexDistance(l.source??actualOrigin,vehicle.order!.destination));
         // Legacy scalar stock has unknown age. Retain neutral time multiplier,
@@ -1613,7 +1626,7 @@ export class GameSimulation {
     this.state.monthIndex += 1;
     this.state.year = Math.floor(this.state.monthIndex / SIM_CONFIG.MONTHS_PER_YEAR) + 1;
     this.state.monthOfYear = (this.state.monthIndex % SIM_CONFIG.MONTHS_PER_YEAR) + 1;
-    if(this.state.conflict)generateCamps(this.state);
+    if(this.state.conflict){generateCamps(this.state);if(stepCivicRepairs(this.state)){this.waterRouter.invalidate();this.repathBlockedVehicles();}}
 
     // 1. Resource tile production
     const farmMult = this.hasCivTech('granaries') ? SIM_CONFIG.GRANARIES_FARM_MULT : 1.0;
@@ -1630,7 +1643,7 @@ export class GameSimulation {
         const rate = tile.productionRate[cargo];
         if (rate) tile.stockpile[cargo] = Math.min(
           SIM_CONFIG.MAX_TILE_STOCKPILE,
-          tile.stockpile[cargo] + rate * (productionMultipliers[cargo] ?? 1)
+          tile.stockpile[cargo] + rate * (productionMultipliers[cargo] ?? 1)*(buildingIntegrity(tile)/100)
         );
       }
     }

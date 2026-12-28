@@ -1,17 +1,17 @@
-import {hexDistance,hexKey,hexDisk,hexNeighbor,directionBetween,oppositeDir,type HexCoord} from './hex.js';
+import {hexDistance,hexKey,hexDisk,hexNeighbor,directionBetween,oppositeDir,addEdge,type HexCoord} from './hex.js';
 import {expeditionRoutes,expeditionRestTile,expeditionEdge,expeditionTurn} from './expeditions.js';
 import {SIM_CONFIG} from './config.js';
-import type {SimState,City,ResourceKind} from './types.js';
+import type {SimState,City,ResourceKind,HexTile} from './types.js';
 
 export type GameMode='peaceful'|'conflict';
 export const CONFLICT_CONFIG={
   graceMonths:12, cooldownMonths:12, minRange:6,maxRange:15,maxCost:25,
   spawnChance:.28,maxCamps:8,citiesPerCamp:2,vision:2,checksPerMonth:3,
-  observationSeconds:.25,scoutDelay:12,scoutDuration:96,scoutSpeed:1.6,scoutSight:2,scoutRange:17,musterSeconds:18,raidSeconds:90,retreatSeconds:30,raidSize:2,combatInterval:.5
+  observationSeconds:.25,scoutDelay:12,scoutDuration:96,scoutSpeed:1.6,scoutSight:2,scoutRange:17,musterSeconds:18,raidSeconds:90,retreatSeconds:30,raidSize:2,combatInterval:.5,damagePerWork:20,damageTargets:3,repairCityWork:25
 } as const;
 export interface RebelCamp {
   id:string; pos:HexCoord; eligibleCityId:string; foundedMonth:number;
-  phase:'dormant'|'scouting'|'reported'|'muster'|'raid'|'retreat'|'ended'; nextAction:number; targetCityId?:string; known?:Record<string,true>;
+  phase:'dormant'|'scouting'|'reported'|'muster'|'raid'|'retreat'|'ended'; nextAction:number; targetCityId?:string; known?:Record<string,true>; damaged?:string[];
 }
 export interface Scout {
   id:string;campId:string;pos:HexCoord;nextPos?:HexCoord;progress:number;entry:number;
@@ -24,15 +24,19 @@ export type DefenceCargo=keyof typeof INFANTRY.recipe;
 export interface TrainingJob {id:string;finishAt:number}
 export interface Infantry {id:string;kind:typeof INFANTRY.id;faction:'city'|'rebel';homeId:string;pos:HexCoord;health:number;nextPos?:HexCoord;progress:number;entry:number;path:HexCoord[];nextPlan:number;status:'garrison'|'moving'|'fighting'|'retreating'|'blocked';goal?:HexCoord;known:Record<string,true>}
 export interface DefenceStock {wood:number;stone:number;training:TrainingJob[];received:Record<DefenceCargo,number>;consumed:Record<DefenceCargo,number>}
+export interface DamageRecord {
+  id:string;type:'road'|'building';pos:HexCoord;other?:HexCoord;integrity:number;
+  playerOwned:boolean;seen:boolean;cost:number;
+}
 export interface CampSighting {id:string;pos:HexCoord;seenAt:number}
 export interface ConflictState {
   nextId:number;random:number;nextMonth:number;cityCursor:number;nextObservation:number;
-  camps:RebelCamp[];defence:Record<string,DefenceStock>;infantry:Infantry[];scouts:Scout[];alerts:CityAlert[];sightings:CampSighting[];cooldowns:Record<string,number>;
+  camps:RebelCamp[];damage:Record<string,DamageRecord>;damageCount:number;repairCount:number;defence:Record<string,DefenceStock>;infantry:Infantry[];scouts:Scout[];alerts:CityAlert[];sightings:CampSighting[];cooldowns:Record<string,number>;
   candidateChecks:number;pathSearches:number;nextCombat:number;cityDeaths:number;rebelDeaths:number;confirmedRaids:number;
 }
 export function newConflict(seed:number):ConflictState {
   return {nextId:1,random:(seed^0x89abcd01)>>>0,nextMonth:CONFLICT_CONFIG.graceMonths,
-    cityCursor:0,nextObservation:0,camps:[],defence:{},infantry:[],scouts:[],alerts:[],sightings:[],cooldowns:{},candidateChecks:0,pathSearches:0,nextCombat:0,cityDeaths:0,rebelDeaths:0,confirmedRaids:0};
+    cityCursor:0,nextObservation:0,camps:[],damage:{},damageCount:0,repairCount:0,defence:{},infantry:[],scouts:[],alerts:[],sightings:[],cooldowns:{},candidateChecks:0,pathSearches:0,nextCombat:0,cityDeaths:0,rebelDeaths:0,confirmedRaids:0};
 }
 function random(c:ConflictState):number {
   c.random=(Math.imul(c.random,1664525)+1013904223)>>>0;
@@ -51,6 +55,7 @@ export function currentlyObserved(s:SimState,pos:HexCoord):boolean {
 export function observeCamps(s:SimState):void {
   const c=s.conflict;if(!c||s.elapsedSeconds+1e-8<c.nextObservation)return;
   c.nextObservation=s.elapsedSeconds+CONFLICT_CONFIG.observationSeconds;
+  for(const damage of Object.values(c.damage))if(currentlyObserved(s,damage.pos)||(damage.other&&currentlyObserved(s,damage.other)))damage.seen=true;
   for(const camp of c.camps){
     if(!currentlyObserved(s,camp.pos))continue;
     const sight=c.sightings.find(x=>x.id===camp.id);
@@ -86,7 +91,7 @@ export function generateCamps(s:SimState):void {
 export function validateConflict(mode:unknown,c:ConflictState|undefined,keys:Set<string>,cities:Set<string>):boolean {
   if(mode!==undefined&&mode!=='peaceful'&&mode!=='conflict')return false;
   if(mode!=='conflict')return c===undefined;
-  if(!c||!Array.isArray(c.camps)||!Array.isArray(c.sightings)||!Array.isArray(c.scouts)||!Array.isArray(c.alerts)||!Array.isArray(c.infantry)||!c.defence||!c.cooldowns||
+  if(!c||!Array.isArray(c.camps)||!Array.isArray(c.sightings)||!Array.isArray(c.scouts)||!Array.isArray(c.alerts)||!Array.isArray(c.infantry)||!c.defence||!c.damage||!c.cooldowns||
     ![c.nextId,c.random,c.nextMonth,c.cityCursor,c.nextObservation,c.candidateChecks,c.pathSearches].every(n=>Number.isFinite(n)&&n>=0)||
     !Number.isSafeInteger(c.nextId)||c.nextId<1||c.camps.length>CONFLICT_CONFIG.maxCamps||
     !Object.values(c.cooldowns).every(n=>Number.isSafeInteger(n)&&n>=0))return false;
@@ -107,6 +112,9 @@ export function validateConflict(mode:unknown,c:ConflictState|undefined,keys:Set
     d.training.every(j=>typeof j.id==='string'&&Number.isFinite(j.finishAt)))||
     !c.infantry.every(u=>u&&u.kind===INFANTRY.id&&u.pos&&keys.has(hexKey(u.pos))&&u.health>0&&u.health<=INFANTRY.health&&u.progress>=0&&u.progress<=1&&(!u.nextPos||keys.has(hexKey(u.nextPos)))&&Array.isArray(u.path)&&u.known&&
       (u.faction==='city'?cities.has(u.homeId):ids.has(u.homeId))))return false;
+  if(!Object.values(c.damage).every(d=>d&&d.pos&&keys.has(hexKey(d.pos))&&
+    (d.type==='building'||d.type==='road'&&d.other&&keys.has(hexKey(d.other))&&hexDistance(d.pos,d.other)===1)&&
+    Number.isFinite(d.integrity)&&d.integrity>=0&&d.integrity<100&&Number.isFinite(d.cost)&&d.cost>0))return false;
   return c.sightings.every(x=>x&&x.pos&&keys.has(hexKey(x.pos))&&ids.has(x.id)&&Number.isFinite(x.seenAt)&&x.seenAt>=0);
 }
 
@@ -279,6 +287,7 @@ export function stepInfantry(s:SimState,dt:number):void {
       .sort((a,b)=>hexDistance(a.pos,u.pos)-hexDistance(b.pos,u.pos)||a.id.localeCompare(b.id));
     const scout=city?c.scouts.find(g=>hexDistance(u.pos,g.pos)<=C.vision&&hexDistance(city.center,g.pos)<=C.maxRange):undefined;
     if(!u.nextPos&&(enemies.some(v=>legalCombat(s,u.pos,v.pos))||scout&&legalCombat(s,u.pos,scout.pos))){u.status='fighting';continue;}
+    if(camp?.phase==='raid'&&!u.nextPos&&damageTarget(s,u,camp)){u.status='fighting';continue;}
     let goal:HexCoord|undefined;
     if(city){
       const near=enemies[0];
@@ -298,7 +307,7 @@ export function stepInfantry(s:SimState,dt:number):void {
     const enemy=troops.filter(v=>v.faction!==u.faction&&!v.nextPos&&legalCombat(s,u.pos,v.pos)).sort((a,b)=>a.health-b.health||a.id.localeCompare(b.id))[0];
     const scout=u.faction==='city'?c.scouts.find(g=>(!g.nextPos||g.progress<.5)&&legalCombat(s,u.pos,g.pos)):undefined;
     const target=enemy??scout;
-    if(!target)continue;
+    if(!target){if(u.faction==='rebel'&&c.camps.find(x=>x.id===u.homeId)?.phase==='raid')workDamage(s,u);continue;}
     u.status='fighting';
     const home=enemy?.faction==='city'?s.cities.find(x=>x.id===enemy.homeId):undefined;
     const hit=INFANTRY.attack*(home&&hexDistance(home.center,enemy!.pos)<=1?INFANTRY.cityDefence:1);
@@ -313,3 +322,80 @@ export function stepInfantry(s:SimState,dt:number):void {
   c.infantry=troops.filter(u=>u.health>0);
   for(const g of [...c.scouts])if(g.health<=0)clearScout(s,g,false);
 }
+
+const roadDamageId=(a:HexCoord,b:HexCoord)=>'road:'+ [hexKey(a),hexKey(b)].sort().join('|');
+const buildingDamageId=(p:HexCoord)=>'building:'+hexKey(p);
+function damageTarget(s:SimState,u:Infantry,camp:RebelCamp):DamageRecord|undefined {
+  const c=s.conflict!,C=CONFLICT_CONFIG;
+  const prior=camp.damaged??=[];
+  const candidates:DamageRecord[]=[];
+  // Physical tile or legal adjacent interaction, bounded seven tiles, roads before buildings.
+  for(const p of [u.pos,...hexDisk(u.pos,1)]){
+    const t=s.tiles.get(hexKey(p));if(!t||!legalCombat(s,u.pos,p))continue;
+    for(let d=0;d<6;d++){
+      const other=hexNeighbor(t,d),next=s.tiles.get(hexKey(other)),id=roadDamageId(t,other);
+      if(!next)continue;
+      const existing=c.damage[id];
+      if(existing&&existing.integrity===0)continue;
+      if(!existing&&(!(t.roadMask&(1<<d))||!(next.roadMask&(1<<oppositeDir(d)))))continue;
+      if(!prior.includes(id)&&prior.length>=C.damageTargets)continue;
+      const [a,b]=[coord(t),other].sort((a,b)=>hexKey(a).localeCompare(hexKey(b)));
+      const owner=t.roadOwner==='player'||next.roadOwner==='player';
+      candidates.push(existing??{id,type:'road',pos:a,other:b,integrity:100,playerOwned:owner,seen:false,cost:Math.max(1,Math.round(SIM_CONFIG.MIN_ROAD_SEGMENT_COST*.6))});
+    }
+    if(t.building!=='none'){
+      const id=buildingDamageId(t),existing=c.damage[id];
+      if((existing?.integrity??100)<=(t.building==='city_hall'?25:0)||!prior.includes(id)&&prior.length>=C.damageTargets)continue;
+      candidates.push(existing??{id,type:'building',pos:coord(t),integrity:100,
+        playerOwned:t.building==='station'||t.building==='wharf',
+        seen:false,cost:Math.round((t.building==='station'?SIM_CONFIG.STATION_BUILD_COST:t.building==='wharf'?SIM_CONFIG.WHARF_BUILD_COST:40)*.6)});
+    }
+  }
+  return candidates.sort((a,b)=>Number(a.type==='building')-Number(b.type==='building')||a.integrity-b.integrity||a.id.localeCompare(b.id))[0];
+}
+function workDamage(s:SimState,u:Infantry):void {
+  const c=s.conflict!,camp=c.camps.find(x=>x.id===u.homeId);if(!camp)return;
+  const d=damageTarget(s,u,camp);if(!d)return;
+  const t=s.tiles.get(hexKey(d.pos))!;
+  if(!camp.damaged!.includes(d.id))camp.damaged!.push(d.id);
+  if(!c.damage[d.id])c.damageCount++;
+  c.damage[d.id]=d;
+  const floor=d.type==='building'&&t.building==='city_hall'?25:0;
+  d.integrity=Math.max(floor,d.integrity-CONFLICT_CONFIG.damagePerWork);
+  d.seen=d.seen||currentlyObserved(s,d.pos);
+  if(d.type==='building'){t.buildingIntegrity=d.integrity;return;}
+  const b=s.tiles.get(hexKey(d.other!))!,dir=directionBetween(t,b);
+  // Canonical storage on the sorted anchor only. Zero removes the reciprocal edge.
+  (t.roadIntegrity??={})[dir]=d.integrity;
+  if(d.integrity===0){t.roadMask&=~(1<<dir);b.roadMask&=~(1<<oppositeDir(dir));}
+}
+export function buildingIntegrity(t:HexTile|undefined):number{return t?.buildingIntegrity??100;}
+export function repairDamage(s:SimState,d:DamageRecord,amount:number):boolean {
+  const c=s.conflict,t=s.tiles.get(hexKey(d.pos));
+  if(!c||!t||!c.damage[d.id]||amount<=0)return false;
+  d.integrity=Math.min(100,d.integrity+amount);
+  if(d.type==='building'){
+    if(d.integrity===100)delete t.buildingIntegrity;else t.buildingIntegrity=d.integrity;
+  }else{
+    const b=s.tiles.get(hexKey(d.other!)),dir=b?directionBetween(t,b):-1;
+    if(!b||dir<0)return false;
+    // Restore original reciprocal connection only; original surface/owner remain on tiles.
+    if(d.integrity>0){t.roadMask=addEdge(t.roadMask,dir);b.roadMask=addEdge(b.roadMask,oppositeDir(dir));}
+    if(d.integrity===100){delete t.roadIntegrity?.[dir];if(!Object.keys(t.roadIntegrity??{}).length)delete t.roadIntegrity;}
+    else (t.roadIntegrity??={})[dir]=d.integrity;
+  }
+  if(d.integrity===100){delete c.damage[d.id];c.repairCount++;}
+  return true;
+}
+export function stepCivicRepairs(s:SimState):boolean {
+  const c=s.conflict;if(!c)return false;
+  let changed=false;
+  for(const d of Object.values(c.damage)){
+    if(d.playerOwned||c.infantry.some(u=>u.faction==='rebel'&&hexDistance(u.pos,d.pos)<=2))continue;
+    const city=[...s.cities].sort((a,b)=>hexDistance(a.center,d.pos)-hexDistance(b.center,d.pos))[0];
+    const price=Math.max(1,d.cost/4);
+    if(city&&city.wealth>=price){city.wealth-=price;changed=repairDamage(s,d,CONFLICT_CONFIG.repairCityWork)||changed;}
+  }
+  return changed;
+}
+export function damagedRoad(s:SimState,a:HexCoord,b:HexCoord):boolean{return !!s.conflict?.damage[roadDamageId(a,b)];}
