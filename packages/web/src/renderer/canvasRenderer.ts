@@ -1,3 +1,4 @@
+import {drawConflictPerson} from './conflictArt.js';
 import {
   CITY_COLORS,
   cargoTransitStatus,
@@ -461,6 +462,12 @@ export class WorldCanvasRenderer {
       ctx.fillStyle='#ad7050';ctx.beginPath();ctx.moveTo(-11,-3);ctx.lineTo(-2,-16);ctx.lineTo(7,-3);ctx.fill();
       ctx.fillStyle='#714438';ctx.fillRect(-4,-9,5,6);
       ctx.fillStyle='#e1b060';ctx.fillRect(8,-5,3,3);ctx.restore();
+    }
+    for(const g of this.sim.knownScouts){
+      const a=this.sim.getKnownTile(g.pos),b=g.nextPos?this.sim.getKnownTile(g.nextPos):a;if(!a||!b)continue;
+      const p=hexToWorld(a.q,a.r,a.elevation),q=hexToWorld(b.q,b.r,b.elevation);
+      const pos={x:p.x+(q.x-p.x)*g.progress,y:p.y+(q.y-p.y)*g.progress};
+      drawConflictPerson(ctx,g,pos,'scout',this.transportArt);
     }
     this.expeditionPositions.clear();
     for(const g of this.sim.knownExpeditions){

@@ -988,6 +988,7 @@ export class AppController {
         : 'Planning next build';
       statsHtml = `
         <div class="tile-stats">
+          ${this.sim.cityWarning(city.id)?'<div class="stat-row"><span>Defence</span><strong>Rebel scout reported</strong></div>':''}
           <div class="stat-row"><span>Population</span><strong>${Math.round(city.population)} / ${city.housingCapacity}</strong></div>
           ${this.sim.knownExpeditions.filter(g=>g.homeId===city.id).map(g=>`<div class="stat-row"><span>${g.kind==='adventurer'?'Adventurers':'Settlers'}</span><strong>${g.people} · ${g.status}</strong></div>`).join('')}
           <div class="stat-row"><span>Food Balance</span><strong>${city.foodLastSurplus >= 0 ? '+' : ''}${city.foodLastSurplus.toFixed(1)}/mo</strong></div>

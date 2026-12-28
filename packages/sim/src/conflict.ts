@@ -1,5 +1,5 @@
-import {hexDistance,hexKey,type HexCoord} from './hex.js';
-import {expeditionRoutes,expeditionRestTile} from './expeditions.js';
+import {hexDistance,hexKey,hexDisk,hexNeighbor,directionBetween,oppositeDir,type HexCoord} from './hex.js';
+import {expeditionRoutes,expeditionRestTile,expeditionEdge,expeditionTurn} from './expeditions.js';
 import {SIM_CONFIG} from './config.js';
 import type {SimState} from './types.js';
 
@@ -7,21 +7,27 @@ export type GameMode='peaceful'|'conflict';
 export const CONFLICT_CONFIG={
   graceMonths:12, cooldownMonths:12, minRange:6,maxRange:15,maxCost:25,
   spawnChance:.28,maxCamps:8,citiesPerCamp:2,vision:2,checksPerMonth:3,
-  observationSeconds:.25
+  observationSeconds:.25,scoutDelay:12,scoutDuration:96,scoutSpeed:1.6,scoutSight:2,scoutRange:17
 } as const;
 export interface RebelCamp {
   id:string; pos:HexCoord; eligibleCityId:string; foundedMonth:number;
-  phase:'dormant'; nextAction:number;
+  phase:'dormant'|'scouting'|'reported'; nextAction:number; targetCityId?:string;
 }
+export interface Scout {
+  id:string;campId:string;pos:HexCoord;nextPos?:HexCoord;progress:number;entry:number;
+  path:HexCoord[];known:Record<string,true>;visited:Record<string,true>;deadline:number;
+  returning:boolean;targetCityId?:string;health:number;
+}
+export interface CityAlert {id:string;cityId:string;campId:string;observed:HexCoord;reported:boolean;at:number}
 export interface CampSighting {id:string;pos:HexCoord;seenAt:number}
 export interface ConflictState {
   nextId:number;random:number;nextMonth:number;cityCursor:number;nextObservation:number;
-  camps:RebelCamp[];sightings:CampSighting[];cooldowns:Record<string,number>;
+  camps:RebelCamp[];scouts:Scout[];alerts:CityAlert[];sightings:CampSighting[];cooldowns:Record<string,number>;
   candidateChecks:number;pathSearches:number;
 }
 export function newConflict(seed:number):ConflictState {
   return {nextId:1,random:(seed^0x89abcd01)>>>0,nextMonth:CONFLICT_CONFIG.graceMonths,
-    cityCursor:0,nextObservation:0,camps:[],sightings:[],cooldowns:{},candidateChecks:0,pathSearches:0};
+    cityCursor:0,nextObservation:0,camps:[],scouts:[],alerts:[],sightings:[],cooldowns:{},candidateChecks:0,pathSearches:0};
 }
 function random(c:ConflictState):number {
   c.random=(Math.imul(c.random,1664525)+1013904223)>>>0;
@@ -67,14 +73,14 @@ export function generateCamps(s:SimState):void {
     }
     if(candidates.length){
       const pos=candidates[Math.floor(random(c)*candidates.length)];
-      c.camps.push({id:'camp-'+c.nextId++,pos,eligibleCityId:city.id,foundedMonth:s.monthIndex,phase:'dormant',nextAction:s.elapsedSeconds});
+      c.camps.push({id:'camp-'+c.nextId++,pos,eligibleCityId:city.id,foundedMonth:s.monthIndex,phase:'dormant',nextAction:s.elapsedSeconds+C.scoutDelay});
     }
   }
 }
 export function validateConflict(mode:unknown,c:ConflictState|undefined,keys:Set<string>,cities:Set<string>):boolean {
   if(mode!==undefined&&mode!=='peaceful'&&mode!=='conflict')return false;
   if(mode!=='conflict')return c===undefined;
-  if(!c||!Array.isArray(c.camps)||!Array.isArray(c.sightings)||!c.cooldowns||
+  if(!c||!Array.isArray(c.camps)||!Array.isArray(c.sightings)||!Array.isArray(c.scouts)||!Array.isArray(c.alerts)||!c.cooldowns||
     ![c.nextId,c.random,c.nextMonth,c.cityCursor,c.nextObservation,c.candidateChecks,c.pathSearches].every(n=>Number.isFinite(n)&&n>=0)||
     !Number.isSafeInteger(c.nextId)||c.nextId<1||c.camps.length>CONFLICT_CONFIG.maxCamps||
     !Object.values(c.cooldowns).every(n=>Number.isSafeInteger(n)&&n>=0))return false;
@@ -82,8 +88,81 @@ export function validateConflict(mode:unknown,c:ConflictState|undefined,keys:Set
   for(const x of c.camps){
     if(!x||!x.pos||!keys.has(hexKey(x.pos))||!/^camp-\d+$/.test(x.id)||Number(x.id.slice(5))>=c.nextId||
       ids.has(x.id)||sites.has(hexKey(x.pos))||targets.has(x.eligibleCityId)||!cities.has(x.eligibleCityId)||
-      x.phase!=='dormant'||![x.foundedMonth,x.nextAction].every(n=>Number.isFinite(n)&&n>=0))return false;
+      !['dormant','scouting','reported'].includes(x.phase)||![x.foundedMonth,x.nextAction].every(n=>Number.isFinite(n)&&n>=0))return false;
     ids.add(x.id);sites.add(hexKey(x.pos));targets.add(x.eligibleCityId);
   }
+  if(!c.scouts.every(g=>g&&ids.has(g.campId)&&g.pos&&keys.has(hexKey(g.pos))&&
+    (!g.nextPos||keys.has(hexKey(g.nextPos)))&&g.progress>=0&&g.progress<=1&&Number.isFinite(g.deadline)&&
+    Array.isArray(g.path)&&g.path.every(p=>keys.has(hexKey(p)))&&g.known&&g.visited&&g.health>0&&
+    (!g.targetCityId||cities.has(g.targetCityId)))||new Set(c.scouts.map(g=>g.campId)).size!==c.scouts.length||
+    !c.alerts.every(a=>a&&cities.has(a.cityId)&&ids.has(a.campId)&&a.observed&&keys.has(hexKey(a.observed))))return false;
   return c.sightings.every(x=>x&&x.pos&&keys.has(hexKey(x.pos))&&ids.has(x.id)&&Number.isFinite(x.seenAt)&&x.seenAt>=0);
+}
+
+const coord=(p:HexCoord):HexCoord=>({q:p.q,r:p.r});
+function scoutSurvey(s:SimState,g:Scout):void {
+  for(const p of hexDisk(g.pos,1))if(s.tiles.has(hexKey(p)))g.known[hexKey(p)]=true;
+  g.visited[hexKey(g.pos)]=true;
+}
+function clearScout(s:SimState,g:Scout,success:boolean):void {
+  const c=s.conflict!,camp=c.camps.find(x=>x.id===g.campId);
+  c.scouts=c.scouts.filter(x=>x.id!==g.id);
+  if(camp){camp.phase=success?'reported':'dormant';camp.targetCityId=success?g.targetCityId:undefined;camp.nextAction=s.elapsedSeconds+CONFLICT_CONFIG.scoutDelay;}
+  c.alerts=c.alerts.filter(a=>a.campId!==g.campId||success);
+  if(success)for(const a of c.alerts)if(a.campId===g.campId)a.reported=true;
+}
+export function stepScouts(s:SimState,dt:number):void {
+  const c=s.conflict;if(!c)return;const C=CONFLICT_CONFIG;
+  for(const camp of c.camps)if(camp.phase==='dormant'&&s.elapsedSeconds>=camp.nextAction){
+    camp.phase='scouting';
+    const g:Scout={id:'scout-'+c.nextId++,campId:camp.id,pos:coord(camp.pos),progress:0,entry:-1,path:[],known:{},visited:{},deadline:s.elapsedSeconds+C.scoutDuration,returning:false,health:60};
+    scoutSurvey(s,g);c.scouts.push(g);
+  }
+  for(const g of [...c.scouts]){
+    const camp=c.camps.find(x=>x.id===g.campId);
+    if(!camp||g.health<=0||s.elapsedSeconds>=g.deadline){clearScout(s,g,false);continue;}
+    const known=(p:HexCoord)=>!!g.known[hexKey(p)]&&hexDistance(p,camp.pos)<=C.scoutRange;
+    if(g.nextPos){
+      const cost=expeditionEdge(s.tiles,g.pos,g.nextPos,known);
+      if(!Number.isFinite(cost)){clearScout(s,g,false);continue;}
+      g.progress=Math.min(1,g.progress+dt*C.scoutSpeed/cost);
+      if(g.progress<1)continue;
+      g.entry=oppositeDir(directionBetween(g.pos,g.nextPos));g.pos=g.nextPos;g.nextPos=undefined;g.progress=0;scoutSurvey(s,g);
+    }
+    if(!g.returning){
+      // Detection uses immediate legal pedestrian observation, never eligibleCityId.
+      const city=s.cities.find(x=>hexDistance(x.center,g.pos)<=C.scoutSight&&
+        (hexDistance(x.center,g.pos)===0||hexDistance(x.center,g.pos)===1&&Number.isFinite(expeditionEdge(s.tiles,g.pos,x.center,()=>true))));
+      if(city){
+        g.returning=true;g.targetCityId=city.id;g.path=[];
+        if(!c.alerts.some(a=>a.campId===camp.id))c.alerts.push({id:'alert-'+c.nextId++,cityId:city.id,campId:camp.id,observed:coord(g.pos),at:s.elapsedSeconds,reported:false});
+      }else if(s.elapsedSeconds>=g.deadline-C.scoutDuration*.45){g.returning=true;g.path=[];}
+    }
+    if(g.returning&&hexKey(g.pos)===hexKey(camp.pos)){
+      clearScout(s,g,!!g.targetCityId&&s.cities.some(x=>x.id===g.targetCityId));continue;
+    }
+    if(!g.path.length){
+      c.pathSearches++;
+      const routes=expeditionRoutes(s.tiles,g.pos,known,g.entry);
+      if(g.returning)g.path=routes.get(hexKey(camp.pos))?.path.slice(1)??[];
+      else{
+        // An observed, unvisited frontier. Deterministic seeded tie break, no hidden city position.
+        let best=-Infinity;
+        for(const [key,route] of routes){
+          if(g.visited[key]||route.path.length<2)continue;
+          const endpoint=route.path.at(-1)!;
+          if(!expeditionRestTile(s.tiles.get(key)!))continue;
+          const unknown=Array.from({length:6},(_,d)=>hexNeighbor(endpoint,d)).filter(p=>!g.known[hexKey(p)]).length;
+          const score=unknown*2+hexDistance(endpoint,camp.pos)*.20-route.cost*.6+random(c)*.7;
+          if(score>best){best=score;g.path=route.path.slice(1);}
+        }
+        if(!g.path.length){g.returning=true;continue;}
+      }
+    }
+    const next=g.path.shift();
+    if(!next){clearScout(s,g,false);continue;}
+    const tile=s.tiles.get(hexKey(g.pos)),dir=directionBetween(g.pos,next);
+    if(!tile||dir<0||!expeditionTurn(tile,g.entry,dir)||!Number.isFinite(expeditionEdge(s.tiles,g.pos,next,known))){clearScout(s,g,false);continue;}
+    g.nextPos=next;
+  }
 }

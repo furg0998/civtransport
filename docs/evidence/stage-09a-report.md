@@ -6,5 +6,5 @@ Implemented peaceful default/migrated absent mode, persisted experimental confli
 - PASS: focused tests (2): 120 months equal peacefully against default path, initial mode map equality, grace, reachable camp, hidden marker query and JSON round-trip, invalid ID.
 - PASS: regression suite 69 tests.
 - PASS: baseline before edits 245 tests and build/typecheck.
-- Full verify rerun after correcting missing UI coordinate helper; see subsequent integration evidence.
+- PASS: full verify 247 tests (162 sim, 85 web), typecheck and build after correcting coordinate helper.
 - NOT TESTED: independent pre-09 golden output, all size/seed/candidate rejection traces, malicious save edge cases, actual browser/touch/renderer/performance. Provisional balance, experimental label retained.

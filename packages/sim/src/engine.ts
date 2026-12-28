@@ -1,4 +1,4 @@
-import { newConflict, validateConflict, observeCamps, generateCamps, campReserved, currentlyObserved, type GameMode } from './conflict.js';
+import { newConflict, validateConflict, observeCamps, stepScouts, generateCamps, campReserved, currentlyObserved, type GameMode } from './conflict.js';
 import {
   addEdge,
   directionBetween,
@@ -246,6 +246,8 @@ export class GameSimulation {
 
   public get mode():GameMode {return this.state.mode??'peaceful';}
   public get knownCamps(){return (this.state.conflict?.sightings??[]).filter(c=>this.isDiscovered(c.pos)).map(c=>({...c,visible:currentlyObserved(this.state,c.pos)}));}
+  public get knownScouts(){return (this.state.conflict?.scouts??[]).filter(g=>currentlyObserved(this.state,g.pos)&&(!g.nextPos||currentlyObserved(this.state,g.nextPos))).map(g=>({id:g.id,pos:g.pos,nextPos:g.nextPos,progress:g.progress,entry:g.entry,health:g.health,returning:g.returning}));}
+  public cityWarning(cityId:string){return this.knownCities.some(c=>c.id===cityId)&&(this.state.conflict?.alerts.some(a=>a.cityId===cityId)??false);}
   public get knownCities(): City[] {
     return this.state.cities.filter(c => this.isDiscovered(c.center));
   }
@@ -1000,7 +1002,7 @@ export class GameSimulation {
       // Step vehicles on a fixed timestep so throughput is identical across playback speeds
       this.stepVehicles(FIXED_STEP);
       this.stepExpeditions(FIXED_STEP);
-      if(this.state.conflict)observeCamps(this.state);
+      if(this.state.conflict){stepScouts(this.state,FIXED_STEP);observeCamps(this.state);}
 
       // Step economic months on fixed interval
       this.monthAccumulator += FIXED_STEP;

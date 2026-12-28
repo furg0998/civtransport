@@ -1,0 +1,4 @@
+# 09b — scout and warning
+Implemented a fixed-step physical scout with private surveyed tiles, observed-frontier search (bounded by radius 17 and 96 simulated seconds), return path, 12-second retry, physical adjacent legal detection and warning before confirmation. One scout per camp, no target-coordinate routing and no shared discovery from hostile motion. Original runner frames rendered at 1.25x with triangular scout marker. City warning does not contain camp coordinates.
+- PASS: focused 3 tests, including outbound dispatch/controlled return-leg observation, save split equality, warning/report exactly once, no player discovery change. Typecheck pass.
+- NOT TESTED: natural repeated scout discovery rate, capture and visual picking, scout failure/expiry fixture, full browser/mobile, all seeds, performance. Full regression/integration verify follows on shared branch; no owner acceptance yet.
