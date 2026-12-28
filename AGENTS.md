@@ -16,6 +16,12 @@
 - Existing food resilience, destination-bound mail provenance, station/wharf capacity, shared mixed-cargo hold, final-delivery cash and distance-weighted carrier credits are intentional. Preserve them; ask before introducing new economy rules.
 - Ensure every generic view uses the catalogue. Distinct behavioural exceptions should be explicit and tested. Do not change cargo IDs in saves without a migration.
 
+## Adding conflict or military units (planned)
+ 
+- Before implementing any conflict milestone, read [the owner-directed optional conflict design](outlines/09_rebel_conflict_and_civic_defence.md) and the single authorised 09 prompt in the [tracker](docs/prompts/TRACKER.md). The player is a transport operator, never a military commander. Peaceful mode must be inert and preserve existing gameplay.
+- Only one initial combat type (infantry), plus a non-combat scout role. Use the original Piskel runner transporter art as the basis for the first military sprites; see the existing expedition art implementation. Do not replace the original runner/expedition assets.
+- Prompt 09g must add and link `docs/adding-military-units.md` with the actual registry, simulation, art pipeline, save and test entry points. Future units/advanced conflict mechanics require owner approval; do not treat this planned guidance as an implemented API.
+
 ## Verify and report
 
 1. From the repository root use Node 22+ and `npm ci`.

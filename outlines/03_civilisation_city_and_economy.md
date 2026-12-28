@@ -139,3 +139,7 @@ See [Transport endurance, cargo timing and profitability](05_transport_endurance
 ## 10. Freshwater, discovery and founding extension (2026-12-26)
 
 The [owner-directed waterways/exploration design](06_waterways_and_exploration.md) makes freshwater within two hexes a hard early-era city-centre requirement, rather than merely a location score. Independent cities send adventurer groups of five temporary residents and settlers of ten who become the new population on physical founding; no player-directed city growth or population creation from nothing. The 08a–08d prompts introduce persistent fog-of-war, endurance-limited expeditions, settlement lifecycle and validation. No gameplay implementation implied by this update.
+
+## 11. Optional defence and recovery extension (2026-12-28)
+
+See [optional rebel conflict and civic defence](09_rebel_conflict_and_civic_defence.md) for new-game Peaceful/Conflict selection, warning before scout report, city-owned recruitment and separate finite supply requirements, cargo/material and population reconciliation, independent combat/counterattacks and infrastructure repairs. The player only transports goods and repairs its own infrastructure, not commands units. 09 uses the existing cargo set and final-delivery ledger; it must preserve food/resilience, autonomous city development and construction, and avoid double allocating materials. No runtime changes yet.
