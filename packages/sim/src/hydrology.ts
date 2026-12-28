@@ -1,12 +1,14 @@
-import { directionBetween, hexDistance, hexKey, hexNeighbor, oppositeDir, type HexCoord } from './hex.js';
+import { directionBetween, hexDisk, hexDistance, hexKey, hexNeighbor, oppositeDir, type HexCoord } from './hex.js';
 import type { HexTile } from './types.js';
 
 export const isOpenWater = (tile: HexTile) => !!tile.water && ['lake','sea'].includes(tile.water.kind);
 export const isRiverChannel = (tile: HexTile) => tile.water?.kind === 'river';
 export const navigableWater = (tile?: HexTile): boolean => tile?.water?.kind === 'river' || tile?.water?.kind === 'lake';
 export function nearFreshwater(tiles: Map<string,HexTile>, coord: HexCoord, distance=2): boolean {
-  for(const tile of tiles.values()) if(tile.water?.freshwater &&
-    tile.water.kind!=='shore' && hexDistance(coord,tile)<=distance) return true;
+  for(const c of hexDisk(coord,distance)){
+    const tile=tiles.get(hexKey(c));
+    if(tile?.water?.freshwater&&tile.water.kind!=='shore')return true;
+  }
   return false;
 }
 

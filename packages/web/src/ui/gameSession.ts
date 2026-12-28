@@ -1,5 +1,6 @@
 import {GameSimulation, MAP_SIZES, mapTileCount} from '@civtransport/sim';
 import {AppController} from './appController.js';
+import {FullMapPreview} from './fullMapPreview.js';
 import {BrowserGameStore, createSavedGame, parseGameSeed, randomGameSeed, restoreSavedGame, savedGameMetadata, type SavedView} from './gameSave.js';
 
 const artwork=new URL('../../../../docs/evidence/stage-08-feedback/new-settlement.jpg',import.meta.url).href;
@@ -21,6 +22,7 @@ export class GameSession {
   private controller:AppController|null=null;
   private sim:GameSimulation|null=null;
   private dialog:HTMLDialogElement|null=null;
+  private mapPreview:FullMapPreview|null=null;
   private generation=0;
   private busy=false;
   constructor(private readonly root:HTMLElement,private readonly store:Storage=new BrowserGameStore(),private readonly coastal=false){
@@ -31,7 +33,7 @@ export class GameSession {
   }
 
   private launch(sim:GameSimulation,view?:SavedView):void {
-    this.generation++;this.dialog?.remove();this.dialog=null;
+    this.generation++;this.mapPreview?.dispose();this.mapPreview=null;this.dialog?.remove();this.dialog=null;
     this.controller?.dispose();this.sim=sim;
     this.controller=new AppController(this.root,sim,()=>this.openGameMenu(),view);
     this.busy=false;
@@ -39,7 +41,7 @@ export class GameSession {
 
   private showTitle():void {
     this.generation++;const generation=this.generation;
-    this.dialog?.remove();this.dialog=null;
+    this.mapPreview?.dispose();this.mapPreview=null;this.dialog?.remove();this.dialog=null;
     this.controller?.dispose();this.controller=null;this.sim=null;this.busy=false;
     this.root.removeAttribute('data-map-mode');
     this.root.innerHTML=`
@@ -95,7 +97,7 @@ export class GameSession {
       // Yield a frame so the status is visible before large-map generation.
       requestAnimationFrame(()=>setTimeout(()=>{
         if(generation!==this.generation)return;
-        try{this.launch(new GameSimulation(n,radius,{coastal:this.coastal}));}
+        try{this.launch(new GameSimulation(n,radius,{coastal:this.coastal,geography:'regional-v2'}));}
         catch(err){status.textContent=errorMessage(err);setBusy(false);}
       },0));
     });
@@ -126,6 +128,7 @@ export class GameSession {
       <p class="session-world">Seed ${sim.state.seed} · ${sim.state.tiles.size.toLocaleString('en-AU')} hexes</p>
       <div class="session-actions">
         <button class="start-button primary" data-session="resume">Resume game</button>
+        <button class="start-button secondary" data-session="full-map">View full map (testing)</button>
         <button class="start-button secondary" data-session="save">Save game</button>
         <button class="start-button secondary" data-session="save-title">Save and return to title</button>
         <button class="start-button secondary" data-session="load" disabled>Load saved game</button>
@@ -152,6 +155,7 @@ export class GameSession {
       if(this.busy)return;
       const action=btn.dataset.session;
       if(action==='resume'){close();return;}
+      if(action==='full-map'){this.openFullMapPreview(dialog);return;}
       if(action==='title'){
         if(window.confirm('Return to title? Changes since the last save will be lost.'))this.showTitle();return;
       }
@@ -176,4 +180,36 @@ export class GameSession {
       info.textContent=label??(value?'Save is incompatible with this version.':'No saved game yet.');
     }).catch(err=>{if(this.dialog===dialog&&!this.busy){info.textContent='Local saves unavailable';status.textContent=errorMessage(err);}});
   }
+
+  private openFullMapPreview(previous:HTMLDialogElement):void {
+    const sim=this.sim;if(!sim||this.dialog!==previous||this.busy)return;
+    // Replace, rather than stack modal dialogs. tick() stays paused as long
+    // as the session has either dialog. Normal fog/knowledge is untouched.
+    const dialog=document.createElement('dialog');
+    dialog.className='game-session-dialog full-map-dialog';
+    dialog.setAttribute('aria-labelledby','preview-title');
+    dialog.innerHTML=`
+      <header class="session-header"><h2 id="preview-title">Full map preview</h2><button class="start-button secondary session-close" data-preview-back aria-label="Back to game menu">Back</button></header>
+      <div class="preview-toolbar"><p class="session-world">Seed ${sim.state.seed} · ${sim.state.tiles.size.toLocaleString('en-AU')} hexes · Read-only testing view</p>
+        <div class="preview-controls" role="group" aria-label="Preview map controls">
+          <button class="start-button secondary" data-preview-out aria-label="Zoom out">−</button><button class="start-button secondary" data-preview-in aria-label="Zoom in">+</button><button class="start-button secondary" data-preview-fit>Fit map</button>
+        </div>
+      </div>
+      <div class="preview-canvas-wrap"><canvas data-map-preview tabindex="0" aria-label="Full generated terrain map. Drag or pinch to navigate; select a hex to inspect it."></canvas></div>
+      <p class="preview-detail" data-preview-detail role="status">Select a tile to see terrain and production.</p>
+      <div class="preview-legend" data-preview-legend aria-label="Map legend"></div>
+    `;
+    previous.close();previous.remove();
+    this.dialog=dialog;this.root.append(dialog);dialog.showModal();
+    const back=()=>{
+      if(this.dialog!==dialog)return;
+      this.mapPreview?.dispose();this.mapPreview=null;dialog.close();dialog.remove();this.dialog=null;
+      this.openGameMenu();
+    };
+    dialog.querySelector('[data-preview-back]')?.addEventListener('click',back);
+    dialog.addEventListener('cancel',e=>{e.preventDefault();back();});
+    try {this.mapPreview=new FullMapPreview(dialog,sim.state.tiles,sim.state.radius);}
+    catch(err){dialog.querySelector('[data-preview-detail]')!.textContent=errorMessage(err);}
+  }
+
 }

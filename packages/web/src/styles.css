@@ -1010,3 +1010,21 @@ body,
   .fleet-filters label {flex-basis:42%;}
   .tasks-list {grid-template-columns:1fr;}
 }
+
+/* Testing-only full-map cartography; separate from the gameplay canvas. */
+.game-session-dialog.full-map-dialog[open] {
+  display:flex;flex-direction:column;gap:8px;width:min(96vw,1240px);height:min(92dvh,900px);
+  max-height:92dvh;padding:clamp(12px,2vw,22px);overflow:auto;
+}
+.preview-toolbar {display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.preview-toolbar .session-world {margin:0;font-size:12px;flex:1;min-width:140px}
+.preview-controls {display:flex;gap:6px}
+.preview-controls .start-button {min-height:36px;min-width:42px;padding:5px 10px}
+.preview-canvas-wrap {flex:1 1 0;min-height:120px;position:relative;border:1px solid #50616a;border-radius:8px;overflow:hidden;background:#14242c}
+.preview-canvas-wrap canvas {display:block;position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
+.preview-canvas-wrap canvas:active {cursor:grabbing}
+.preview-detail {font-size:12px;color:var(--text-main);margin:0;min-height:2.7em;line-height:1.35;overflow-wrap:anywhere}
+.preview-legend {display:flex;flex-wrap:wrap;gap:5px 12px;color:var(--text-muted);font-size:11px;line-height:1.3}
+.preview-legend>span {display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
+.preview-swatch {width:12px;height:12px;border:1px solid #a5b2aa99;border-radius:2px;flex:none}
+.preview-swatch.dot {border-radius:50%}
