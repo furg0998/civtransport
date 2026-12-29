@@ -1,0 +1,44 @@
+{
+  "environment": "headless Chromium / Linux container 1440x900 DPR1; controlled fixture, CPU contention possible",
+  "setup": {
+    "radius": 90,
+    "tiles": 24571,
+    "months": 24,
+    "fleet": 12,
+    "orders": 12,
+    "cities": 1,
+    "deliveries": 49,
+    "discovered": 1951
+  },
+  "matchedNoSave": {
+    "fps": 21.17893014588929,
+    "frames": 233,
+    "durationMs": 11001.499999999953,
+    "p95Ms": 66.70000000000073,
+    "maxMs": 166.6999999999989
+  },
+  "matchedManualSave": {
+    "fps": 18.950674102550458,
+    "frames": 210,
+    "durationMs": 11081.39999999986,
+    "p95Ms": 100,
+    "maxMs": 300,
+    "snapshotMs": 86.6999999997206,
+    "thumbnailAndTransactionMs": 634.6999999997206,
+    "totalSaveMs": 722.7999999998137
+  },
+  "payload": {
+    "thumbnailMs": 37.39999999990687,
+    "thumbnailBytes": 8442,
+    "encodeMs": 284.60000000009313,
+    "portablePayloadBytes": 7575413,
+    "revision": 3,
+    "backupCount": 2
+  },
+  "nativeAutosave": {
+    "revision": 4,
+    "backups": 3,
+    "status": "Game saved in this browser."
+  },
+  "pageErrors": []
+}

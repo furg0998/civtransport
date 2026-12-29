@@ -1,0 +1,52 @@
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> @civtransport/web@0.1.0 test
+> vitest run
+
+
+ RUN  v3.2.7 /workspace/scratch/a7441b7b6481/civtransport/packages/web
+
+ ✓ tests/vehicleDetails.test.ts (5 tests) 50ms
+ ✓ tests/roadPlanner.test.ts (8 tests) 205ms
+ ✓ tests/operations.test.ts (13 tests) 294ms
+ ✓ tests/vehiclePose.test.ts (7 tests) 424ms
+ ✓ tests/roadGeometry.test.ts (8 tests) 555ms
+ ✓ tests/waterwayArt.test.ts (2 tests) 80ms
+ ✓ tests/namedGameStore.test.ts (9 tests) 1052ms
+ ✓ tests/mapGestures.test.ts (7 tests) 6ms
+ ✓ tests/tileSystem.test.ts (8 tests) 1160ms
+   ✓ native 00b tile catalog resolver > renders every plains mask, all 3 variants and all 3 grades; grade upgrades keep the base  357ms
+   ✓ native 00b tile catalog resolver > supports every forest, hills and marsh variant, mask and applicable road grade  396ms
+ ✓ tests/buildingArt.test.ts (3 tests) 18ms
+ ✓ tests/transportArt.test.ts (5 tests) 83ms
+ ✓ tests/wharfManagement.test.ts (3 tests) 114ms
+ ✓ tests/saveScheduler.test.ts (3 tests) 10ms
+ ✓ tests/expeditionArt.test.ts (3 tests) 17ms
+ ✓ tests/gameSave.test.ts (3 tests) 634ms
+   ✓ browser local save slot > restores snapshot and camera/settings and supplies title-screen metadata  392ms
+ ✓ tests/deliveryPopups.test.ts (3 tests) 17ms
+ ✓ tests/storageHealth.test.ts (3 tests) 37ms
+ ✓ tests/technologyTree.test.ts (3 tests) 139ms
+ ✓ tests/discovery.test.ts (2 tests) 59ms
+ ✓ tests/saveThumbnail.test.ts (2 tests) 119ms
+ ✓ tests/conflictArt.test.ts (1 test) 18ms
+ ✓ tests/terrainCache.test.ts (2 tests) 309ms
+ ✓ tests/largeFog.test.ts (2 tests) 95ms
+ ✓ tests/economicsDialog.test.ts (2 tests) 137ms
+ ✓ tests/portableSave.test.ts (6 tests) 2271ms
+   ✓ portable saves > exports and imports pre10 plain and gzip; deterministic continuation  727ms
+   ✓ portable saves > exports and imports section10 plain and gzip; deterministic continuation  1201ms
+ ✓ tests/fullMapPreview.test.ts (4 tests) 4083ms
+   ✓ read-only full-map inspector > fits every generated hex in a desktop and portrait viewport, including Huge  2690ms
+   ✓ read-only full-map inspector > uses viewport-local drawing when zoomed instead of drawing all Huge tiles  803ms
+   ✓ read-only full-map inspector > uses actual water, dry shores and cargo catalogue markers on all three generators  396ms
+ ✓ tests/saveCodec.test.ts (5 tests) 5108ms
+   ✓ Section 11.01 versioned codec > reads actual pre-10 v1, preserves map, fog, old unlocks, accounting and source data  571ms
+   ✓ Section 11.01 versioned codec > round-trips actual Section 10 moving mixed freight and national/company tech, projects and conflict mode  1176ms
+   ✓ Section 11.01 versioned codec > preserves undefined properties, negative zero, fog and huge map state  3222ms
+
+ Test Files  27 passed (27)
+      Tests  122 passed (122)
+   Start at  00:43:35
+   Duration  6.30s (transform 2.03s, setup 0ms, collect 9.29s, tests 17.09s, environment 8ms, prepare 3.03s)
+

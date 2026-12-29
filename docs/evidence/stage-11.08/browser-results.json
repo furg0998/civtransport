@@ -1,0 +1,28 @@
+{
+  "pre10": {
+    "originalRetained": true,
+    "migrationExact": true,
+    "thumbnail": 8308
+  },
+  "section10": {
+    "originalRetained": true,
+    "migrationExact": true,
+    "thumbnail": 41173
+  },
+  "desktop": {
+    "actual_file_download_import": true,
+    "cancelled_import_no_slots": true,
+    "rename": true,
+    "native_stale": "stale",
+    "native_blocked": "blocked",
+    "backup_restore": true,
+    "delete_independent": true,
+    "errors": []
+  },
+  "mobile": {
+    "viewport": "390x844 DPR2 touch emulation",
+    "save_and_load": true,
+    "clean_profile_import_exact": true,
+    "errors": []
+  }
+}
