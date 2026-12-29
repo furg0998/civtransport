@@ -100,3 +100,5 @@ The [waterways and exploration extension](../../outlines/06_waterways_and_explor
 
 
 [Section 10 technology and early progression](../../outlines/10_technology_and_early_progression.md) defines the two age-based three-branch trees, catalogue and early gameplay slice. Prompts 10.01–10.09 are QUEUED for approval; later industry, maritime, redevelopment and advanced infrastructure remain gated extensions. No implementation is authorised by this planning change.
+
+Owner clarification: player research requires cumulative terminal cargo delivered plus cash investment, not spendable experience; next age opens after two of three branches in the current age are complete. Industry funding earns no passive income; old bridges retain compatibility. City research ownership/inheritance remains open. See Section 10 for details; tracker remains QUEUED.

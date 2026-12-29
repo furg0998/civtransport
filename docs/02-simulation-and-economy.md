@@ -155,4 +155,4 @@ No player-side industry ownership or direct city project selection, rival civili
 
 ## Section 10 planned changes (not implemented)
 
-The existing global civ research and immediate player purchases described above are the audited 09 baseline. [Section 10](../outlines/10_technology_and_early_progression.md) proposes per-city research, delivery experience, age/branch registry, finite processor input terminals and city luxury demand. Do not treat these proposals as active simulation or supersede existing delivery/cost rules until the respective prompts are accepted.
+The existing global civ research and immediate player purchases described above are the audited 09 baseline. [Section 10](../outlines/10_technology_and_early_progression.md) proposes per-city research, owner-confirmed lifetime total accepted cargo delivered plus monetary investment (no spendable XP), two completed branches of three to advance each age, age/branch registry, finite processor input terminals and city luxury demand. Do not treat these proposals as active simulation or supersede existing delivery/cost rules until the respective prompts are accepted.

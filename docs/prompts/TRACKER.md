@@ -216,3 +216,7 @@ The owner requested merging the completed 09 batch to main. The accepted gamepla
 ### Section 10 planning (2026-12-29)
 
 Owner requested [technology and early progression design](../../outlines/10_technology_and_early_progression.md) and 10.01–10.09 implementation prompts on a separate planning branch. 09 is DONE on main; all nine new rows are QUEUED, no NEXT or gameplay authorisation. Source and asset-manifest audit anchored to main `e99ea16`; independent runtime/tests not rerun. Keep prior evidence, gated 14a and later roadmap milestones intact. Proposed balance/policies require review; owner must explicitly authorise implementation.
+
+### Section 10 owner design clarifications
+
+Owner confirmed cumulative cargo delivered plus cash investment for player research, no passive income from funded industry, existing cart-capable bridges retained, and completing any two of three current-age branches opens the next age. City research governance and new-city inheritance remain to be clarified, along with thresholds and optional/core mapping. Planning-only update; all 10.01–10.09 remain QUEUED; no NEXT or gameplay implementation/merge authorised.
