@@ -9,7 +9,7 @@ type Storage=Pick<BrowserGameStore,'read'|'write'>;
 function saveLabel(value:unknown):string|null {
   const m=savedGameMetadata(value);if(!m)return null;
   const size=MAP_SIZES.find(s=>s.radius===m.radius)?.label??'Custom';
-  return `${size} · Seed ${m.seed} · Y${m.year} ${months[m.month-1]}`;
+  return `${size} · Seed ${m.seed} · Y${m.year} ${months[m.month-1]} · ${m.mode==='conflict'?'Conflict':'Peaceful'}`;
 }
 function errorMessage(error:unknown):string {
   if(error instanceof Error&&error.name==='QuotaExceededError')return 'Browser storage is full. Your previous save was not replaced.';
@@ -64,6 +64,10 @@ export class GameSession {
                 ${MAP_SIZES.map(s=>`<label class="size-option"><input type="radio" name="radius" value="${s.radius}" ${s.id==='medium'?'checked':''}><span><strong>${s.label}</strong><small>${mapTileCount(s.radius).toLocaleString('en-AU')} hexes · up to ${s.cityLimit} cities</small></span></label>`).join('')}
               </div>
             </fieldset>
+            <fieldset class="size-fieldset"><legend>Game mode</legend><div class="size-grid">
+              <label class="size-option"><input type="radio" name="mode" value="peaceful" checked><span><strong>Peaceful</strong><small>Trade and development without raids</small></span></label>
+              <label class="size-option"><input type="radio" name="mode" value="conflict"><span><strong>Conflict (experimental)</strong><small>Supply independent cities against rebels</small></span></label>
+            </div></fieldset>
             <div class="seed-field">
               <label for="world-seed">World seed</label>
               <div class="seed-input-row"><input id="world-seed" name="seed" type="text" inputmode="numeric" autocomplete="off" maxlength="10" value="${randomGameSeed()}" required><button type="button" class="start-button secondary" data-random>Random</button></div>
@@ -90,14 +94,14 @@ export class GameSession {
     screen.querySelector('[data-random]')?.addEventListener('click',()=>{seed.value=String(randomGameSeed());});
     form.addEventListener('submit',e=>{
       e.preventDefault();if(this.busy)return;
-      const n=parseGameSeed(seed.value),radius=Number(new FormData(form).get('radius'));
+      const data=new FormData(form),n=parseGameSeed(seed.value),radius=Number(data.get('radius')),mode=data.get('mode')==='conflict'?'conflict':'peaceful';
       if(n===null){status.textContent='Enter a whole seed number between 0 and 4,294,967,295.';seed.focus();return;}
       if(!MAP_SIZES.some(s=>s.radius===radius)){status.textContent='Choose a map size.';return;}
       setBusy(true);status.textContent='Generating your world…';
       // Yield a frame so the status is visible before large-map generation.
       requestAnimationFrame(()=>setTimeout(()=>{
         if(generation!==this.generation)return;
-        try{this.launch(new GameSimulation(n,radius,{coastal:this.coastal,geography:'regional-v2'}));}
+        try{this.launch(new GameSimulation(n,radius,{coastal:this.coastal,geography:'regional-v2',mode}));}
         catch(err){status.textContent=errorMessage(err);setBusy(false);}
       },0));
     });
@@ -125,7 +129,7 @@ export class GameSession {
     dialog.className='game-session-dialog';dialog.setAttribute('aria-labelledby','session-title');
     dialog.innerHTML=`
       <header class="session-header"><h2 id="session-title">Game menu</h2><button class="start-button secondary session-close" data-session="resume" aria-label="Resume game">✕</button></header>
-      <p class="session-world">Seed ${sim.state.seed} · ${sim.state.tiles.size.toLocaleString('en-AU')} hexes</p>
+      <p class="session-world">${sim.mode==='conflict'?'Conflict (experimental)':'Peaceful'} · Seed ${sim.state.seed} · ${sim.state.tiles.size.toLocaleString('en-AU')} hexes</p>
       <div class="session-actions">
         <button class="start-button primary" data-session="resume">Resume game</button>
         <button class="start-button secondary" data-session="full-map">View full map (testing)</button>
@@ -190,7 +194,7 @@ export class GameSession {
     dialog.setAttribute('aria-labelledby','preview-title');
     dialog.innerHTML=`
       <header class="session-header"><h2 id="preview-title">Full map preview</h2><button class="start-button secondary session-close" data-preview-back aria-label="Back to game menu">Back</button></header>
-      <div class="preview-toolbar"><p class="session-world">Seed ${sim.state.seed} · ${sim.state.tiles.size.toLocaleString('en-AU')} hexes · Read-only testing view</p>
+      <div class="preview-toolbar"><p class="session-world">${sim.mode==='conflict'?'Conflict (experimental)':'Peaceful'} · Seed ${sim.state.seed} · ${sim.state.tiles.size.toLocaleString('en-AU')} hexes · Read-only testing view</p>
         <div class="preview-controls" role="group" aria-label="Preview map controls">
           <button class="start-button secondary" data-preview-out aria-label="Zoom out">−</button><button class="start-button secondary" data-preview-in aria-label="Zoom in">+</button><button class="start-button secondary" data-preview-fit>Fit map</button>
         </div>

@@ -1,3 +1,4 @@
+import {drawConflictPerson,conflictHitBounds} from './conflictArt.js';
 import {
   CITY_COLORS,
   cargoTransitStatus,
@@ -232,6 +233,12 @@ export class WorldCanvasRenderer {
     return false;
   }
 
+  private conflictPositions=new Map<string,Point2D>();
+  public pickConflictAtScreen(sx:number,sy:number,touch=false):string|null {
+    return pickVehicleInWorld(this.screenToWorld(sx,sy),this.sim.knownConflictPeople.flatMap(g=>{
+      const position=this.conflictPositions.get(g.id);return position?[{id:g.id,position,bounds:conflictHitBounds()}]:[];
+    }),this.camera.zoom,touch);
+  }
   private expeditionPositions=new Map<string,Point2D>();
   public pickExpeditionAtScreen(sx:number,sy:number,touch=false):string|null {
     const candidates=this.sim.knownExpeditions.flatMap(g=>{
@@ -453,6 +460,32 @@ export class WorldCanvasRenderer {
       }
     }
 
+    for(const d of this.sim.knownDamage){
+      const t=this.sim.getKnownTile(d.pos);if(!t)continue;
+      const p=hexToWorld(t.q,t.r,t.elevation);ctx.save();
+      ctx.translate(Math.round(p.x),Math.round(p.y));ctx.fillStyle='#593d35';ctx.fillRect(-6,0,12,6);
+      ctx.fillStyle=d.integrity===0?'#ca6b50':'#e4b36d';ctx.fillRect(-5,1,3,4);ctx.fillRect(2,1,3,4);ctx.restore();
+    }
+    for(const camp of this.sim.knownCamps){
+      const t=this.sim.getKnownTile(camp.pos);if(!t)continue;
+      const p=hexToWorld(t.q,t.r,t.elevation);
+      ctx.save();ctx.translate(Math.round(p.x),Math.round(p.y));ctx.globalAlpha=camp.visible?1:.55;
+      ctx.fillStyle='#392d25';ctx.fillRect(-12,-3,24,5);
+      ctx.fillStyle='#ad7050';ctx.beginPath();ctx.moveTo(-11,-3);ctx.lineTo(-2,-16);ctx.lineTo(7,-3);ctx.fill();
+      ctx.fillStyle='#714438';ctx.fillRect(-4,-9,5,6);
+      ctx.fillStyle='#e1b060';ctx.fillRect(8,-5,3,3);ctx.restore();
+    }
+    this.conflictPositions.clear();
+    const people=this.sim.knownConflictPeople.flatMap(g=>{
+      const a=this.sim.getKnownTile(g.pos),b=g.nextPos?this.sim.getKnownTile(g.nextPos):a;if(!a||!b)return [];
+      const p=hexToWorld(a.q,a.r,a.elevation),q=hexToWorld(b.q,b.r,b.elevation);
+      const pos={x:p.x+(q.x-p.x)*g.progress+5,y:p.y+(q.y-p.y)*g.progress+4};
+      return [{g,pos}];
+    }).sort((a,b)=>a.pos.y-b.pos.y);
+    for(const {g,pos} of people){
+      drawConflictPerson(ctx,g,pos,g.role,this.transportArt,g.id===overlay.selectedVehicleId);
+      this.conflictPositions.set(g.id,pos);
+    }
     this.expeditionPositions.clear();
     for(const g of this.sim.knownExpeditions){
       const a=this.sim.getKnownTile(g.pos),b=g.nextPos?this.sim.getKnownTile(g.nextPos):a;if(!a||!b)continue;

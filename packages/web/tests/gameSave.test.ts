@@ -33,7 +33,7 @@ describe('browser local save slot',()=>{
   it('restores snapshot and camera/settings and supplies title-screen metadata',()=>{
     const sim=new GameSimulation(456,30);sim.step(23.413);
     const saved=createSavedGame(sim,view,12345);
-    expect(savedGameMetadata(saved)).toEqual({seed:456,radius:30,year:1,month:2,savedAt:12345});
+    expect(savedGameMetadata(saved)).toEqual({seed:456,radius:30,year:1,month:2,savedAt:12345,mode:'peaceful'});
     const restored=restoreSavedGame(saved);
     expect(restored.sim.snapshot()).toEqual(sim.snapshot());expect(restored.view).toEqual(view);
     expect(()=>restoreSavedGame({...saved,view:{...view,speed:99}})).toThrow(/invalid/i);

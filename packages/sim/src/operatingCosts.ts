@@ -25,9 +25,9 @@ export function operatingTotals(v:Pick<Vehicle,'operating'|'totalEarned'|'purcha
     profit:preciseMoney(v.totalEarned-assessed),purchase:v.purchaseCost};
 }
 export function companyFinancials(state:SimState) {
-  const m=state.metrics;
+  const m=state.metrics,defence=state.conflict?.paidRecruitmentSpent??0;
   return {revenue:m.totalRevenue,assessed:m.totalOperatingAssessed,paid:m.totalOperatingPaid,unpaid:m.totalOperatingUnpaid,
     profit:preciseMoney(m.totalRevenue-m.totalOperatingAssessed),vehiclePurchases:m.totalVehicleSpent,vehicleSales:m.totalVehicleSales,
-    infrastructure:m.totalInfrastructureSpent,research:m.totalResearchSpent,
-    netCashChange:preciseMoney(m.totalRevenue+m.totalVehicleSales-m.totalOperatingPaid-m.totalVehicleSpent-m.totalInfrastructureSpent-m.totalResearchSpent)};
+    infrastructure:m.totalInfrastructureSpent,research:m.totalResearchSpent,defence,
+    netCashChange:preciseMoney(m.totalRevenue+m.totalVehicleSales-m.totalOperatingPaid-m.totalVehicleSpent-m.totalInfrastructureSpent-m.totalResearchSpent-defence)};
 }

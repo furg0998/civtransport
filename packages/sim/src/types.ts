@@ -1,3 +1,4 @@
+import type { GameMode, ConflictState } from './conflict.js';
 import type { HexCoord } from './hex.js';
 import type { ResourceKind } from './cargoCatalog.js';
 export type { ResourceKind } from './cargoCatalog.js';
@@ -39,6 +40,10 @@ export interface WaterGeometry {
   downstream?: number;
 }
 export interface HexTile {
+  damageIds?:string[];
+  buildingIntegrity?:number;
+  /** Canonical anchor direction only; reciprocal link integrity is not duplicated. */
+  roadIntegrity?:Partial<Record<number,number>>;
   water?: WaterGeometry;
   dockEdge?: number;
   q: number;
@@ -57,7 +62,7 @@ export interface HexTile {
 
 export interface ConstructionProject {
   id: string;
-  kind: 'house' | 'workshop' | 'public_road' | 'farm';
+  kind: 'house' | 'workshop' | 'public_road' | 'farm' | 'lumber_camp' | 'quarry';
   targetCoord: HexCoord;
   roadFromCoord?: HexCoord;
   totalMonths: number;
@@ -128,7 +133,7 @@ export interface CargoDelivery {
   /** Shares of the one city payment; sum exactly to payout, not extra cash. */
   credits: DeliveryCredit[];
   /** Per-lot settlement calculation; legacy comparator records rounded total only. */
-  settlement?: {lotId:string;distance:number;elapsed:number|null;wallElapsed:number|null;retention:number;stationBonus:number;payout:number}[];
+  settlement?: {lotId:string;distance:number;elapsed:number|null;wallElapsed:number|null;retention:number;stationBonus:number;payout:number;purpose?:'defence'|'repair'}[];
 }
 
 export interface CostAccount {
@@ -277,6 +282,8 @@ export interface ExpeditionEvent {
 }
 export interface PopulationLedger { initial:number; births:number; deaths:number; settlementCharges:number; settlementRefunds:number; legacyCreated:number }
 export interface SimState {
+  mode?:GameMode;
+  conflict?:ConflictState;
   seed: number;
   radius: number;
   /** Shared, monotonic knowledge, separate from actual tiles; JSON-safe. */

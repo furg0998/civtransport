@@ -15,7 +15,7 @@ export function recommendedTasks(sim:GameSimulation,limit=16):RecommendedTask[] 
   const cities=sim.knownCities;
   const sources = cargoRecord<Source[]>(()=>[]);
   for(const t of sim.state.tiles.values()){
-    if(!sim.isDiscovered(t))continue;
+    if(!sim.isDiscovered(t)||t.buildingIntegrity===0)continue;
     if(!['farm','lumber_camp','quarry','station','wharf','city_hall'].includes(t.building)&&!producedCargoKinds(t).length)continue;
     for(const cargo of CARGO_KINDS){
       // Ordinary mail must originate from a city hall. Wharf mail has a
@@ -49,7 +49,7 @@ export function recommendedTasks(sim:GameSimulation,limit=16):RecommendedTask[] 
       if(d<distance||(d===distance&&s.stock>(source?.stock??0))){source=s;distance=d;}
     }
     const activeServices=coverage.get(city.id+':'+cargo)??0;
-    tasks.push({id:city.id+':'+cargo,cargo,city:town(city),origin:source?.pos??null,stock:source?.stock??0,
+    tasks.push({id:city.id+':'+cargo+(reason.startsWith('Defence')?':defence':reason.startsWith('Repair')?':repair':''),cargo,city:town(city),origin:source?.pos??null,stock:source?.stock??0,
       amount,reason,priority,activeServices,distance:source?distance:null,score:score-(activeServices?15:0)});
   };
 
@@ -60,6 +60,14 @@ export function recommendedTasks(sim:GameSimulation,limit=16):RecommendedTask[] 
       need(city,'food',deficit,`Needs ${deficit} more food this month · ${city.foodResilienceMonths.toFixed(1)} months of resilience`,
         urgent?'Urgent':'Growth', (urgent?100:65)+Math.min(15,deficit));
     }
+    const defence=sim.civicDefence(city.id);
+    if(defence?.alert){
+      if(defence.woodNeed>0)need(city,'wood',defence.woodNeed,'Defence training needs wood','Urgent',135);
+      if(defence.stoneNeed>0)need(city,'stone',defence.stoneNeed,'Defence training needs stone','Urgent',135);
+    }
+    const repair=sim.civicRepairRequests(city.id);
+    if(repair?.wood)need(city,'wood',repair.wood,'Repair public buildings','Growth',85);
+    if(repair?.stone)need(city,'stone',repair.stone,'Repair public roads','Growth',85);
     const p=city.activeProject;
     if(p&&sim.isDiscovered(p.targetCoord))for(const cargo of CARGO_KINDS){
       const remaining=Math.ceil((p.quota[cargo]??0)-(p.delivered[cargo]??0));

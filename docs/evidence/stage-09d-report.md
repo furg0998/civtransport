@@ -1,0 +1,4 @@
+# 09d — autonomous infantry
+One infantry definition: HP 100, atk 12 every 0.5 simulated seconds, movement 1.2 hex/sec before terrain cost, 20% city-centre protection, two finite raiders after 18-second muster, 90-second raid and 30-second retreat. Defenders trained only via actual supplies, automatically engage observable enemies. Simultaneous damage and city death ledger; no army orders or cash.
+- PASS: focused 6 tests, including controlled 3-versus-2 wave (one previously wounded defender, legitimate casualty, 2 rebels killed, exactly one wave, surviving garrison and population ledger). Typecheck pass.
+- NOT TESTED: full natural scout-to-raid trace, failed/blocked and intercepted cases, mid-combat save, independent seed balance, browser/mobile native captures. Initial phase art reuses runner directional frames with colour-independent markers; final polish/picking follows.

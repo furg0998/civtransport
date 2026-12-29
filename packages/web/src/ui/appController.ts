@@ -472,7 +472,7 @@ export class AppController {
 
     this.menuEl.querySelector('.tile-menu')?.scrollTo(0, 0);
     // Default inspect mode: check if clicking a transporter sprite first
-    const clickedVehicle = this.renderer.pickExpeditionAtScreen(sx,sy,touch) ?? this.renderer.pickVehicleAtScreen(sx, sy, touch);
+    const clickedVehicle = this.renderer.pickConflictAtScreen(sx,sy,touch) ?? this.renderer.pickExpeditionAtScreen(sx,sy,touch) ?? this.renderer.pickVehicleAtScreen(sx, sy, touch);
     if (clickedVehicle) {
       this.selectedVehicleId = clickedVehicle;
       this.selectedHex = null;
@@ -557,7 +557,11 @@ export class AppController {
 
     const groupId=this.renderer.pickExpeditionAtScreen(sx,sy);
     const group=this.sim.knownExpeditions.find(g=>g.id===groupId);
-    if(group){
+    const unit=this.sim.knownConflictPeople.find(g=>g.id===this.renderer.pickConflictAtScreen(sx,sy));
+    if(unit){
+      title=unit.role==='scout'?'Rebel scout':unit.role==='city'?'City infantry':'Rebel infantry';
+      chip('♥',Math.ceil(unit.health)+' HP');chip('⏱️',labelize(unit.status));hints.push('Autonomous · inspect only');
+    }else if(group){
       title=group.kind==='adventurer'?'Adventurers':'Settlers';
       chip('👥',String(group.people));chip('🏡',this.sim.knownCities.find(c=>c.id===group.homeId)?.name??'');
       chip('⏱️',labelize(group.status));
@@ -722,6 +726,7 @@ export class AppController {
           <button class="hud-btn" data-speed="3">3x</button>
           <button class="hud-btn" data-speed="10">10x</button>
           <button class="hud-btn" data-action="tech"></button>
+          ${this.sim.mode==='conflict'?'<button class="hud-btn" data-action="defence-alert" hidden>Defence alert</button>':''}
           <button class="hud-btn hud-more" data-action="more" aria-expanded="false" aria-controls="hud-extra">More</button>
           <div class="hud-extra" id="hud-extra">
             <button class="hud-btn" data-action="fleet">Transporters</button>
@@ -763,6 +768,7 @@ export class AppController {
         this.renderTechDrawer();
       });
       this.hudEl.querySelector('[data-action="fleet"]')?.addEventListener('click',()=>{this.releaseInput();this.operations.show('fleet');});
+      this.hudEl.querySelector('[data-action="defence-alert"]')?.addEventListener('click',()=>{this.releaseInput();this.operations.show('tasks');});
       this.hudEl.querySelector('[data-action="tasks"]')?.addEventListener('click',()=>{this.releaseInput();this.operations.show('tasks');});
       this.hudEl.querySelector('[data-action="economics"]')?.addEventListener('click',()=>{this.keysPressed.clear();this.economics.show(this.selectedVehicleId);});
       this.hudEl.querySelector('[data-action="transport-bars"]')?.addEventListener('click',()=>{this.showTransportBars=!this.showTransportBars;this.renderHud();});
@@ -795,6 +801,8 @@ export class AppController {
     setText('[data-hud="date"]', dateStr);
     setText('[data-hud="cities"]', `${this.sim.knownCities.length} / ${totalPop}`);
     setText('[data-hud="prosperity"]', `${this.sim.getProsperityScore(true)}`);
+    const alertBtn=this.hudEl.querySelector<HTMLElement>('[data-action="defence-alert"]');
+    if(alertBtn){const n=this.sim.knownCities.filter(c=>this.sim.cityWarning(c.id)).length;alertBtn.hidden=n===0;alertBtn.textContent=n+' defence alert'+(n===1?'':'s');}
 
     const pauseBtn = this.hudEl.querySelector('[data-action="pause"]');
     if (pauseBtn) {
@@ -922,6 +930,24 @@ export class AppController {
     }
 
     if (this.selectedVehicleId) {
+      const unit=this.sim.knownConflictPeople.find(x=>x.id===this.selectedVehicleId);
+      if(unit){
+        const title=unit.role==='scout'?'Rebel scout':unit.role==='city'?'City infantry':'Rebel infantry';
+        const tile=this.sim.getKnownTile(unit.pos)!;const p=hexToWorld(tile.q,tile.r,tile.elevation),screen=this.renderer.worldToScreen(p.x,p.y);
+        const atHall=unit.role==='city'&&tile.building==='city_hall';
+        const signature='conflict|'+unit.id+'|'+Math.ceil(unit.health)+'|'+unit.status+'|'+atHall;
+        if(this.menuSignature!==signature){
+          this.menuSignature=signature;
+          this.menuEl.innerHTML='<div class="tile-menu"><div class="tile-menu-header"><div><div class="tile-menu-title">'+title+'</div><div class="tile-menu-sub">Autonomous · inspect only</div></div><button class="close-btn" data-unit-close aria-label="Close unit details">✕</button></div><div class="tile-stats"><div class="stat-row"><span>Health</span><strong>'+Math.ceil(unit.health)+' HP</strong></div><div class="stat-row"><span>Status</span><strong>'+unit.status+'</strong></div></div>'+(atHall?'<button class="action-btn" data-open-town-hall>Open Town Hall</button>':'')+'</div>';
+          this.menuEl.querySelector('[data-open-town-hall]')?.addEventListener('click',()=>{
+            this.selectedVehicleId=null;this.selectedHex={q:tile.q,r:tile.r};this.menuSubtab='main';this.refreshUI();
+          });
+          this.menuEl.querySelector('[data-unit-close]')?.addEventListener('click',()=>{this.selectedVehicleId=null;this.refreshUI();});
+        }
+        const panel=this.menuEl.querySelector<HTMLElement>('.tile-menu')!;
+        const top=Math.max(66,Math.min(window.innerHeight-190,screen.y-45));panel.style.left=Math.max(12,Math.min(window.innerWidth-280,screen.x+45))+'px';panel.style.top=top+'px';panel.style.setProperty('--menu-top',top+'px');
+        return;
+      }
       const g=this.sim.knownExpeditions.find(x=>x.id===this.selectedVehicleId);
       if(g){
         const title=g.kind==='adventurer'?'Adventurers':'Settlers';
@@ -979,13 +1005,19 @@ export class AppController {
     const hasRoadOrBuilding = tile.roadMask > 0 || tile.building !== 'none';
 
     let statsHtml = '';
-    if (city) {
+    const camp=this.sim.knownCamps.find(c=>c.pos.q===tile.q&&c.pos.r===tile.r);
+    if(camp){statsHtml='<div class="tile-stats"><div class="stat-row"><span>Rebel encampment</span><strong>'+(camp.visible?'Observed':'Last known sighting')+'</strong></div></div>';}
+    else if (city) {
+      const defence=this.sim.civicDefence(city.id);
+      const repair=this.sim.civicRepairRequests(city.id);
       const proj = city.activeProject && this.sim.isDiscovered(city.activeProject.targetCoord) ? city.activeProject : null;
       const projText = proj
         ? `${proj.kind.replace('_', ' ')} (${Math.round((proj.progressMonths / proj.totalMonths) * 100)}%)`
         : 'Planning next build';
       statsHtml = `
         <div class="tile-stats">
+          ${defence?'<div class="stat-row"><span>Defence</span><strong>'+(defence.alert?'Alert':'Standby')+' · '+defence.ready+' ready / '+defence.training+' training</strong></div><div class="stat-row"><span>Wood in store / needed</span><strong>'+defence.wood+' / '+defence.woodNeed+'</strong></div><div class="stat-row"><span>Stone in store / needed</span><strong>'+defence.stone+' / '+defence.stoneNeed+'</strong></div>':''}
+          ${repair&&(repair.wood||repair.stone)?'<div class="stat-row"><span>Public repairs needed</span><strong>'+repair.wood+' wood / '+repair.stone+' stone</strong></div>':''}
           <div class="stat-row"><span>Population</span><strong>${Math.round(city.population)} / ${city.housingCapacity}</strong></div>
           ${this.sim.knownExpeditions.filter(g=>g.homeId===city.id).map(g=>`<div class="stat-row"><span>${g.kind==='adventurer'?'Adventurers':'Settlers'}</span><strong>${g.people} · ${g.status}</strong></div>`).join('')}
           <div class="stat-row"><span>Food Balance</span><strong>${city.foodLastSurplus >= 0 ? '+' : ''}${city.foodLastSurplus.toFixed(1)}/mo</strong></div>
@@ -1012,8 +1044,8 @@ export class AppController {
         .join(', ');
       const topology=mountainTopology(tile);
       const passHtml=topology? `
-          <div class="stat-row"><span>Mountain passes</span><strong>${topology.pairs.map(([a,b])=>DIRECTION_NAMES[a]+'–'+DIRECTION_NAMES[b]).join(', ')}</strong></div>
-          <div class="stat-row"><span>Available edges</span><strong>${topology.access.filter(d=>this.sim.isDiscovered(hexNeighbor(tile,d))&&canAddRoadEdge(tile,d)&&!(tile.roadMask&(1<<d))).map(d=>DIRECTION_NAMES[d]).join(', ')||'None'}</strong></div>`:'';
+          <div class="stat-row"><span>Mountain passes</span><strong>Any two dry edges</strong></div>
+          <div class="stat-row"><span>Available edges</span><strong>${[0,1,2,3,4,5].filter(d=>this.sim.isDiscovered(hexNeighbor(tile,d))&&canAddRoadEdge(tile,d)&&!(tile.roadMask&(1<<d))).map(d=>DIRECTION_NAMES[d]).join(', ')||'None'}</strong></div>`:'';
       statsHtml = `
         <div class="tile-stats">
           <div class="stat-row"><span>Terrain</span><strong>${terrainName}</strong></div>
@@ -1024,6 +1056,8 @@ export class AppController {
       `;
     }
 
+    const damage=this.sim.knownDamage.filter(d=>d.pos.q===tile.q&&d.pos.r===tile.r||d.other?.q===tile.q&&d.other?.r===tile.r);
+    if(damage.length)statsHtml+=damage.map(d=>'<div class="stat-row"><span>'+ (d.type==='road'?'Road':'Building')+' integrity</span><strong>'+d.integrity+'%'+(d.playerOwned?'':' · city repair')+'</strong></div>').join('');
     if(tile.building==='station')statsHtml+=stationDetailsHtml(tile);
 
     if (tile.roadMask > 0) {
@@ -1044,6 +1078,7 @@ export class AppController {
       tile.building === 'none' && tile.terrain !== 'river' && tile.terrain !== 'mountain';
 
     const dockEdges=this.sim.wharfDockEdges(tile);
+    const recruitment=this.sim.mode==='conflict'&&tile.building==='city_hall'&&city?this.sim.previewInfantryRecruitment(tile):undefined;
     let bodyHtml = '';
     if (this.menuSubtab === 'buy_vehicle') {
       const cards = (Object.keys(VEHICLE_DEFS) as VehicleKind[]).filter(k=>k!=='barge'||tile.building==='wharf')
@@ -1070,6 +1105,8 @@ export class AppController {
     } else {
       bodyHtml = `
         <div class="context-actions">
+          ${recruitment?`<button class="action-btn" data-ctx="build_infantry" ${recruitment.ok?'':'disabled'} title="${recruitment.reason??'Fund equipment and training for an autonomous city defender'}"><span>Build Infantry</span><span class="action-cost">$${recruitment.cost??0}</span></button>${!recruitment.ok?`<div class="tile-menu-sub">${recruitment.reason}</div>`:''}`:''}
+          ${damage.filter(d=>d.playerOwned).map(d=>'<button class="action-btn" data-repair-id="'+d.id+'"><span>Repair '+d.type+'</span><span class="action-cost">$'+Math.max(1,Math.ceil(d.cost*(100-d.integrity)/100))+'</span></button>').join('')}
           <button class="action-btn" data-ctx="build_road">
             <span>Build Road from here</span>
             <span class="action-cost">Tap or click adjacent</span>
@@ -1111,7 +1148,8 @@ export class AppController {
       `;
     }
 
-    const title = city
+    if(camp)bodyHtml='';
+    const title = camp?'Rebel encampment':city
       ? `${city.name} (${tile.building.replace('_', ' ')})`
       : tile.building !== 'none'
         ? tile.building.replace('_', ' ').replace(/\b\w/g, (c) => c.toUpperCase())
@@ -1162,6 +1200,15 @@ export class AppController {
     this.menuEl.querySelectorAll<HTMLElement>('[data-wharf-edge]').forEach(btn=>btn.addEventListener('click',()=>{
       const res=this.sim.buildWharf(this.selectedHex!,Number(btn.dataset.wharfEdge));this.showToast(res.ok?'Wharf built':res.reason??'Cannot build wharf');this.refreshUI();
     }));
+    this.menuEl.querySelectorAll<HTMLElement>('[data-repair-id]').forEach(btn=>btn.addEventListener('click',()=>{
+      const res=this.sim.repairInfrastructure(btn.dataset.repairId!);this.showToast(res.ok?'Infrastructure repaired':res.reason??'Repair unavailable');this.refreshUI();
+    }));
+    this.menuEl.querySelector('[data-ctx="build_infantry"]')?.addEventListener('click',()=>{
+      if(!this.selectedHex)return;
+      const res=this.sim.buildInfantry(this.selectedHex);
+      this.showToast(res.ok?'City infantry training funded':res.reason??'Cannot recruit infantry');
+      this.refreshUI();
+    });
     this.menuEl.querySelector('[data-ctx="build_station"]')?.addEventListener('click', () => {
       const res = this.sim.buildStation(this.selectedHex!);
       this.showToast(res.ok ? 'Transport station built!' : res.reason ?? 'Cannot build');

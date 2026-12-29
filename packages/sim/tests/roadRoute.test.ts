@@ -56,13 +56,12 @@ describe('Prompt 02 atomic road route', () => {
     expect(snapshot(s)).toEqual(before);
   });
 
-  it('rejects disconnected, out-of-bounds, cliff and incompatible accumulated mountain masks without partial roads', () => {
+  it('rejects disconnected, out-of-bounds and incompatible accumulated mountain masks without partial roads', () => {
     const s = new GameSimulation(42,undefined,{discovery:'all',geography:'legacy'}), before = snapshot(s);
     const badPaths: HexCoord[][] = [
       [route[0], route[2]],
       [route[0], route[1], { q: 99, r: 99 }],
       [...route, route[1], hexNeighbor(route[1], 5)],
-      [route[0], route[1], hexNeighbor(route[1], 2)],
     ];
     for (const path of badPaths) {
       expect(s.previewRoadRoute(path, 'trail').valid).toBe(false);

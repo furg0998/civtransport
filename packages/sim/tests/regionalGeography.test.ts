@@ -166,6 +166,10 @@ describe('regional-v2 continental sea geography',()=>{
         return {seen,groups};
       };
       const land=components(false),sea=components(true);
+      const wood=[...tiles.values()].filter(t=>t.building==='lumber_camp');
+      expect(wood.length,context+' multiple wood sources').toBeGreaterThan(1);
+      expect(wood.every(t=>t.terrain==='forest'&&(!t.water||t.water.kind==='shore')&&t.productionRate.wood!>0),context).toBe(true);
+      expect(wood.some(t=>hexDistance(center,t)>5),context+' dispersed wood').toBe(true);
       expect(land.groups,context).toHaveLength(index+2);
       expect(sea.groups,context).toHaveLength(1);
       expect([...tiles.values()].filter(t=>hexDistance(center,t)===radius).every(ocean),context).toBe(true);
@@ -205,6 +209,15 @@ describe('regional-v2 continental sea geography',()=>{
       expect([...hexDisk(first,2)].some(c=>{const w=s.getKnownTile(c)?.water;return w?.freshwater&&w.kind!=='shore';}),context).toBe(true);
     }
   },60000);
+
+  it('creates a second woodland source on exceptionally sparse small maps',()=>{
+    for(const seed of [154,348,364,397,408]){
+      const {tiles}=generateWorld(seed,15,{geography:'regional-v2'});
+      const camps=[...tiles.values()].filter(t=>t.building==='lumber_camp');
+      expect(camps.length,`seed ${seed}`).toBeGreaterThanOrEqual(2);
+      expect(camps.every(t=>t.terrain==='forest'&&(!t.water||t.water.kind==='shore'))).toBe(true);
+    }
+  });
 
   it('replays a continental seed, ignores the old optional coast flag and preserves saved world data',()=>{
     const a=new GameSimulation(42,30,{geography:'regional-v2'}),b=new GameSimulation(42,30,{geography:'regional-v2',coastal:true});

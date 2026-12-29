@@ -1,4 +1,4 @@
-import { GameSimulation, isGameSeed, MAP_SIZES, type SimulationSnapshot } from '@civtransport/sim';
+import { GameSimulation, isGameSeed, MAP_SIZES, type SimulationSnapshot, type GameMode } from '@civtransport/sim';
 
 export interface SavedView {
   camera:{x:number;y:number;zoom:number};
@@ -60,13 +60,13 @@ export class BrowserGameStore {
 export function createSavedGame(sim:GameSimulation,view:SavedView,savedAt=Date.now()):SavedGame {
   return {version:1,savedAt,simulation:sim.snapshot(),view:structuredClone(view)};
 }
-export function savedGameMetadata(value:unknown):{seed:number;radius:number;year:number;month:number;savedAt:number}|null {
+export function savedGameMetadata(value:unknown):{seed:number;radius:number;year:number;month:number;savedAt:number;mode:GameMode}|null {
   if(!value||typeof value!=='object')return null;
   const game=value as SavedGame,s=game.simulation?.state;
   if(game.version!==1||game.simulation?.version!==1||!s||!isGameSeed(s.seed)||
     !Number.isFinite(game.savedAt)||!Number.isInteger(s.radius)||!MAP_SIZES.some(x=>x.radius===s.radius)||
     !Number.isInteger(s.year)||s.year<1||!Number.isInteger(s.monthOfYear)||s.monthOfYear<1||s.monthOfYear>12)return null;
-  return {seed:s.seed,radius:s.radius,year:s.year,month:s.monthOfYear,savedAt:game.savedAt};
+  return {seed:s.seed,radius:s.radius,year:s.year,month:s.monthOfYear,savedAt:game.savedAt,mode:s.mode??'peaceful'};
 }
 export function restoreSavedGame(value:unknown):{sim:GameSimulation;view:SavedView}{
   if(!savedGameMetadata(value))throw new Error('This local save is incomplete or from an unsupported game version.');

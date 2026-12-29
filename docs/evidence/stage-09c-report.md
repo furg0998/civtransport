@@ -1,0 +1,4 @@
+# 09c — civic defence supply and training
+Separate city stock; 20 wood and 10 stone per one resident, cap three, resident floor 18, 12 simulated seconds training, 1.5x allocated defence portion only. Emergency hall freight split through existing FIFO lot lineage before payment; remainder ordinary project cargo, single rounded payout and carrier credits. Training already committed completes after stand-down, no new jobs while calm; remaining stock retained. No new cargo or player military control. Dedicated needs in recommendations and city detail.
+- PASS: 5 focused tests incl controlled partial/overdelivery, real donkey hall delivery with one allocated emergency unit/one payout, recipe and resident conservation, capped training and idempotent tick. Typecheck pass.
+- NOT TESTED: mixed barge relay defence delivery, save mid-training, complete cancellation/repair policy, browser/touch/DOM and balance. No owner acceptance.

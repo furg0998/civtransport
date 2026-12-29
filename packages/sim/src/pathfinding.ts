@@ -1,5 +1,6 @@
 import {
   hasEdge,
+  directionBetween,
   hexDistance,
   hexEquals,
   hexKey,
@@ -63,7 +64,9 @@ export function edgeTraversalCost(
     cost *= 1.15;
   }
 
-  return cost;
+  const direction=directionBetween(fromTile,toTile);
+  const integrity=fromTile.roadIntegrity?.[direction]??toTile.roadIntegrity?.[oppositeDir(direction)]??100;
+  return cost/Math.max(.25,integrity/100);
 }
 
 export interface RouteResult {
