@@ -1,9 +1,8 @@
+export { CIV_TECHS, PLAYER_TECHS, getTechDef } from './technology.js';
 import type {
   BuildableRoadSurface,
-  CivTechId,
   PlayerTechId,
   RoadSurface,
-  TechDefinition,
   TerrainType,
   VehicleKind,
 } from './types.js';
@@ -413,92 +412,6 @@ export const VEHICLE_DEFS: Record<VehicleKind, VehicleDef> = {
 export { CARGO_DEFS, CARGO_KINDS, BULK_CARGO_KINDS, CARGO_ICONS, CARGO_WEIGHTS, CARGO_TIME_PROFILES,
   cargoRecord, emptyCargoStock, producedCargoKinds, restoreCargoStock, type CargoDef } from './cargoCatalog.js';
 
-export const CIV_TECHS: TechDefinition[] = [
-  {
-    id: 'granaries',
-    track: 'civ',
-    name: 'Granaries',
-    description: '+6 months food resilience cap & +15% local farm yield.',
-    cost: 55,
-    prerequisites: [],
-  },
-  {
-    id: 'forestry',
-    track: 'civ',
-    name: 'Managed Forestry',
-    description: '+35% wood output from lumber camps.',
-    cost: 70,
-    prerequisites: [],
-  },
-  {
-    id: 'masonry',
-    track: 'civ',
-    name: 'Stone Masonry',
-    description: '+35% stone output from quarries & +25% city build speed.',
-    cost: 95,
-    prerequisites: ['forestry'],
-  },
-  {
-    id: 'urban_planning',
-    track: 'civ',
-    name: 'Urban Planning',
-    description: '+3 housing per house & +40% faster new settlement founding.',
-    cost: 120,
-    prerequisites: ['granaries', 'masonry'],
-  },
-  {
-    id: 'metallurgy',
-    track: 'civ',
-    name: 'Early Metallurgy',
-    description: '+25% city wealth generation & unlocks future industrial era.',
-    cost: 160,
-    prerequisites: ['masonry'],
-  },
-];
-
-export const PLAYER_TECHS: TechDefinition[] = [
-  {
-    id: 'pack_saddles',
-    track: 'player',
-    name: 'Pack Saddles',
-    description: '+30% cargo capacity for Donkeys & Pack Horses.',
-    cost: 120,
-    prerequisites: [],
-  },
-  {
-    id: 'timber_bridges',
-    track: 'player',
-    name: 'Timber Bridges',
-    description: '-40% river bridge cost & +20% speed over bridges.',
-    cost: 140,
-    prerequisites: [],
-  },
-  {
-    id: 'cobblestone_roads',
-    track: 'player',
-    name: 'Cobblestone Roads',
-    description: 'Upgrade dirt roads to cobblestone (+40% speed, carts cross mountains/marsh).',
-    cost: 180,
-    prerequisites: ['pack_saddles'],
-  },
-  {
-    id: 'reinforced_axles',
-    track: 'player',
-    name: 'Reinforced Cart Axles',
-    description: '+35% Horse & Cart capacity & -25% cart upkeep.',
-    cost: 240,
-    prerequisites: ['cobblestone_roads'],
-  },
-  {
-    id: 'waystation_network',
-    track: 'player',
-    name: 'Waystation Network',
-    description: 'Stations grant +20% delivery payout & 40% faster loading.',
-    cost: 260,
-    prerequisites: ['timber_bridges'],
-  },
-];
-
 export const CITY_NAMES = [
   'Alderbrook',
   'Stoneford',
@@ -530,9 +443,6 @@ export const CITY_COLORS = [
   '#7cf7b2',
 ];
 
-export function getTechDef(id: CivTechId | PlayerTechId): TechDefinition | undefined {
-  return [...CIV_TECHS, ...PLAYER_TECHS].find((t) => t.id === id);
-}
 
 /** Experimental biological endurance and independent destination-terrain effort. */
 export const ENDURANCE_PROFILES: Record<VehicleKind,{peak:number;sustainable:number;endurance:number;recoverySeconds:number}> = {

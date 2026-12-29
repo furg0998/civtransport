@@ -20,12 +20,12 @@ import {
   CITY_NAMES,
   CIV_TECHS,
   isRoadSurfaceAllowedOnTerrain,
-  PLAYER_TECHS,
   ROAD_DEFS,
   SIM_CONFIG,
   TERRAIN_DEFS,
   VEHICLE_DEFS,
 } from './config.js';
+import { getTechDef, isTechUnlocked, unmetTechPrerequisites, lifetimeCargoDelivered, researchAge, ageProgress } from './technology.js';
 import { isRoadMaskAllowed, isRoadMaskComplete, mountainConnectionReason } from './terrainAccess.js';
 import { canVehicleEnterTile, edgeTraversalCost, findRoadRoute } from './pathfinding.js';
 import type {
@@ -37,6 +37,7 @@ import type {
   ConstructionProject,
   HexTile,
   PlayerTechId,
+  TechTrack,
   ResourceKind,
   RoadSurface,
   SimEvent,
@@ -117,6 +118,12 @@ function readSnapshot(input:unknown):SimulationSnapshot {
   for(const v of [...s.vehicles,...s.expeditions])if(!v?.pos||!keys.has(hexKey(v.pos))||v.nextPos&&!keys.has(hexKey(v.nextPos)))return bad();
   if(!validateConflict(s.mode,s.conflict,keys,new Set(s.cities.map(c=>c.id)))||
     (save.options.mode??'peaceful')!==(s.mode??'peaceful'))return bad();
+  // Preserve the original IDs and the one national research pool. Starter
+  // knowledge and age are derived, not appended to legacy unlock arrays.
+  for(const [track,unlocks] of [['civ',s.civTechsUnlocked],['player',s.playerTechsUnlocked]] as const){
+    if(new Set(unlocks).size!==unlocks.length||unlocks.some(id=>{const t=getTechDef(id);return !t||t.track!==track||t.availability!=='implemented';}))return bad();
+  }
+  if(s.civActiveResearch!==null&&(getTechDef(s.civActiveResearch)?.track!=='civ'||getTechDef(s.civActiveResearch)?.availability!=='implemented'||s.civTechsUnlocked.includes(s.civActiveResearch)))return bad();
   const restored = structuredClone(save);
   // Version 1 saves predate newly registered ordinary freight. Fill absent
   // scalar counters without touching existing quantities, cargo lots or IDs.
@@ -372,11 +379,11 @@ export class GameSimulation {
   }
 
   public hasCivTech(id: CivTechId): boolean {
-    return this.state.civTechsUnlocked.includes(id);
+    return isTechUnlocked(this.state,id);
   }
 
   public hasPlayerTech(id: PlayerTechId): boolean {
-    return this.state.playerTechsUnlocked.includes(id);
+    return isTechUnlocked(this.state,id);
   }
 
   /** Nominal space, not a cargo-specific load limit. */
@@ -976,20 +983,29 @@ export class GameSimulation {
     return { ok: true };
   }
 
+  /** Shared authority for UI and purchase; 10.01 preserves historical gates. */
+  public previewPlayerResearch(techId: PlayerTechId): ActionResult {
+    const def=getTechDef(techId);
+    if(!def||def.track!=='player')return {ok:false,reason:'Unknown tech'};
+    if(this.hasPlayerTech(techId))return {ok:false,reason:'Already researched'};
+    if(def.availability!=='implemented')return {ok:false,reason:'Planned technology'};
+    if(unmetTechPrerequisites(this.state,def).length)return {ok:false,reason:'Prerequisites not met',cost:def.cost};
+    if(this.state.playerMoney<def.cost)return {ok:false,reason:`Need $${def.cost}`,cost:def.cost};
+    return {ok:true,cost:def.cost};
+  }
+
+  public researchSummary(track:TechTrack) {
+    const age=researchAge(this.state,track);
+    return {track,age,progress:ageProgress(this.state,track,age),lifetimeCargo:lifetimeCargoDelivered(this.state),
+      unlocked: (track==='player'?this.state.playerTechsUnlocked:this.state.civTechsUnlocked).slice(),
+      active: track==='civ'?this.state.civActiveResearch:null,
+      points: track==='civ'?this.state.civResearchPoints:0};
+  }
+
   public researchPlayerTech(techId: PlayerTechId): ActionResult {
-    if (this.hasPlayerTech(techId)) {
-      return { ok: false, reason: 'Already researched' };
-    }
-    const def = PLAYER_TECHS.find((t) => t.id === techId);
-    if (!def) return { ok: false, reason: 'Unknown tech' };
-    for (const pre of def.prerequisites) {
-      if (!this.hasPlayerTech(pre as PlayerTechId)) {
-        return { ok: false, reason: 'Prerequisites not met' };
-      }
-    }
-    if (this.state.playerMoney < def.cost) {
-      return { ok: false, reason: `Need $${def.cost}`, cost: def.cost };
-    }
+    const quote=this.previewPlayerResearch(techId);
+    if(!quote.ok)return quote;
+    const def=getTechDef(techId)!;
     this.state.playerMoney -= def.cost;
     this.state.metrics.totalResearchSpent += def.cost;
     this.state.playerTechsUnlocked.push(techId);
@@ -2408,13 +2424,13 @@ export class GameSimulation {
   private checkCivTechCompletion(): void {
     const activeId = this.state.civActiveResearch;
     if (!activeId) return;
-    const def = CIV_TECHS.find((t) => t.id === activeId);
+    const def = getTechDef(activeId);
     if (!def) return;
 
     if (this.state.civResearchPoints >= def.cost) {
       this.state.civResearchPoints -= def.cost;
       this.state.civTechsUnlocked.push(activeId);
-      if (activeId === 'urban_planning') {
+      if (def.effect === 'urban_planning') {
         for (const c of this.state.cities) {
           c.housingCapacity += c.houseCount * SIM_CONFIG.URBAN_PLANNING_CAPACITY_BONUS;
         }
@@ -2425,9 +2441,7 @@ export class GameSimulation {
       const next = CIV_TECHS.find(
         (t) =>
           !this.state.civTechsUnlocked.includes(t.id as CivTechId) &&
-          t.prerequisites.every((p) =>
-            this.state.civTechsUnlocked.includes(p as CivTechId)
-          )
+          unmetTechPrerequisites(this.state,t).length===0
       );
       this.state.civActiveResearch = next ? (next.id as CivTechId) : null;
     }
