@@ -10,7 +10,7 @@ const FORMS={
   adventurer:{scale:1.25,offsets:[[-7,2],[7,-2]],flagX:12,flagY:-14,color:'#6ec1de'},
   settler:{scale:1.25,offsets:[[-10,1],[1,-6],[11,4]],flagX:16,flagY:-16,color:'#a8c76f'}
 } as const;
-type ExpeditionPose=Pick<Expedition,'kind'|'pos'|'nextPos'|'entry'|'progress'|'status'>;
+type ExpeditionPose=Pick<Expedition,'kind'|'pos'|'nextPos'|'entry'|'progress'|'status'|'playerOwned'>;
 
 export function expeditionParty(g:ExpeditionPose,pos:Point2D):PixelTransportOptions[] {
   const form=FORMS[g.kind];
@@ -58,7 +58,7 @@ export function drawExpedition(ctx:CanvasRenderingContext2D,g:ExpeditionPose,pos
   for(const member of members)if(!atlas.draw(ctx,member))fallbackRunner(ctx,member);
   const x=Math.round(pos.x+form.flagX),y=Math.round(pos.y+form.flagY);
   ctx.fillStyle='#604832';ctx.fillRect(x,y,1,12);
-  ctx.fillStyle=g.status==='stranded'?'#cb5a49':form.color;
+  ctx.fillStyle=g.status==='stranded'?'#cb5a49':g.playerOwned?'#f1bd43':form.color;
   ctx.fillRect(x+1,y,5,3);ctx.fillRect(x+1,y+3,3,1);
   ctx.restore();
 }

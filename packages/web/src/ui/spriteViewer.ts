@@ -1,8 +1,9 @@
+import {isWaterVehicle} from '@civtransport/sim';
 import { DIRECTION_NAMES, VEHICLE_DEFS, type VehicleKind } from '@civtransport/sim';
 import { drawTransporterSprite } from '../renderer/sprites.js';
 import { getTransportAtlas, transportHitBounds, transportPreviewPhase, type TransportAtlas } from '../renderer/transportArt.js';
 
-const VEHICLE_ORDER: VehicleKind[] = ['runner', 'donkey', 'horse', 'horse_cart', 'ox_cart', 'handcart', 'barge'];
+const VEHICLE_ORDER: VehicleKind[] = ['runner', 'donkey', 'horse', 'horse_cart', 'ox_cart', 'handcart', 'barge','sailboat'];
 type DirectionMode = number | 'both';
 
 /** Preview the same native atlas decoded by the map, at a common magnification. */
@@ -122,14 +123,14 @@ export class SpriteViewerController {
     // one common magnification, including the 1.5x production world scale.
     const dirs=this.direction==='both'?[0,3]:[this.direction];
     const y=Math.round(h*.69);
-    const bounds=kind==='barge'?[transportHitBounds(kind)]:VEHICLE_ORDER.filter(k=>k!=='barge').map(transportHitBounds);
+    const bounds=isWaterVehicle(kind)?[transportHitBounds(kind)]:VEHICLE_ORDER.filter(k=>!isWaterVehicle(k)).map(transportHitBounds);
     const halfW=Math.max(...bounds.map(b=>b.halfW));
     const top=Math.max(...bounds.map(b=>b.top));
     const bottom=Math.max(...bounds.map(b=>b.bottom));
     const scale=Math.max(1,Math.min(this.zoom,Math.floor((w/dirs.length/2-4)/halfW),Math.floor((y-4)/top),Math.floor((h-y-4)/bottom)));
     const roadHeight=Math.max(14,scale*3);
-    ctx.fillStyle=kind==='barge'?'#397e9e':'#80974e';ctx.fillRect(0,0,w,h);
-    if(kind!=='barge'){
+    ctx.fillStyle=isWaterVehicle(kind)?'#397e9e':'#80974e';ctx.fillRect(0,0,w,h);
+    if(!isWaterVehicle(kind)){
       ctx.fillStyle='#a78758';ctx.fillRect(0,y-roadHeight/2,w,roadHeight);
       ctx.fillStyle='#b99b66';ctx.fillRect(0,y-roadHeight/2+2,w,roadHeight-4);
     }

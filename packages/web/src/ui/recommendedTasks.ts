@@ -1,3 +1,4 @@
+import {isWaterVehicle} from '@civtransport/sim';
 import {CARGO_DEFS,CARGO_KINDS,industryDefinition,processorInputCapacity,cargoRecord,producedCargoKinds,hexDistance,hexEquals,hexKey,type City,type GameSimulation,type HexCoord,type ResourceKind} from '@civtransport/sim';
 
 export interface RecommendedTask {
@@ -31,7 +32,7 @@ export function recommendedTasks(sim:GameSimulation,limit=16):RecommendedTask[] 
   const mailOrigins=new Set<string>();
   for(const v of sim.knownVehicles){
     const o=v.order;
-    if(!o||v.kind==='barge'||v.paused||v.state==='blocked'||v.state==='idle'||
+    if(!o||isWaterVehicle(v.kind)||v.paused||v.state==='blocked'||v.state==='idle'||
       !sim.isDiscovered(o.origin)||!sim.isDiscovered(o.destination))continue;
     const city=sim.getKnownCityAt(o.destination);
     if(!city)continue;

@@ -1,3 +1,4 @@
+import {isWaterVehicle} from '@civtransport/sim';
 import {
   CARGO_DEFS,
   CARGO_ICONS,
@@ -67,6 +68,7 @@ const VEHICLE_ICONS: Record<VehicleKind, string> = {
   ox_cart: '🐂',
   barge: '⛵',
   handcart:'🛒',
+  sailboat:'⛵',
 };
 
 const TERRAIN_ICONS: Record<string, string> = {
@@ -445,7 +447,7 @@ export class AppController {
       const tile = this.sim.getKnownTile(clickedHex);
       if (!tile) return;
       const vehicle=this.sim.knownVehicles.find(v=>v.id===this.selectedVehicleId);
-      if(vehicle?.kind==='barge'&&tile.building!=='wharf'){this.showToast('Choose a freshwater wharf');return;}
+      if(isWaterVehicle(vehicle?.kind)&&tile.building!=='wharf'){this.showToast('Choose a compatible dock');return;}
       this.orderOriginHex = clickedHex;
       // Auto-select from the source unless already carrying an existing load.
       const selected = this.sim.knownVehicles.find(v => v.id === this.selectedVehicleId);
@@ -459,7 +461,7 @@ export class AppController {
     if (this.mode === 'pick_destination') {
       if (!clickedHex || !this.orderOriginHex || !this.selectedVehicleId) return;
       const selected=this.sim.knownVehicles.find(v=>v.id===this.selectedVehicleId);
-      const res = selected?.kind==='barge'?this.sim.assignBargeOrder(selected.id,{stops:[
+      const res = isWaterVehicle(selected?.kind)?this.sim.assignBargeOrder(selected.id,{stops:[
         {wharf:this.orderOriginHex,load:[...this.bargeCargo],unload:[]},{wharf:clickedHex,load:[],unload:[...this.bargeCargo]}],repeat:this.orderRepeat}):this.sim.assignOrder(this.selectedVehicleId, {
         origin: this.orderOriginHex,
         destination: clickedHex,
@@ -1095,19 +1097,19 @@ export class AppController {
     const canBuildStation =
       tile.building === 'none' && tile.terrain !== 'river' && tile.terrain !== 'mountain';
 
-    const dockEdges=this.sim.wharfDockEdges(tile);
+    const dockEdges=this.sim.wharfDockEdges(tile);const coastalEdges=this.sim.coastalDockEdges(tile);
     const recruitment=this.sim.mode==='conflict'&&tile.building==='city_hall'&&city?this.sim.previewInfantryRecruitment(tile):undefined;
     const enterpriseActions=(['plant','warehouse','sawmill','farm','quarry'] as const).filter(a=>a==='warehouse'?tile.building==='station':tile.building==='none');
     const surveyHomes=this.sim.hasPlayerTech('surveying')&&hexNeighbors(tile).some(n=>!this.sim.isDiscovered(n))?this.sim.knownCities.filter(c=>this.sim.previewPlayerExplorer(c.center,tile).ok):[];
     let bodyHtml = '';
     if (this.menuSubtab === 'buy_vehicle') {
-      const cards = (Object.keys(VEHICLE_DEFS) as VehicleKind[]).filter(k=>(k!=='barge'||tile.building==='wharf')&&(k!=='handcart'||this.sim.hasPlayerTech('handcarts')))
+      const cards = (Object.keys(VEHICLE_DEFS) as VehicleKind[]).filter(k=>(!isWaterVehicle(k)||tile.building==='wharf')&&(k!=='handcart'||this.sim.hasPlayerTech('handcarts'))&&(k!=='sailboat'||(this.sim.hasPlayerTech('sailmaking')&&this.sim.hasPlayerTech('coastal_ports'))))
         .map((k) => {
           const d = VEHICLE_DEFS[k];
           const classes = weightClassCapacities(k,this.sim.state.playerTechsUnlocked,this.sim.options.neutralWeights);
-          const role = {runner:"Local courier",donkey:"Rough paths",horse:"Fast plains freight",horse_cart:"Bulk · dirt roads+",ox_cart:"Heavy bulk · cobble",barge:"Mixed bulk · river/lake",handcart:"Local human-powered freight"}[k];
+          const role = {runner:"Local courier",donkey:"Rough paths",horse:"Fast plains freight",horse_cart:"Bulk · dirt roads+",ox_cart:"Heavy bulk · cobble",barge:"Mixed bulk · river/lake",handcart:"Local human-powered freight",sailboat:"Mixed bulk · coastal sea"}[k];
           const annual = Math.round(monthlyUpkeep(k,this.sim.state.playerTechsUnlocked)*SIM_CONFIG.MONTHS_PER_YEAR);
-          const disabled = this.sim.state.playerMoney < d.cost || (k==='barge'?!this.sim.dockWater(tile):!canVehicleEnterTile(tile,k)) ? 'disabled' : '';
+          const disabled = this.sim.state.playerMoney < d.cost || (isWaterVehicle(k)?!this.sim.dockWater(tile,k):!canVehicleEnterTile(tile,k)) ? 'disabled' : '';
           return `
             <button class="submenu-card" data-buy-vehicle="${k}" ${disabled}>
               <span class="purchase-heading"><span class="name">${VEHICLE_ICONS[k]} ${d.label}</span><strong>$${d.cost}</strong></span>
@@ -1125,6 +1127,8 @@ export class AppController {
     } else {
       bodyHtml = `
         <div class="context-actions">
+          ${tile.building==='none'?coastalEdges.map(d=>`<button class="action-btn" data-port-edge="${d}" ${this.sim.previewCoastalPort(tile,d).ok?'':'disabled'}><span>Build Coastal Port · ${DIRECTION_NAMES[d]}</span><strong>$220</strong></button>`).join(''):''}
+          ${tile.building==='wharf'&&this.sim.previewWharfUpgrade(tile).ok?'<button class="action-btn" data-upgrade-wharf>Upgrade Wharf · $100</button>':''}
           ${enterpriseActions.map(a=>{const q=this.sim.previewEnterprise(tile,a);return q.ok?`<button class="action-btn" data-enterprise="${a}"><span>${({plant:'Plant Forest',warehouse:'Upgrade Warehouse',sawmill:'Fund Sawmill',farm:'Fund Farm',quarry:'Fund Quarry'})[a]}</span><strong>$${q.cost}</strong></button>`:'';}).join('')}
           ${surveyHomes.map(c=>`<button class="action-btn" data-survey-home="${c.id}"><span>Survey from ${c.name}</span><strong>$75</strong></button>`).join('')}
           ${tile.bridgeGrade==='foot'?(()=>{const q=this.sim.previewBridgeReinforcement(tile);return `<button class="action-btn" data-ctx="reinforce_bridge" ${q.ok?'':'disabled'} title="${q.reason??'Upgrade cart compatibility'}"><span>Reinforce Bridge</span><span class="action-cost">$${q.cost??55}</span></button>`;})():''}
@@ -1227,6 +1231,8 @@ export class AppController {
     this.menuEl.querySelectorAll<HTMLElement>('[data-repair-id]').forEach(btn=>btn.addEventListener('click',()=>{
       const res=this.sim.repairInfrastructure(btn.dataset.repairId!);this.showToast(res.ok?'Infrastructure repaired':res.reason??'Repair unavailable');this.refreshUI();
     }));
+    this.menuEl.querySelectorAll<HTMLButtonElement>('[data-port-edge]').forEach(btn=>btn.addEventListener('click',()=>{const r=this.sim.buildCoastalPort(this.selectedHex!,Number(btn.dataset.portEdge));this.showToast(r.ok?'Coastal port built':r.reason??'Unavailable');this.refreshUI();}));
+    this.menuEl.querySelector('[data-upgrade-wharf]')?.addEventListener('click',()=>{const r=this.sim.upgradeWharf(this.selectedHex!);this.showToast(r.ok?'Wharf upgraded':r.reason??'Unavailable');this.refreshUI();});
     this.menuEl.querySelectorAll<HTMLButtonElement>('[data-enterprise]').forEach(btn=>btn.addEventListener('click',()=>{const r=this.sim.fundEnterprise(this.selectedHex!,btn.dataset.enterprise as 'plant'|'warehouse'|'sawmill'|'farm'|'quarry');this.showToast(r.ok?'Investment made':r.reason??'Unavailable');this.refreshUI();}));
     this.menuEl.querySelectorAll<HTMLButtonElement>('[data-survey-home]').forEach(btn=>btn.addEventListener('click',()=>{const city=this.sim.knownCities.find(c=>c.id===btn.dataset.surveyHome);if(!city)return;const r=this.sim.dispatchPlayerExplorer(city.center,this.selectedHex!);this.showToast(r.ok?'Explorer dispatched':r.reason??'Unavailable');this.refreshUI();}));
     this.menuEl.querySelector('[data-ctx="reinforce_bridge"]')?.addEventListener('click',()=>{const r=this.sim.reinforceBridge(this.selectedHex!);this.showToast(r.ok?'Bridge reinforced':r.reason??'Unavailable');this.refreshUI();});
@@ -1279,7 +1285,7 @@ export class AppController {
   private startOrderDraft(v: Vehicle): void {
     this.orderFinalCity=v.bargeOrder?.finalCity??v.order?.finalCity;
     this.orderLoading={mode:'available',percent:75,timeoutSeconds:24,...(v.bargeOrder?.loading??v.order?.loading)};
-    if(v.kind==='barge'){
+    if(isWaterVehicle(v.kind)){
       this.mode='barge_order';this.bargeStops=v.bargeOrder?.stops.map(s=>({wharf:{...s.wharf},load:[...s.load],unload:[...s.unload]}))??[];
       this.orderRepeat=v.bargeOrder?.repeat??true;this.refreshUI();return;
     }
@@ -1348,7 +1354,7 @@ export class AppController {
           </button>
           <button class="action-btn" data-vctx="assign">
             <span>Assign Delivery Route</span>
-            <span class="action-cost">${v.kind==='barge'?'Choose ordered wharves':'Pick Origin → Dest'}</span>
+            <span class="action-cost">${isWaterVehicle(v.kind)?'Choose ordered wharves':'Pick Origin → Dest'}</span>
           </button>
           ${this.sellConfirmId===v.id?'<button class="action-btn" data-vctx="cancel-sell">Cancel sale</button>':''}
           <button class="action-btn sell-vehicle" data-vctx="sell" ${details.sale.reason?'disabled':''} title="${details.sale.reason??'Sell empty transporter for half the original purchase price'}"><span>${this.sellConfirmId===v.id?'Confirm sale?':'Sell transporter'}</span><span class="action-cost">${details.sale.reason??'+$'+details.sale.proceeds}</span></button>
@@ -1449,7 +1455,7 @@ export class AppController {
       `;
     } else if(this.mode==='barge_order'){
       const cargos=CARGO_KINDS;
-      this.bannerEl.innerHTML=`<div class="mode-banner road-banner"><div class="road-banner-row"><strong>Barge route · select wharves on map</strong><button class="hud-btn" data-repeat="toggle">${this.orderRepeat?'Repeat':'One trip'}</button><button class="hud-btn" data-barge-undo>Remove last</button><button class="hud-btn primary" data-barge-confirm ${this.bargeStops.length<2?'disabled':''}>Assign route</button><button class="hud-btn" data-banner="done">Cancel</button></div>
+      this.bannerEl.innerHTML=`<div class="mode-banner road-banner"><div class="road-banner-row"><strong>Water route · select docks on map</strong><button class="hud-btn" data-repeat="toggle">${this.orderRepeat?'Repeat':'One trip'}</button><button class="hud-btn" data-barge-undo>Remove last</button><button class="hud-btn primary" data-barge-confirm ${this.bargeStops.length<2?'disabled':''}>Assign route</button><button class="hud-btn" data-banner="done">Cancel</button></div>
       <div class="barge-stops">${this.bargeStops.map((s,i)=>`<div class="barge-stop"><strong>${i+1}. Wharf (${s.wharf.q}, ${s.wharf.r})</strong><div>Load ${cargos.map(c=>`<button class="hud-btn ${s.load.includes(c)?'active':''}" data-barge-cargo="${i}:load:${c}">${cargoWeightLabel(c)}</button>`).join('')}</div><div>Unload ${cargos.map(c=>`<button class="hud-btn ${s.unload.includes(c)?'active':''}" data-barge-cargo="${i}:unload:${c}">${cargoWeightLabel(c)}</button>`).join('')}</div></div>`).join('')}</div>
       ${this.mailFinalCityControl()}${this.loadingControl()}</div>`;
       this.bannerEl.querySelectorAll<HTMLElement>('[data-barge-cargo]').forEach(btn=>btn.addEventListener('click',()=>{
@@ -1473,10 +1479,10 @@ export class AppController {
       `;
     } else if (this.mode === 'pick_destination') {
       const selected=this.sim.knownVehicles.find(v=>v.id===this.selectedVehicleId);
-      const cargoBtns = CARGO_KINDS.filter(c=>selected?.kind!=='barge'||c!=='mail')
+      const cargoBtns = CARGO_KINDS.filter(c=>!isWaterVehicle(selected?.kind)||c!=='mail')
         .map(
           (c) =>
-            `<button class="hud-btn ${(selected?.kind==='barge'?this.bargeCargo.includes(c):this.orderCargo === c) ? 'active' : ''}" data-cargo="${c}" title="${cargoWeightDescription(c)}">${cargoWeightLabel(c)}${selected?' · '+this.sim.getCargoCapacity(selected.kind,c).units:''}</button>`
+            `<button class="hud-btn ${(isWaterVehicle(selected?.kind)?this.bargeCargo.includes(c):this.orderCargo === c) ? 'active' : ''}" data-cargo="${c}" title="${cargoWeightDescription(c)}">${cargoWeightLabel(c)}${selected?' · '+this.sim.getCargoCapacity(selected.kind,c).units:''}</button>`
         )
         .join('');
       const repeatLabel = this.orderRepeat ? 'Repeat: On' : 'Repeat: One-time';
@@ -1526,7 +1532,7 @@ export class AppController {
       btn.addEventListener('click', () => {
         const cargo=(btn as HTMLElement).dataset.cargo as ResourceKind;
         const selected=this.sim.knownVehicles.find(v=>v.id===this.selectedVehicleId);
-        if(selected?.kind==='barge'){this.bargeCargo=this.bargeCargo.includes(cargo)?this.bargeCargo.filter(c=>c!==cargo):[...this.bargeCargo,cargo];}
+        if(isWaterVehicle(selected?.kind)){this.bargeCargo=this.bargeCargo.includes(cargo)?this.bargeCargo.filter(c=>c!==cargo):[...this.bargeCargo,cargo];}
         else this.orderCargo=cargo;
         this.renderModeBanner();
       });

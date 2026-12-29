@@ -17,7 +17,7 @@ describe('technology tree view',()=>{
   });
   it('never exposes a purchase for planned or starter nodes; peaceful omits military',()=>{
     const sim=new GameSimulation(42);
-    expect(technologyTreeHtml(sim,'player','handcarts')).not.toContain('data-ptech=');
+    expect(technologyTreeHtml(sim,'player','improved_hulls')).not.toContain('data-ptech=');
     expect(technologyTreeHtml(sim,'player','wheelmaking')).not.toContain('data-ptech=');
     expect(visibleTechnologies(sim,'civ').map(t=>t.id)).not.toContain('military_organisation');
     expect(visibleTechnologies(new GameSimulation(42,15,{mode:'conflict'}),'civ').map(t=>t.id)).toContain('military_organisation');

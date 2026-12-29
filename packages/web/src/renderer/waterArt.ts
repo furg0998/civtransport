@@ -104,7 +104,7 @@ export function drawWharf(ctx:CanvasRenderingContext2D,tile:HexTile) {
   const e=hexEdgeMidpoint(p.x,p.y,tile.dockEdge);
   const dx=e.x-p.x,dy=e.y-p.y,n=Math.hypot(dx,dy);
   const atlas=getWaterwayAtlas();
-  if(!atlas.draw(ctx,wharfFrame(tile.dockEdge),p)){
+  if(!atlas.draw(ctx,wharfFrame(tile.dockEdge,tile.dockType==='sea'),p)){
     ctx.save();ctx.translate(p.x,p.y);ctx.rotate(Math.atan2(dy,dx));
     // Storage yard sits on the landward side of the timber deck.
     ctx.fillStyle='#806b50';ctx.fillRect(-22,-13,24,26);
@@ -118,7 +118,7 @@ export function drawWharf(ctx:CanvasRenderingContext2D,tile:HexTile) {
   // The authored sprite uses a foreshortened ground plane, not a rotated screen rect.
   const angle=-tile.dockEdge*Math.PI/3,cs=Math.cos(angle),sn=Math.sin(angle);
   const ux=dx/n,uy=dy/n;
-  const positions=wharfCargoPiles(tile.stockpile).map((cargo,i)=>{
+  const positions=stockCargoPiles(tile.stockpile,SIM_CONFIG.WHARF_STORAGE*(tile.wharfUpgraded?2:1)).map((cargo,i)=>{
     // A compact 3 by 4 yard; painter sort keeps the near piles in front.
     const a=-18+(i%3)*8,b=-9+Math.floor(i/3)*6;
     const x=atlas.ready?p.x+a*cs-b*sn:p.x+a*ux-b*uy;
@@ -131,13 +131,13 @@ export function drawWharf(ctx:CanvasRenderingContext2D,tile:HexTile) {
 /** A station has a separate 80-unit stockpile for each land cargo,
  * not the wharf's shared 120-unit capacity. Render only stored inventory,
  * not cargo in vehicles or adjacent producers. Same native cargo sprites. */
-export function stationCargoPiles(stock:Readonly<Record<ResourceKind,number>>):ResourceKind[]{
-  return stockCargoPiles(stock,BULK_CARGO_KINDS.length*SIM_CONFIG.MAX_TILE_STOCKPILE);
+export function stationCargoPiles(stock:Readonly<Record<ResourceKind,number>>,warehouse=false):ResourceKind[]{
+  return stockCargoPiles(stock,BULK_CARGO_KINDS.length*SIM_CONFIG.MAX_TILE_STOCKPILE*(warehouse?2:1));
 }
 export function drawStationStock(ctx:CanvasRenderingContext2D,tile:HexTile,position:{x:number;y:number}){
   if(tile.building!=='station')return;
   const atlas=getWaterwayAtlas();
-  for(const [i,cargo] of stationCargoPiles(tile.stockpile).entries()){
+  for(const [i,cargo] of stationCargoPiles(tile.stockpile,tile.warehouse).entries()){
     const pile={x:Math.round(position.x-12+(i%4)*8),y:Math.round(position.y+5+Math.floor(i/4)*6)};
     if(!atlas.draw(ctx,wharfCargoFrame(cargo),pile))drawCargoPile(ctx,cargo,pile.x,pile.y);
   }

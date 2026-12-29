@@ -179,12 +179,13 @@ describe('mail sourcing, validation and payment',()=>{
 });
 
 describe('current fleet unit economics and access',()=>{
-  const kinds=(Object.keys(VEHICLE_DEFS) as VehicleKind[]).filter(k=>k!=='barge');
+  const kinds=(Object.keys(VEHICLE_DEFS) as VehicleKind[]).filter(k=>k!=='barge'&&k!=='sailboat');
   for(const kind of kinds){
     it(`${kind}: actual capacity, purchase, one payment and city contribution`,()=>{
       const s=orderFixture(kind==='ox_cart'?'cobble':'dirt');
       // This fixture unlocks Pack Saddles for cobble access, but the ox's
       // capacity must still be its own unmodified 45 units.
+      if(kind==='handcart')s.state.playerTechsUnlocked.push('handcarts');
       const before=s.state.playerMoney,v=buy(s,kind,FARM),capacity=s.getCargoCapacity(kind,'food').units;
       expect(s.getVehicleCapacity(kind)).toBe(VEHICLE_DEFS[kind].capacity);
       expect(before-s.state.playerMoney).toBe(VEHICLE_DEFS[kind].cost);
@@ -216,6 +217,7 @@ describe('current fleet unit economics and access',()=>{
     const s=orderFixture();
     s.state.metrics.totalUnitsDelivered.wood=100; // prior terminal deliveries for research fixture
     expect(s.researchPlayerTech('pack_saddles').ok).toBe(true);
+    s.state.playerTechsUnlocked.push('timber_bridges','surveying','warehousing');
     expect(s.researchPlayerTech('cobblestone_roads').ok).toBe(true);
     expect(s.researchPlayerTech('reinforced_axles').ok).toBe(true);
     for(const k of kinds){

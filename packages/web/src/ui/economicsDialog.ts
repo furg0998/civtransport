@@ -4,10 +4,10 @@ import {CARGO_DEFS,CARGO_KINDS,CARGO_TIME_PROFILES,VEHICLE_DEFS,cargoPayment,pay
 
 import {cargoWeightLabel} from './cargoLabels.js';
 
-const kinds=(Object.keys(VEHICLE_DEFS) as VehicleKind[]).filter(k=>k!=='barge');
+const kinds=(Object.keys(VEHICLE_DEFS) as VehicleKind[]).filter(k=>k!=='barge'&&k!=='sailboat');
 // Preserve the courier-first default; the rest comes from the catalogue.
 const cargoKinds: readonly ResourceKind[]=['mail',...CARGO_KINDS.filter(c=>c!=='mail')];
-const colors=['#e9b562','#c2cbd8','#7bddb4','#77b8f5','#d998df'];
+const colors=['#e9b562','#c2cbd8','#7bddb4','#77b8f5','#d998df','#df9269'];
 const distances=[2,5,10,15,20,25];
 type Series={label:string;color:string;values:(number|null)[]};
 const money=(n:number)=>'$'+Math.round(n);
@@ -103,7 +103,7 @@ export class EconomicsDialog {
       <details class="econ-note"><summary>Estimate assumptions</summary>Rested start, empty return. Supply estimates use steady production and partial loads/waiting; actual stock varies. Ongoing profit uses cumulative costs, payback covers transporter purchase only (not roads). Excludes traffic, city bonuses and stations. Uniform terrain; mountain assumes a legal pass. ${surface==='cobble'&&!this.sim.hasPlayerTech('cobblestone_roads')?'Cobblestone is hypothetical until researched.':''}</details>
       <h3>Water network comparison · ${current}</h3>
       <p>Illustrative mixed hold (up to 30 selected cargo + 30 heavy cargo); two $100 wharves included. City payment is split across contributing vehicles only on final delivery. Wharf/station waiting does not age cargo; barge travel ages it at half rate. Feeder scenario includes two carts and illustrative trip costs/time, not road construction or queueing. Water route length and useful distance are assumed equal for these scenarios.</p>
-      ${vehicle?.bargeOrder?`<p>Assigned water legs: ${vehicle.bargeOrder.stops.slice(1).map((stop,i)=>{const t=this.sim.bargeRouteSeconds(vehicle.bargeOrder!.stops[i].wharf,stop.wharf);return t===null?'Unavailable':t.toFixed(1)+'s';}).join(' · ')}</p>`:''}
+      ${vehicle?.bargeOrder?`<p>Assigned water legs: ${vehicle.bargeOrder.stops.slice(1).map((stop,i)=>{const t=this.sim.bargeRouteSeconds(vehicle.bargeOrder!.stops[i].wharf,stop.wharf,vehicle.kind);return t===null?'Unavailable':t.toFixed(1)+'s';}).join(' · ')}</p>`:''}
       <div class="econ-table-wrap"><table><thead><tr><th>Hexes</th><th>Units / weight</th><th>Out s</th><th>Return s</th><th>Gross</th><th>Costs</th><th>Profit/mo</th><th>Capital</th><th>ROI/yr</th><th>Payback mo</th></tr></thead><tbody>${waterRows}</tbody></table></div>
       <h3>Investment at ${distance} hexes</h3><div class="econ-table-wrap"><table><thead><tr><th>Transporter</th><th title="Purchase price">Buy $</th><th title="Annual upkeep">Upkeep $/yr</th><th title="Net operating profit per game month">Net $/mo</th><th title="Annual operating return on purchase price">ROI / yr</th><th title="Estimated months to recover purchase price">Payback (mo)</th></tr></thead><tbody>
       ${samples.map(s=>{const v=s.samples[distances.indexOf(distance)];return '<tr><th scope="row">'+VEHICLE_DEFS[s.kind].label+'</th>'+

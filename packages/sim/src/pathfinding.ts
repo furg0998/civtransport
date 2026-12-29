@@ -16,7 +16,7 @@ export function canVehicleEnterTile(
   tile: HexTile,
   vehicleKind: VehicleKind
 ): boolean {
-  if(vehicleKind==='barge')return false;
+  if(vehicleKind==='barge'||vehicleKind==='sailboat')return false;
   if (!isRoadMaskComplete(tile, tile.roadMask)) return false;
   const vDef = VEHICLE_DEFS[vehicleKind];
   const tDef = TERRAIN_DEFS[tile.terrain];

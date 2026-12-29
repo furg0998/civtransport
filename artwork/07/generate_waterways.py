@@ -142,6 +142,26 @@ def barge(direction, loaded):
     line([(10,0,3),(12,0,3)],deep)
     return im
 
+def sailboat(direction,loaded):
+    im=barge(direction,loaded)
+    d=ImageDraw.Draw(im);_,_,p,_,_,_=sprite(direction)
+    # The mast and cloth stay upright across all six projected directions.
+    x,y=p(2,0,3)
+    d.line((x,y,x,y-22),fill="#523d2d",width=2)
+    side=-1 if direction in (2,3,4) else 1
+    d.polygon([(x+side,y-21),(x+side*13,y-5),(x+side,y-4)],fill="#e9dcb6",outline="#9f8659")
+    d.line((x+side*4,y-15,x+side*4,y-6),fill="#c0ac83")
+    d.line((x,y-4,x+side*14,y-4),fill="#614936")
+    d.rectangle((x-1,y-23,x+1,y-21),fill="#bc5b48")
+    return im
+
+def port(direction):
+    im=wharf(direction);d=ImageDraw.Draw(im);_,_,p,_,_,_=sprite(direction)
+    x,y=p(-9,8,4)
+    d.rectangle((x-5,y-6,x+5,y+1),fill="#756a54",outline="#4d443a")
+    d.polygon([(x-6,y-6),(x,y-11),(x+6,y-6)],fill="#467786",outline="#354b51")
+    return im
+
 def wake(direction,phase):
     im,d,p,poly,line,dot=sprite(direction)
     # Movement only, sparse trails behind the stern; phase cycles by progress.
@@ -199,11 +219,14 @@ def cargo(kind):
 # rows 7+: material-specific cargo sprites, six per row.
 # Keep IDs in catalogue order; every kind needs its own cargo() branch.
 cargo_kinds=["food","wood","stone","mail","planks","stone_blocks","copper_ore","tools","luxury"]
-atlas=Image.new("RGBA",(W*6,H*(7+math.ceil(len(cargo_kinds)/6))))
+sea_row=7+math.ceil(len(cargo_kinds)/6)
+atlas=Image.new("RGBA",(W*6,H*(sea_row+3)))
 for direction in range(6):
     for row,im in [(0,wharf(direction)),(1,barge(direction,False)),(2,barge(direction,True))]+[(3+i,wake(direction,i)) for i in range(4)]:
         atlas.paste(im,(direction*W,row*H))
 for i,kind in enumerate(cargo_kinds):atlas.paste(cargo(kind),((i%6)*W,(7+i//6)*H))
+for direction in range(6):
+    for row,im in [(sea_row,sailboat(direction,False)),(sea_row+1,sailboat(direction,True)),(sea_row+2,port(direction))]:atlas.paste(im,(direction*W,row*H))
 atlas.save(OUT,optimize=True)
 def rect(d,row):return [d*W,row*H,W,H]
 bounds=[]
@@ -216,6 +239,7 @@ manifest={"version":1,"atlas":"waterways.png","cell":[W,H],"anchor":[AX,AY],"dir
           "barges":{"empty":[rect(d,1) for d in range(6)],"loaded":[rect(d,2) for d in range(6)],
                     "wake":[[rect(d,3+i) for i in range(4)] for d in range(6)],
                     "bounds":[min(b[0] for b in bounds),min(b[1] for b in bounds),max(b[2] for b in bounds),max(b[3] for b in bounds)]},
+          "sailboats":{"empty":[rect(d,sea_row) for d in range(6)],"loaded":[rect(d,sea_row+1) for d in range(6)]},"ports":[rect(d,sea_row+2) for d in range(6)],
           "cargo":{kind:rect(i%6,7+i//6) for i,kind in enumerate(cargo_kinds)}}
 (HERE/"waterway_manifest.json").write_text(json.dumps(manifest,indent=2)+"\n")
 print(OUT,atlas.size,manifest["barges"]["bounds"])
