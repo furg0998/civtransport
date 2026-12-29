@@ -1,5 +1,6 @@
 import { hexKey, researchAge } from '@civtransport/sim';
 import { createSavedGame, restoreSavedGame, savedGameMetadata, SAVE_DATABASE, type SavedGame } from './gameSave.js';
+import {renderSaveThumbnail,boundedThumbnail} from './saveThumbnail.js';
 import { SaveCodecError } from './saveCodec.js';
 
 export const STORAGE_SCHEMA_VERSION=2;
@@ -20,7 +21,7 @@ export function storageError(error:unknown):SaveStorageError {
   return new SaveStorageError('unavailable',error instanceof Error?error.message:'Browser storage is unavailable.');
 }
 export interface GameMetadata extends NonNullable<ReturnType<typeof savedGameMetadata>> {
-  id:string;name:string;createdAt:number;updatedAt:number;revision:number;knownCities:number;age?:number;
+  id:string;name:string;createdAt:number;updatedAt:number;revision:number;knownCities:number;age?:number;thumbnail?:Blob;
 }
 export interface GameRecord {metadata:GameMetadata;game:SavedGame;thumbnail?:Blob}
 interface LatestRecord {gameId:string;game:SavedGame;thumbnail?:Blob}
@@ -30,11 +31,11 @@ interface Marker {status:'none'|'migrated';id?:string;legacySavedAt?:number;seed
 export function normalizeGameName(name:string):string {
   const n=name.trim();if(!n||Array.from(n).length>80)throw new Error('Enter a game name of 1–80 characters.');return n;
 }
-function metadata(id:string,name:string,game:SavedGame,revision:number,createdAt:number):GameMetadata {
+function metadata(id:string,name:string,game:SavedGame,revision:number,createdAt:number,thumbnail?:Blob):GameMetadata {
   const m=savedGameMetadata(game);if(!m)throw new SaveStorageError('corrupt','The game snapshot metadata is invalid.');
   const state=game.simulation.state;
   const knownCities=state.cities.filter(c=>game.simulation.options.discovery==='all'||state.discovered[hexKey(c.center)]===true).length;
-  return {...m,id,name,createdAt,updatedAt:game.savedAt,revision,knownCities,age:researchAge(state,'player')};
+  return {...m,id,name,createdAt,updatedAt:game.savedAt,revision,knownCities,age:researchAge(state,'player'),thumbnail:boundedThumbnail(thumbnail)};
 }
 function request<T>(r:IDBRequest<T>):Promise<T>{return new Promise((resolve,reject)=>{r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});}
 function checked(m:GameMetadata|undefined,id:string,expected?:number):GameMetadata{
@@ -95,9 +96,9 @@ export class NamedGameStore {
       let recovered:SavedGame;
       try{const {sim,view}=restoreSavedGame(original);recovered=createSavedGame(sim,view,(original as SavedGame).savedAt);}
       catch(e){return {status:'invalid',error:storageError(e)};}
-      const id=this.uuid(),m=metadata(id,'Recovered game · '+recovered.simulation.state.seed,recovered,1,recovered.savedAt);
+      const thumbnail=renderSaveThumbnail(recovered),id=this.uuid(),m=metadata(id,'Recovered game · '+recovered.simulation.state.seed,recovered,1,recovered.savedAt,thumbnail);
       await request(tx.objectStore(S.metadata).add(m));
-      await request(tx.objectStore(S.latest).add(record(id,recovered)));
+      await request(tx.objectStore(S.latest).add(record(id,recovered,thumbnail)));
       await request(tx.objectStore(S.settings).add({status:'migrated',id,legacySavedAt:recovered.savedAt,seed:m.seed},MIGRATION));
       return {status:'migrated'};
     });
@@ -115,15 +116,17 @@ export class NamedGameStore {
     });
   }
   async create(name:string,game:SavedGame,thumbnail?:Blob):Promise<GameMetadata>{
-    const id=this.uuid(),m=metadata(id,normalizeGameName(name),game,1,Date.now());
+    thumbnail=boundedThumbnail(thumbnail??renderSaveThumbnail(game));
+    const id=this.uuid(),m=metadata(id,normalizeGameName(name),game,1,Date.now(),thumbnail);
     return this.tx([S.metadata,S.latest],'readwrite',async tx=>{
       await request(tx.objectStore(S.metadata).add(m));await request(tx.objectStore(S.latest).add(record(id,game,thumbnail)));return m;
     });
   }
   async save(id:string,expected:number,game:SavedGame,thumbnail?:Blob):Promise<GameMetadata>{
+    thumbnail=boundedThumbnail(thumbnail??renderSaveThumbnail(game));
     return this.tx([S.metadata,S.latest],'readwrite',async tx=>{
       const old=checked(await request(tx.objectStore(S.metadata).get(id)),id,expected);
-      const m=metadata(id,old.name,game,old.revision+1,old.createdAt);
+      const m=metadata(id,old.name,game,old.revision+1,old.createdAt,thumbnail);
       await request(tx.objectStore(S.latest).put(record(id,game,thumbnail)));await request(tx.objectStore(S.metadata).put(m));return m;
     });
   }
@@ -140,7 +143,7 @@ export class NamedGameStore {
       checked(await request(tx.objectStore(S.metadata).get(id)),id,expected);
       const row=await request<LatestRecord|undefined>(tx.objectStore(S.latest).get(id));
       if(!row)throw new SaveStorageError('corrupt','The saved snapshot is missing.');
-      const m=metadata(newId,name,row.game,1,Date.now());
+      const m=metadata(newId,name,row.game,1,Date.now(),row.thumbnail);
       await request(tx.objectStore(S.metadata).add(m));await request(tx.objectStore(S.latest).add({...row,gameId:newId}));return m;
     });
   }

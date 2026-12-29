@@ -31,6 +31,8 @@ export class GameSession {
   private active:GameMetadata|null=null;
   private gameName='';
   private refreshTitle:(()=>Promise<void>)|null=null;
+  private thumbnailUrls:string[]=[];
+  private clearThumbnails(){for(const url of this.thumbnailUrls)URL.revokeObjectURL(url);this.thumbnailUrls=[];}
   constructor(private readonly root:HTMLElement,private readonly store:NamedGameStore=new NamedGameStore(),private readonly coastal=false){
     window.addEventListener('focus',()=>{if(!this.busy)void this.refreshTitle?.();});
     this.showTitle();
@@ -40,14 +42,14 @@ export class GameSession {
   }
 
   private launch(sim:GameSimulation,view:SavedView,active:GameMetadata|null,name:string):void {
-    this.generation++;this.refreshTitle=null;this.mapPreview?.dispose();this.mapPreview=null;this.dialog?.remove();this.dialog=null;
+    this.generation++;this.refreshTitle=null;this.clearThumbnails();this.mapPreview?.dispose();this.mapPreview=null;this.dialog?.remove();this.dialog=null;
     this.controller?.dispose();this.sim=sim;this.active=active;this.gameName=name;
     this.controller=new AppController(this.root,sim,()=>this.openGameMenu(),view);
     this.busy=false;
   }
 
   private showTitle():void {
-    this.generation++;const generation=this.generation;
+    this.generation++;this.clearThumbnails();const generation=this.generation;
     this.mapPreview?.dispose();this.mapPreview=null;this.dialog?.remove();this.dialog=null;
     this.controller?.dispose();this.controller=null;this.sim=null;this.active=null;this.busy=false;
     this.root.removeAttribute('data-map-mode');
@@ -98,7 +100,7 @@ export class GameSession {
     const status=screen.querySelector<HTMLElement>('.start-status')!;
     const info=screen.querySelector<HTMLElement>('[data-save-info]')!;
     const list=screen.querySelector<HTMLElement>('[data-saves]')!;
-    let refreshing=false;
+    let refreshVersion=0;
     const valid=()=>generation===this.generation;
     const setBusy=(value:boolean)=>{
       if(!valid())return;this.busy=value;
@@ -124,20 +126,27 @@ export class GameSession {
         button('Rename',async()=>{const n=window.prompt('Rename this game',m.name);if(n===null)return;await run(async()=>{await this.store.rename(m.id,n);await refresh();if(valid())status.textContent='Game renamed.';},'Renaming…');}),
         button('Duplicate',async()=>{const n=window.prompt('Name for the copy',Array.from(m.name+' copy').slice(0,80).join(''));if(n===null)return;await run(async()=>{await this.store.duplicate(m.id,n,m.revision);await refresh();if(valid())status.textContent='Game duplicated.';},'Duplicating…');}),
         button('Delete',async()=>{if(!window.confirm('Delete “'+m.name+'” and its backups? This cannot be undone.'))return;await run(async()=>{await this.store.delete(m.id,m.revision);await refresh();if(valid())status.textContent='Game deleted.';},'Deleting…');}));
-      wrapper.append(title,details,saved,actions);return wrapper;
+      const thumbnail=document.createElement('div');thumbnail.className='save-thumbnail';thumbnail.textContent='Map preview unavailable';
+      if(m.thumbnail instanceof Blob){
+        const img=document.createElement('img');img.alt='Discovered map of '+m.name;img.loading='lazy';
+        const url=URL.createObjectURL(m.thumbnail);this.thumbnailUrls.push(url);img.src=url;
+        img.addEventListener('error',()=>{thumbnail.textContent='Map preview unavailable';URL.revokeObjectURL(url);},{once:true});
+        thumbnail.replaceChildren(img);
+      }
+      const content=document.createElement('div');content.className='save-card-content';content.append(title,details,saved);
+      wrapper.append(thumbnail,content,actions);return wrapper;
     };
     const refresh=async()=>{
-      if(refreshing||!valid())return;refreshing=true;
+      if(!valid())return;const version=++refreshVersion;
       info.textContent='Checking browser saves…';
       try{
-        const migration=await this.store.initialize();const games=await this.store.list();if(!valid())return;
-        list.replaceChildren(...games.map(card));
+        const migration=await this.store.initialize();const games=await this.store.list();if(!valid()||version!==refreshVersion)return;
+        this.clearThumbnails();list.replaceChildren(...games.map(card));
         info.textContent=games.length?games.length+' local saved game'+(games.length===1?'':'s'):'No saved games yet.';
         if(migration.status==='invalid')info.textContent+=' Previous single-slot save could not be migrated: '+migration.error.message+' Original retained.';
         if(migration.status==='migrated')status.textContent='Your previous game was recovered into a named save.';
         if(this.busy)list.querySelectorAll<HTMLButtonElement>('button').forEach(b=>b.disabled=true);
-      }catch(e){if(valid()){info.textContent='Local saves unavailable';status.textContent=errorMessage(e);}}
-      finally{refreshing=false;}
+      }catch(e){if(valid()&&version===refreshVersion){info.textContent='Local saves unavailable';status.textContent=errorMessage(e);}}
     };
     this.refreshTitle=refresh;
     screen.querySelector('[data-refresh]')?.addEventListener('click',()=>{void refresh();});

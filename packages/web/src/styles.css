@@ -1096,3 +1096,8 @@ body,
   .save-card-list{max-height:none}
   .start-panel:has(.start-columns){margin:0 auto}
 }
+.save-card{display:grid;grid-template-columns:100px minmax(0,1fr);gap:10px;align-items:start}
+.save-card-content{min-width:0}
+.save-card-actions{grid-column:1/-1;margin-top:0}
+.save-thumbnail{aspect-ratio:8/5;background:#101c24;border:1px solid #586b73;border-radius:6px;overflow:hidden;display:grid;place-items:center;text-align:center;color:var(--text-muted);font-size:10px}
+.save-thumbnail img{width:100%;height:100%;object-fit:contain;display:block}
