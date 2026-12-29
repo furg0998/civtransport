@@ -1,23 +1,26 @@
 import {GameSimulation, MAP_SIZES, mapTileCount} from '@civtransport/sim';
 import {AppController} from './appController.js';
 import {FullMapPreview} from './fullMapPreview.js';
-import {BrowserGameStore, createSavedGame, parseGameSeed, randomGameSeed, restoreSavedGame, savedGameMetadata, type SavedView} from './gameSave.js';
+import {createSavedGame, parseGameSeed, randomGameSeed, restoreSavedGame, type SavedView} from './gameSave.js';
+import {NamedGameStore, normalizeGameName, storageError, type GameMetadata} from './namedGameStore.js';
+import {DEFAULT_ZOOM} from '../renderer/canvasRenderer.js';
 
 const artwork=new URL('../../../../docs/evidence/stage-08-feedback/new-settlement.jpg',import.meta.url).href;
 const months=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-type Storage=Pick<BrowserGameStore,'read'|'write'>;
-function saveLabel(value:unknown):string|null {
-  const m=savedGameMetadata(value);if(!m)return null;
+const initialView:SavedView={camera:{x:0,y:0,zoom:DEFAULT_ZOOM},speed:1,paused:false,tooltipsEnabled:true,showTransportBars:false};
+function saveLabel(m:GameMetadata):string {
   const size=MAP_SIZES.find(s=>s.radius===m.radius)?.label??'Custom';
-  return `${size} · Seed ${m.seed} · Y${m.year} ${months[m.month-1]} · ${m.mode==='conflict'?'Conflict':'Peaceful'}`;
+  return `${size} · Seed ${m.seed} · Y${m.year} ${months[m.month-1]} · ${m.mode==='conflict'?'Conflict':'Peaceful'} · ${m.knownCities} known cities`;
 }
-function errorMessage(error:unknown):string {
-  if(error instanceof Error&&error.name==='QuotaExceededError')return 'Browser storage is full. Your previous save was not replaced.';
-  return error instanceof Error?error.message:'Browser storage is unavailable.';
+const date=(at:number)=>new Date(at).toLocaleString();
+function errorMessage(error:unknown):string{return storageError(error).message;}
+function button(label:string,action:()=>void|Promise<void>,primary=false):HTMLButtonElement{
+  const b=document.createElement('button');b.type='button';b.className='start-button '+(primary?'primary':'secondary');b.textContent=label;
+  b.addEventListener('click',()=>{void action();});return b;
 }
 
-/** One session and one animation loop; switching games disposes global input
- * listeners. No simulation exists or advances behind the title screen. */
+/** One simulation/controller/animation loop per tab, with explicit slot
+ * identity and generation checks across every asynchronous navigation. */
 export class GameSession {
   private controller:AppController|null=null;
   private sim:GameSimulation|null=null;
@@ -25,16 +28,20 @@ export class GameSession {
   private mapPreview:FullMapPreview|null=null;
   private generation=0;
   private busy=false;
-  constructor(private readonly root:HTMLElement,private readonly store:Storage=new BrowserGameStore(),private readonly coastal=false){
+  private active:GameMetadata|null=null;
+  private gameName='';
+  private refreshTitle:(()=>Promise<void>)|null=null;
+  constructor(private readonly root:HTMLElement,private readonly store:NamedGameStore=new NamedGameStore(),private readonly coastal=false){
+    window.addEventListener('focus',()=>{if(!this.busy)void this.refreshTitle?.();});
     this.showTitle();
   }
   tick(time:number,dt:number):void {
     if(this.controller&&!this.dialog&&!this.busy)this.controller.tick(time,dt);
   }
 
-  private launch(sim:GameSimulation,view?:SavedView):void {
-    this.generation++;this.mapPreview?.dispose();this.mapPreview=null;this.dialog?.remove();this.dialog=null;
-    this.controller?.dispose();this.sim=sim;
+  private launch(sim:GameSimulation,view:SavedView,active:GameMetadata|null,name:string):void {
+    this.generation++;this.refreshTitle=null;this.mapPreview?.dispose();this.mapPreview=null;this.dialog?.remove();this.dialog=null;
+    this.controller?.dispose();this.sim=sim;this.active=active;this.gameName=name;
     this.controller=new AppController(this.root,sim,()=>this.openGameMenu(),view);
     this.busy=false;
   }
@@ -42,7 +49,7 @@ export class GameSession {
   private showTitle():void {
     this.generation++;const generation=this.generation;
     this.mapPreview?.dispose();this.mapPreview=null;this.dialog?.remove();this.dialog=null;
-    this.controller?.dispose();this.controller=null;this.sim=null;this.busy=false;
+    this.controller?.dispose();this.controller=null;this.sim=null;this.active=null;this.busy=false;
     this.root.removeAttribute('data-map-mode');
     this.root.innerHTML=`
       <main class="start-screen" aria-labelledby="game-title">
@@ -52,12 +59,15 @@ export class GameSession {
             <h1 id="game-title">Civ<span>Transport</span></h1>
             <p>Build routes. Connect settlements. Explore the world.</p>
           </header>
-          <section class="saved-game-panel" aria-label="Saved game">
-            <div><h2>Continue game</h2><p data-save-info>Checking browser save…</p></div>
-            <button type="button" class="start-button secondary" data-continue disabled>Continue</button>
+          <div class="start-columns">
+          <section class="saved-games" aria-label="Saved games">
+            <div class="save-heading"><h2>Saved games</h2><button class="start-button secondary" data-refresh type="button">Refresh</button></div>
+            <p data-save-info role="status">Checking browser saves…</p>
+            <div data-saves class="save-card-list"></div>
           </section>
           <form class="new-game-form">
             <h2>New game</h2>
+            <div class="seed-field game-name-field"><label for="game-name">Game name</label><div class="seed-input-row"><input id="game-name" name="name" maxlength="80" value="New world" autocomplete="off" required></div></div>
             <fieldset class="size-fieldset">
               <legend>Map size</legend>
               <div class="size-grid">
@@ -75,83 +85,123 @@ export class GameSession {
             </div>
             <button class="start-button primary" type="submit" data-start>Start new game</button>
           </form>
+          </div>
           <p class="start-status" role="status" aria-live="polite"></p>
-          <p class="save-footnote">One local save slot. Starting a new game does not overwrite it.</p>
+          <p class="save-footnote">Games are saved on this browser and website only. Starting a new game never replaces another.</p>
         </section>
       </main>`;
     const screen=this.root.querySelector<HTMLElement>('.start-screen')!;
-    // Existing in-game art, not an external image. Decorative only.
     screen.style.setProperty('--start-landscape',`url("${artwork}")`);
     const form=screen.querySelector<HTMLFormElement>('.new-game-form')!;
     const seed=screen.querySelector<HTMLInputElement>('#world-seed')!;
+    const name=screen.querySelector<HTMLInputElement>('#game-name')!;
     const status=screen.querySelector<HTMLElement>('.start-status')!;
     const info=screen.querySelector<HTMLElement>('[data-save-info]')!;
-    const cont=screen.querySelector<HTMLButtonElement>('[data-continue]')!;
+    const list=screen.querySelector<HTMLElement>('[data-saves]')!;
+    let refreshing=false;
+    const valid=()=>generation===this.generation;
     const setBusy=(value:boolean)=>{
-      this.busy=value;form.querySelectorAll<HTMLInputElement|HTMLButtonElement>('button,input').forEach(e=>e.disabled=value);
-      cont.disabled=value||!cont.dataset.available;
+      if(!valid())return;this.busy=value;
+      screen.querySelectorAll<HTMLInputElement|HTMLButtonElement>('button,input').forEach(e=>e.disabled=value);
     };
+    const run=async(action:()=>Promise<void>,message:string)=>{
+      if(this.busy||!valid())return;
+      setBusy(true);status.textContent=message;
+      try{await action();}catch(e){if(valid())status.textContent=errorMessage(e);}
+      finally{if(valid())setBusy(false);}
+    };
+    const card=(m:GameMetadata)=>{
+      const wrapper=document.createElement('article');wrapper.className='save-card';wrapper.dataset.saveId=m.id;
+      const title=document.createElement('h3');title.textContent=m.name;
+      const details=document.createElement('p');details.textContent=saveLabel(m);
+      const saved=document.createElement('p');saved.textContent='Saved '+date(m.savedAt);
+      const actions=document.createElement('div');actions.className='save-card-actions';
+      const open=button('Continue',()=>run(async()=>{
+        const row=await this.store.read(m.id);if(!valid())return;
+        const {sim,view}=restoreSavedGame(row.game);this.launch(sim,view,row.metadata,row.metadata.name);
+      },'Loading saved game…'),true);open.dataset.continue=m.id;
+      actions.append(open,
+        button('Rename',async()=>{const n=window.prompt('Rename this game',m.name);if(n===null)return;await run(async()=>{await this.store.rename(m.id,n);await refresh();if(valid())status.textContent='Game renamed.';},'Renaming…');}),
+        button('Duplicate',async()=>{const n=window.prompt('Name for the copy',Array.from(m.name+' copy').slice(0,80).join(''));if(n===null)return;await run(async()=>{await this.store.duplicate(m.id,n,m.revision);await refresh();if(valid())status.textContent='Game duplicated.';},'Duplicating…');}),
+        button('Delete',async()=>{if(!window.confirm('Delete “'+m.name+'” and its backups? This cannot be undone.'))return;await run(async()=>{await this.store.delete(m.id,m.revision);await refresh();if(valid())status.textContent='Game deleted.';},'Deleting…');}));
+      wrapper.append(title,details,saved,actions);return wrapper;
+    };
+    const refresh=async()=>{
+      if(refreshing||!valid())return;refreshing=true;
+      info.textContent='Checking browser saves…';
+      try{
+        const migration=await this.store.initialize();const games=await this.store.list();if(!valid())return;
+        list.replaceChildren(...games.map(card));
+        info.textContent=games.length?games.length+' local saved game'+(games.length===1?'':'s'):'No saved games yet.';
+        if(migration.status==='invalid')info.textContent+=' Previous single-slot save could not be migrated: '+migration.error.message+' Original retained.';
+        if(migration.status==='migrated')status.textContent='Your previous game was recovered into a named save.';
+        if(this.busy)list.querySelectorAll<HTMLButtonElement>('button').forEach(b=>b.disabled=true);
+      }catch(e){if(valid()){info.textContent='Local saves unavailable';status.textContent=errorMessage(e);}}
+      finally{refreshing=false;}
+    };
+    this.refreshTitle=refresh;
+    screen.querySelector('[data-refresh]')?.addEventListener('click',()=>{void refresh();});
     screen.querySelector('[data-random]')?.addEventListener('click',()=>{seed.value=String(randomGameSeed());});
     form.addEventListener('submit',e=>{
       e.preventDefault();if(this.busy)return;
       const data=new FormData(form),n=parseGameSeed(seed.value),radius=Number(data.get('radius')),mode=data.get('mode')==='conflict'?'conflict':'peaceful';
       if(n===null){status.textContent='Enter a whole seed number between 0 and 4,294,967,295.';seed.focus();return;}
       if(!MAP_SIZES.some(s=>s.radius===radius)){status.textContent='Choose a map size.';return;}
-      setBusy(true);status.textContent='Generating your world…';
-      // Yield a frame so the status is visible before large-map generation.
-      requestAnimationFrame(()=>setTimeout(()=>{
-        if(generation!==this.generation)return;
-        try{this.launch(new GameSimulation(n,radius,{coastal:this.coastal,geography:'regional-v2',mode}));}
-        catch(err){status.textContent=errorMessage(err);setBusy(false);}
-      },0));
+      let named:string;try{named=normalizeGameName(name.value);}catch(e){status.textContent=errorMessage(e);name.focus();return;}
+      void run(async()=>{
+        // Let the browser paint progress before synchronous world generation.
+        await new Promise<void>(resolve=>requestAnimationFrame(()=>setTimeout(resolve,0)));if(!valid())return;
+        const sim=new GameSimulation(n,radius,{coastal:this.coastal,geography:'regional-v2',mode});
+        try{
+          await this.store.initialize();
+          const m=await this.store.create(named,createSavedGame(sim,initialView));if(valid())this.launch(sim,initialView,m,named);
+        }catch(e){
+          if(!valid())return;
+          status.textContent=errorMessage(e);
+          if(window.confirm(errorMessage(e)+'\nPlay temporarily without a durable save? Progress may be lost.'))this.launch(sim,initialView,null,named);
+        }
+      },'Generating and saving your world…');
     });
-    cont.addEventListener('click',async()=>{
-      if(this.busy)return;setBusy(true);status.textContent='Loading saved game…';
-      try{
-        const value=await this.store.read();if(generation!==this.generation)return;
-        if(!value)throw new Error('No saved game was found.');
-        const restored=restoreSavedGame(value);this.launch(restored.sim,restored.view);
-      }catch(err){if(generation===this.generation){status.textContent=errorMessage(err);setBusy(false);}}
-    });
-    void this.store.read().then(value=>{
-      if(generation!==this.generation)return;
-      const label=saveLabel(value);
-      info.textContent=label??(value?'Save is incompatible with this version.':'No saved game yet.');
-      if(label){cont.dataset.available='true';cont.disabled=this.busy;}
-    }).catch(err=>{if(generation===this.generation){info.textContent='Local saves unavailable';status.textContent=errorMessage(err);}});
+    void refresh();
   }
 
+  private async saveActive(copyName?:string):Promise<GameMetadata>{
+    if(!this.sim||!this.controller)throw new Error('No active game.');
+    const generation=this.generation,game=createSavedGame(this.sim,this.controller.saveView());
+    const m=copyName!==undefined||!this.active?await this.store.create(copyName??this.gameName,game):
+      await this.store.save(this.active.id,this.active.revision,game);
+    if(generation===this.generation){this.active=m;this.gameName=m.name;}
+    return m;
+  }
   private openGameMenu():void {
     if(!this.controller||!this.sim||this.dialog)return;
-    const sim=this.sim,controller=this.controller;
+    const sim=this.sim,controller=this.controller,generation=this.generation;
     controller.releaseInput();
     const dialog=document.createElement('dialog');
     dialog.className='game-session-dialog';dialog.setAttribute('aria-labelledby','session-title');
     dialog.innerHTML=`
       <header class="session-header"><h2 id="session-title">Game menu</h2><button class="start-button secondary session-close" data-session="resume" aria-label="Resume game">✕</button></header>
+      <h3 data-game-name></h3>
       <p class="session-world">${sim.mode==='conflict'?'Conflict (experimental)':'Peaceful'} · Seed ${sim.state.seed} · ${sim.state.tiles.size.toLocaleString('en-AU')} hexes</p>
       <div class="session-actions">
         <button class="start-button primary" data-session="resume">Resume game</button>
         <button class="start-button secondary" data-session="full-map">View full map (testing)</button>
         <button class="start-button secondary" data-session="save">Save game</button>
         <button class="start-button secondary" data-session="save-title">Save and return to title</button>
-        <button class="start-button secondary" data-session="load" disabled>Load saved game</button>
+        <button class="start-button secondary" data-session="save-copy">Save as new game</button>
+        <button class="start-button secondary" data-session="load">Reload this game's save</button>
         <button class="start-button secondary" data-session="title">Return to title without saving</button>
       </div>
-      <p class="session-save-info" data-session-save>Checking browser save…</p>
+      <p class="session-save-info" data-session-save></p>
       <p class="session-status" role="status" aria-live="polite"></p>
-      <p class="save-footnote">Saved on this browser and website only. Saving replaces the previous local save.</p>`;
+      <p class="save-footnote">Saved on this browser and website only. Other named saves are not replaced.</p>`;
     this.dialog=dialog;this.root.append(dialog);dialog.showModal();
     const status=dialog.querySelector<HTMLElement>('.session-status')!,info=dialog.querySelector<HTMLElement>('[data-session-save]')!;
     const load=dialog.querySelector<HTMLButtonElement>('[data-session="load"]')!;
-    let canLoad=false;
-    const setBusy=(value:boolean)=>{
-      this.busy=value;dialog.querySelectorAll<HTMLButtonElement>('button').forEach(b=>b.disabled=value);
-      load.disabled=value||!canLoad;
-    };
+    const refreshInfo=()=>{dialog.querySelector('[data-game-name]')!.textContent=this.gameName;info.textContent=this.active?'Last saved '+date(this.active.savedAt):'Temporary game — no durable save.';load.disabled=this.busy||!this.active;};
+    const setBusy=(value:boolean)=>{this.busy=value;dialog.querySelectorAll<HTMLButtonElement>('button').forEach(b=>b.disabled=value);refreshInfo();};
     const close=()=>{
-      if(this.busy)return;
-      dialog.close();dialog.remove();this.dialog=null;controller.releaseInput();
+      if(this.busy)return;dialog.close();dialog.remove();this.dialog=null;controller.releaseInput();
       this.root.querySelector<HTMLButtonElement>('[data-action="game-menu"]')?.focus();
     };
     dialog.addEventListener('cancel',e=>{e.preventDefault();close();});
@@ -160,29 +210,24 @@ export class GameSession {
       const action=btn.dataset.session;
       if(action==='resume'){close();return;}
       if(action==='full-map'){this.openFullMapPreview(dialog);return;}
-      if(action==='title'){
-        if(window.confirm('Return to title? Changes since the last save will be lost.'))this.showTitle();return;
-      }
-      if(action==='load'&&!window.confirm('Load the local save? Unsaved changes in this game will be lost.'))return;
+      if(action==='title'){if(window.confirm('Return to title? Changes since the last successful save will be lost.'))this.showTitle();return;}
+      if(action==='load'&&!window.confirm('Reload this saved game? Unsaved changes will be lost.'))return;
+      let copy:string|undefined;
+      if(action==='save-copy'){const n=window.prompt('Name for the new save',Array.from(this.gameName+' copy').slice(0,80).join(''));if(n===null)return;copy=n;}
       setBusy(true);
       try{
         if(action==='load'){
-          status.textContent='Loading…';const value=await this.store.read();
-          if(!value)throw new Error('No saved game was found.');
-          const restored=restoreSavedGame(value);this.launch(restored.sim,restored.view);return;
+          if(!this.active)throw new Error('No durable save for this game.');
+          status.textContent='Loading…';const row=await this.store.read(this.active.id);if(generation!==this.generation)return;
+          const restored=restoreSavedGame(row.game);this.launch(restored.sim,restored.view,row.metadata,row.metadata.name);return;
         }
-        status.textContent='Saving…';const game=createSavedGame(sim,controller.saveView());
-        await this.store.write(game);canLoad=true;info.textContent=saveLabel(game)!;
-        status.textContent='Game saved in this browser.';
-        if(action==='save-title'){this.showTitle();return;}
-      }catch(err){status.textContent=errorMessage(err);}
+        status.textContent='Saving…';await this.saveActive(copy);if(generation!==this.generation)return;
+        refreshInfo();status.textContent='Game saved in this browser.';
+        if(action==='save-title')this.showTitle();
+      }catch(e){if(generation===this.generation)status.textContent=errorMessage(e);}
       finally{if(this.dialog===dialog)setBusy(false);}
     }));
-    void this.store.read().then(value=>{
-      if(this.dialog!==dialog||this.busy)return;
-      const label=saveLabel(value);canLoad=!!label;load.disabled=!canLoad;
-      info.textContent=label??(value?'Save is incompatible with this version.':'No saved game yet.');
-    }).catch(err=>{if(this.dialog===dialog&&!this.busy){info.textContent='Local saves unavailable';status.textContent=errorMessage(err);}});
+    refreshInfo();
   }
 
   private openFullMapPreview(previous:HTMLDialogElement):void {
