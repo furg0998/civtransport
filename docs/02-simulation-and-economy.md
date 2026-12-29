@@ -151,3 +151,8 @@ These are implementation choices, not final design authority. The established qu
 | Starting world | worldgen.ts generateWorld; SIM_CONFIG.STARTING_MONEY | Seeded fixed prototype map and capital (26 pop, 34 housing, 45 wealth, 1.5 resilience, 2 houses), $420 player cash; city hall and houses initial fixture, not final era balance. |
 
 No player-side industry ownership or direct city project selection, rival civilisation, military control, cargo-weight/stamina changes, new payment curves or cost accounting introduced. Exact settlement priority/scoring, project cancellation refunds, farm ownership and resilience decay severity remain open. All later stages remain queued.
+
+
+## Section 10 planned changes (not implemented)
+
+The existing global civ research and immediate player purchases described above are the audited 09 baseline. [Section 10](../outlines/10_technology_and_early_progression.md) retains the owner-confirmed shared national research tree and automatic new-town inheritance, and proposes owner-confirmed lifetime total accepted cargo delivered plus monetary investment (no spendable XP), two completed branches of three to advance each age, age/branch registry, finite processor input terminals and city luxury demand. Do not treat these proposals as active simulation or supersede existing delivery/cost rules until the respective prompts are accepted.
