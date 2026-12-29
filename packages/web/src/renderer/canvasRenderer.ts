@@ -384,6 +384,12 @@ export class WorldCanvasRenderer {
       if(tile.building==='station')drawStationStock(ctx,tile,placement?.position??hexToWorld(tile.q,tile.r,tile.elevation));
     }
     // Labels stay readable over neighbouring sprites.
+    for(const tile of visibleTiles)if(tile.roadSurface==='bridge'&&tile.bridgeGrade){
+      const p=hexToWorld(tile.q,tile.r,tile.elevation);
+      ctx.fillStyle=tile.bridgeGrade==='foot'?'#d9ba7c':'#729990';
+      ctx.fillRect(p.x-3,p.y-9,6,3);
+      ctx.fillStyle='#493d32';ctx.fillRect(p.x-2,p.y-8,4,1);
+    }
     for(const {tile,placement} of buildingLabels) drawPixelBuildingLabels(ctx,tile,placement,knownCities);
 
     // Pass 3.5: Active city construction scaffolding

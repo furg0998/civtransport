@@ -572,6 +572,7 @@ export class GameSimulation {
     const assignSurface = (t: HexTile, hadRoad: boolean) => {
       if (!hadRoad || t.roadSurface === 'none') {
         t.roadSurface = this.resolveTargetSurface(t, requestedSurface);
+        if(t.roadSurface==='bridge'&&!t.bridgeGrade)t.bridgeGrade='foot';
       }
       if (t.roadOwner === 'none') {
         t.roadOwner = freePublic ? 'public' : 'player';
@@ -660,6 +661,7 @@ export class GameSimulation {
       tile.roadMask = projected.roadMask;
       tile.roadSurface = projected.roadSurface;
       tile.roadOwner = projected.roadOwner;
+      if(projected.bridgeGrade)tile.bridgeGrade=projected.bridgeGrade;
     }
     this.state.playerMoney -= plan.cost;
     this.state.metrics.totalInfrastructureSpent += plan.cost;
@@ -667,6 +669,20 @@ export class GameSimulation {
     return { ok: true, cost: plan.cost };
   }
 
+  public previewBridgeReinforcement(coord:HexCoord):ActionResult{
+    if(!this.isDiscovered(coord))return {ok:false,reason:'Undiscovered terrain'};
+    const t=this.getTile(coord),cost=55;
+    if(!t||t.roadSurface!=='bridge'||t.bridgeGrade!=='foot'||!isRoadMaskComplete(t,t.roadMask))return {ok:false,reason:'No foot bridge to reinforce',cost};
+    if(!this.hasPlayerTech('structural_carpentry'))return {ok:false,reason:'Research Structural Carpentry',cost};
+    if((t.damageIds?.length??0)>0)return {ok:false,reason:'Repair bridge damage first',cost};
+    return this.state.playerMoney>=cost?{ok:true,cost}:{ok:false,reason:'Insufficient money',cost};
+  }
+  public reinforceBridge(coord:HexCoord):ActionResult{
+    const q=this.previewBridgeReinforcement(coord);if(!q.ok)return q;
+    const tile=this.getTile(coord)!;tile.bridgeGrade='reinforced';
+    this.state.playerMoney-=q.cost!;this.state.metrics.totalInfrastructureSpent+=q.cost!;
+    this.repathBlockedVehicles();return q;
+  }
   public upgradeRoad(coord: HexCoord, targetSurface: 'dirt' | 'cobble'): ActionResult {
     if(!this.isDiscovered(coord))return {ok:false,reason:'Undiscovered terrain'};
     const tile = this.getTile(coord);
@@ -677,7 +693,7 @@ export class GameSimulation {
       return { ok: false, reason: 'Invalid mountain pass; no road upgrade possible' };
     }
     if (tile.roadSurface === 'bridge') {
-      return { ok: false, reason: 'Bridges cannot be upgraded' };
+      return { ok: false, reason: 'Bridge grade is independent of road surface' };
     }
     if (!isRoadSurfaceAllowedOnTerrain(tile.terrain, targetSurface)) {
       return {
@@ -783,6 +799,7 @@ export class GameSimulation {
   /** Prepare a fresh empty vehicle without spending cash or mutating any state.
    * This lets cloning validate copied orders before committing the purchase. */
   private prepareVehiclePurchase(kind:VehicleKind,spawnCoord:HexCoord):ActionResult & {vehicle?:Vehicle} {
+    if(kind==='handcart'&&!this.hasPlayerTech('handcarts'))return {ok:false,reason:'Research Handcarts first'};
     if(!this.isDiscovered(spawnCoord))return {ok:false,reason:'Undiscovered terrain'};
     const tile = this.getKnownTile(spawnCoord);
     if (!tile) return { ok: false, reason: 'Invalid tile' };
@@ -986,6 +1003,8 @@ export class GameSimulation {
       this.state.tiles, order.origin, order.destination, vehicle.kind, this.state.playerTechsUnlocked, this.isDiscovered
     );
     if (!deliveryRoute) {
+      const foot=findRoadRoute(this.state.tiles,order.origin,order.destination,'runner',this.state.playerTechsUnlocked,this.isDiscovered)?.path.find(p=>this.getTile(p)?.bridgeGrade==='foot'&&!canVehicleEnterTile(this.getTile(p)!,vehicle.kind));
+      if(foot)return {ok:false,reason:`Foot bridge at (${foot.q}, ${foot.r}) requires reinforcement`};
       return {
         ok: false,
         reason: `No valid road route for ${VEHICLE_DEFS[vehicle.kind].label} between origin and destination`,
@@ -1370,7 +1389,7 @@ export class GameSimulation {
       const loadFatigue=v.cargoKind && v.cargoAmount>0
         ? cargoFatigueMultiplier(v.kind,v.cargoKind,v.cargoAmount,this.state.playerTechsUnlocked,this.options.neutralWeights)
         : 0;
-      Object.assign(v,travelEndurance(v.kind,v,v.cargoAmount>0,dt,delta,toTile.terrain,edgeCost,accepted < proposed-1e-12,loadFatigue));
+      Object.assign(v,travelEndurance(v.kind,v,v.cargoAmount>0,dt,delta,toTile.terrain,edgeCost,accepted < proposed-1e-12,loadFatigue*(v.kind==='horse'&&this.hasPlayerTech('animal_husbandry')?.75:1)));
 
       if (v.edgeProgress >= 1) {
         v.pos = { ...v.nextPos };

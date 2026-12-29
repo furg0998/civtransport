@@ -14,7 +14,8 @@ export function nominalCapacity(kind:VehicleKind,techs:readonly PlayerTechId[]) 
   return Math.round(base*mult);
 }
 export function capacityForWeight(kind:VehicleKind,unitWeight:number,techs:readonly PlayerTechId[]) {
-  const space=nominalCapacity(kind,techs),base=VEHICLE_DEFS[kind].capacity;
+  const basket=kind==='runner'&&unitWeight===1&&techs.includes('cargo_baskets')?2:0;
+  const space=nominalCapacity(kind,techs)+basket,base=VEHICLE_DEFS[kind].capacity;
   const weightLimit=base>0?VEHICLE_WEIGHT_LIMITS[kind]*space/base:VEHICLE_WEIGHT_LIMITS[kind];
   const units=weightCapacity(space,weightLimit,unitWeight);
   return {space,weightLimit,unitWeight,units,weightLimited:units<space};

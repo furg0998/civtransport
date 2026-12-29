@@ -2,7 +2,7 @@ import { DIRECTION_NAMES, VEHICLE_DEFS, type VehicleKind } from '@civtransport/s
 import { drawTransporterSprite } from '../renderer/sprites.js';
 import { getTransportAtlas, transportHitBounds, transportPreviewPhase, type TransportAtlas } from '../renderer/transportArt.js';
 
-const VEHICLE_ORDER: VehicleKind[] = ['runner', 'donkey', 'horse', 'horse_cart', 'ox_cart', 'barge'];
+const VEHICLE_ORDER: VehicleKind[] = ['runner', 'donkey', 'horse', 'horse_cart', 'ox_cart', 'handcart', 'barge'];
 type DirectionMode = number | 'both';
 
 /** Preview the same native atlas decoded by the map, at a common magnification. */

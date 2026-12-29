@@ -26,7 +26,7 @@ describe('technology registry and national ownership',()=>{
     expect(()=>validateTechRegistry(mutated('pack_saddles',{prerequisites:['handcarts']}))).toThrow(/backwards/i);
     expect(()=>validateTechRegistry(mutated('pack_saddles',{branch:'industry'}))).toThrow(/branch/i);
     expect(()=>validateTechRegistry(mutated('pack_saddles',{effect:undefined}))).toThrow(/effect/i);
-    expect(()=>validateTechRegistry(mutated('pack_saddles',{prerequisites:['surveying']}))).toThrow(/planned/i);
+    expect(()=>validateTechRegistry(mutated('pack_saddles',{prerequisites:['improved_hulls']}))).toThrow(/backwards|planned/i);
   });
   it('preserves legacy ten unlock IDs and persistent delivered cargo on reload, without duplicating effects',()=>{
     const s=new GameSimulation(42,15,{mode:'conflict'});

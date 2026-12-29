@@ -8,7 +8,7 @@ import json
 
 ROOT=Path(__file__).parent
 KINDS=[('runner','Human runner',10),('donkey','Pack donkey',7),('horse','Pack horse',7),
-       ('horse_cart','Horse & cart',6),('ox_cart','Ox & cart',5)]
+       ('horse_cart','Horse & cart',6),('ox_cart','Ox & cart',5),('handcart','Handcart',6)]
 DIRECTIONS=['E','NE','NW','W','SW','SE']
 SIZE=(16,16)
 ANCHOR=(8,11)
@@ -44,7 +44,7 @@ def main():
     # Contact sheet uses the same source pixels at one shared 6× scale.
     # Direction labels and phase headings make every frame directly comparable.
     scale=6;cell=SIZE[0]*scale;left=134;header=78;row_height=cell+6
-    sheet=Image.new('RGB',(left+8*cell+18,header+30*row_height+12),'#e8e3d3')
+    sheet=Image.new('RGB',(left+8*cell+18,header+len(KINDS)*6*row_height+12),'#e8e3d3')
     d=ImageDraw.Draw(sheet)
     try:
         font=ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',13)

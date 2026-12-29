@@ -22,7 +22,7 @@ export type BuildingKind =
   | 'wharf'
   | 'workshop' | 'sawmill' | 'stone_cutter' | 'copper_mine' | 'metalworks' | 'fishery' | 'luxury_gatherer';
 
-export type VehicleKind = 'runner' | 'donkey' | 'horse' | 'horse_cart' | 'ox_cart' | 'barge';
+export type VehicleKind = 'runner' | 'donkey' | 'horse' | 'horse_cart' | 'ox_cart' | 'barge' | 'handcart';
 
 export type VehicleState =
   | 'idle'
@@ -46,6 +46,7 @@ export interface HexTile {
   roadIntegrity?:Partial<Record<number,number>>;
   water?: WaterGeometry;
   dockEdge?: number;
+  bridgeGrade?: 'foot'|'legacy'|'reinforced';
   deposit?: 'copper'|'amber'|'spice'|'shells';
   industryInputs?: Partial<Record<ResourceKind,number>>;
   q: number;

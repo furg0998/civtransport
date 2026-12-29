@@ -393,6 +393,7 @@ export const VEHICLE_DEFS: Record<VehicleKind, VehicleDef> = {
     terrainSpeedMod: { plains: 1.05, hills: 0.75, forest: 0.85 },
     summary: 'Heavy bulk hauler. Needs cobblestone to cross mountains or marsh.',
   },
+  handcart: {kind:'handcart',label:'Handcart',cost:65,speedHexPerSec:.85,capacity:11,upkeepPerMonth:.65,loadTimeSeconds:1.15,needsWideRoadOnRough:true,requiresCobblestone:false,terrainSpeedMod:{hills:.75,forest:.85},summary:'Affordable short-distance human-powered freight on wider roads.'},
   barge: {kind:'barge',label:'River Barge',cost:500,speedHexPerSec:1.4,capacity:60,upkeepPerMonth:5,loadTimeSeconds:2.4,needsWideRoadOnRough:false,requiresCobblestone:false,terrainSpeedMod:{},summary:'Mixed bulk freight on rivers and lakes.'},
   ox_cart: {
     kind: 'ox_cart',
@@ -450,6 +451,7 @@ export const ENDURANCE_PROFILES: Record<VehicleKind,{peak:number;sustainable:num
   donkey:{peak:1,sustainable:1,endurance:0,recoverySeconds:0},
   horse:{peak:1.3,sustainable:.9,endurance:15,recoverySeconds:12},
   horse_cart:{peak:1.15,sustainable:.85,endurance:20,recoverySeconds:15},
+  handcart:{peak:1.2,sustainable:.75,endurance:7,recoverySeconds:8},
   barge:{peak:1,sustainable:1,endurance:0,recoverySeconds:0},
   ox_cart:{peak:1,sustainable:1,endurance:0,recoverySeconds:0},
 };
@@ -460,10 +462,10 @@ export const TERRAIN_FATIGUE: Record<TerrainType,number> = {
 /** Abstract cargo weight units; independent of stamina and station storage. */
 // Minimum loaded fatigue relative to a full weight budget (experimental).
 export const MIN_LOADED_FATIGUE_MULTIPLIER = .25;
-export const VEHICLE_WEIGHT_LIMITS: Record<VehicleKind,number> = {runner:8,donkey:20,horse:12,horse_cart:84,ox_cart:180,barge:200};
+export const VEHICLE_WEIGHT_LIMITS: Record<VehicleKind,number> = {runner:8,donkey:20,horse:12,horse_cart:84,ox_cart:180,barge:200,handcart:30};
 
 /** Optional additional expenses; default zero preserves monthly upkeep balance. */
 export const EXTRA_OPERATING_COSTS: Record<VehicleKind,{perHex:number;perSecond:number}> = {
   runner:{perHex:0,perSecond:0},donkey:{perHex:0,perSecond:0},horse:{perHex:0,perSecond:0},
-  horse_cart:{perHex:0,perSecond:0},ox_cart:{perHex:0,perSecond:0},barge:{perHex:0,perSecond:0},
+  horse_cart:{perHex:0,perSecond:0},ox_cart:{perHex:0,perSecond:0},barge:{perHex:0,perSecond:0},handcart:{perHex:0,perSecond:0},
 };

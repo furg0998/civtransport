@@ -10,8 +10,8 @@ m=json.loads((root/'transport_manifest.json').read_text())
 atlas=Image.open(root/m['atlas']).convert('RGBA')
 assert m['phaseCount']==4 and m['cell']==[16,16] and m['anchor']==[8,11]
 assert m['directions']==['E','NE','NW','W','SW','SE']
-assert set(m['kinds'])=={'runner','donkey','horse','horse_cart','ox_cart'}
-assert atlas.size==(128,480)
+assert set(m['kinds'])=={'runner','donkey','horse','horse_cart','ox_cart','handcart'}
+assert atlas.size==(128,576)
 # Glen approved this exact donkey reference before the other art was redrawn.
 assert hashlib.sha256(atlas.crop((0,96,128,192)).tobytes()).hexdigest()=='f02b9211b2f6597dbec829ac5bcddc163cc55a44e88e0022fbdca628a902187f'
 # Ink and silhouette ranges verify the designed relative scale at source,
@@ -22,6 +22,7 @@ proportions={
     'horse':(8,8,7,8,30,35),
     'horse_cart':(13,13,7,10,53,61),
     'ox_cart':(13,13,7,10,63,72),
+    'handcart':(10,11,7,10,37,45),
 }
 rects=set();all_frames=set()
 for kind,rec in m['kinds'].items():
@@ -78,5 +79,5 @@ for kind,rec in m['kinds'].items():
             max(b[2] for b in boxes)-ax,max(b[3] for b in boxes)-ay]
     assert rec['bounds']==bounds
     print(kind,f'{expected_unique} distinct images in 48 slots; opaque pixels',min(counts),'-',max(counts),'bounds',bounds)
-assert len(rects)==240 and len(all_frames)==208
-print('PASS: 240 native RGBA slots (208 unique images); exact source match, alpha, bounds, all six directions, four phases and load states.')
+assert len(rects)==288 and len(all_frames)==256
+print('PASS: 288 native RGBA slots (256 unique images); exact source match, alpha, bounds, all six directions, four phases and load states.')

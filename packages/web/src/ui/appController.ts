@@ -66,6 +66,7 @@ const VEHICLE_ICONS: Record<VehicleKind, string> = {
   horse_cart: '🛒',
   ox_cart: '🐂',
   barge: '⛵',
+  handcart:'🛒',
 };
 
 const TERRAIN_ICONS: Record<string, string> = {
@@ -1074,6 +1075,7 @@ export class AppController {
     if(damage.length)statsHtml+=damage.map(d=>'<div class="stat-row"><span>'+ (d.type==='road'?'Road':'Building')+' integrity</span><strong>'+d.integrity+'%'+(d.playerOwned?'':' · city repair')+'</strong></div>').join('');
     if(tile.building==='station')statsHtml+=stationDetailsHtml(tile);
 
+    if(tile.roadSurface==='bridge')statsHtml+=`<div class="stat-row"><span>Bridge grade</span><strong>${tile.bridgeGrade??'legacy'}${tile.bridgeGrade==='foot'?' · pack/foot only':' · cart capable'}</strong></div>`;
     if (tile.roadMask > 0) {
       statsHtml += `<div class="stat-row road-ownership"><span>Road owner</span><strong>${tile.roadOwner === 'public' ? 'Public' : 'Player'}</strong></div>`;
     }
@@ -1095,11 +1097,11 @@ export class AppController {
     const recruitment=this.sim.mode==='conflict'&&tile.building==='city_hall'&&city?this.sim.previewInfantryRecruitment(tile):undefined;
     let bodyHtml = '';
     if (this.menuSubtab === 'buy_vehicle') {
-      const cards = (Object.keys(VEHICLE_DEFS) as VehicleKind[]).filter(k=>k!=='barge'||tile.building==='wharf')
+      const cards = (Object.keys(VEHICLE_DEFS) as VehicleKind[]).filter(k=>(k!=='barge'||tile.building==='wharf')&&(k!=='handcart'||this.sim.hasPlayerTech('handcarts')))
         .map((k) => {
           const d = VEHICLE_DEFS[k];
           const classes = weightClassCapacities(k,this.sim.state.playerTechsUnlocked,this.sim.options.neutralWeights);
-          const role = {runner:"Local courier",donkey:"Rough paths",horse:"Fast plains freight",horse_cart:"Bulk · dirt roads+",ox_cart:"Heavy bulk · cobble",barge:"Mixed bulk · river/lake"}[k];
+          const role = {runner:"Local courier",donkey:"Rough paths",horse:"Fast plains freight",horse_cart:"Bulk · dirt roads+",ox_cart:"Heavy bulk · cobble",barge:"Mixed bulk · river/lake",handcart:"Local human-powered freight"}[k];
           const annual = Math.round(monthlyUpkeep(k,this.sim.state.playerTechsUnlocked)*SIM_CONFIG.MONTHS_PER_YEAR);
           const disabled = this.sim.state.playerMoney < d.cost || (k==='barge'?!this.sim.dockWater(tile):!canVehicleEnterTile(tile,k)) ? 'disabled' : '';
           return `
@@ -1119,6 +1121,7 @@ export class AppController {
     } else {
       bodyHtml = `
         <div class="context-actions">
+          ${tile.bridgeGrade==='foot'?(()=>{const q=this.sim.previewBridgeReinforcement(tile);return `<button class="action-btn" data-ctx="reinforce_bridge" ${q.ok?'':'disabled'} title="${q.reason??'Upgrade cart compatibility'}"><span>Reinforce Bridge</span><span class="action-cost">$${q.cost??55}</span></button>`;})():''}
           ${tile.building==='city_hall'?'<button class="action-btn" data-ctx="national_tech"><span>National Technology</span><span class="action-cost">View tree</span></button>':''}
           ${recruitment?`<button class="action-btn" data-ctx="build_infantry" ${recruitment.ok?'':'disabled'} title="${recruitment.reason??'Fund equipment and training for an autonomous city defender'}"><span>Build Infantry</span><span class="action-cost">$${recruitment.cost??0}</span></button>${!recruitment.ok?`<div class="tile-menu-sub">${recruitment.reason}</div>`:''}`:''}
           ${damage.filter(d=>d.playerOwned).map(d=>'<button class="action-btn" data-repair-id="'+d.id+'"><span>Repair '+d.type+'</span><span class="action-cost">$'+Math.max(1,Math.ceil(d.cost*(100-d.integrity)/100))+'</span></button>').join('')}
@@ -1218,6 +1221,7 @@ export class AppController {
     this.menuEl.querySelectorAll<HTMLElement>('[data-repair-id]').forEach(btn=>btn.addEventListener('click',()=>{
       const res=this.sim.repairInfrastructure(btn.dataset.repairId!);this.showToast(res.ok?'Infrastructure repaired':res.reason??'Repair unavailable');this.refreshUI();
     }));
+    this.menuEl.querySelector('[data-ctx="reinforce_bridge"]')?.addEventListener('click',()=>{const r=this.sim.reinforceBridge(this.selectedHex!);this.showToast(r.ok?'Bridge reinforced':r.reason??'Unavailable');this.refreshUI();});
     this.menuEl.querySelector('[data-ctx="national_tech"]')?.addEventListener('click',()=>{this.releaseInput();this.setTechTrack('civ');this.showTechDrawer=true;this.renderHud();this.renderTechDrawer();});
     this.menuEl.querySelector('[data-ctx="build_infantry"]')?.addEventListener('click',()=>{
       if(!this.selectedHex)return;

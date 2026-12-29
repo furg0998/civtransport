@@ -3,17 +3,17 @@ import manifest from '../../../artwork/00b/transport_manifest.json';
 import { type VehicleKind, type Vehicle } from '@civtransport/sim';
 import { transportFrameRect,transportHitBounds,transportMovementPhase,transportPreviewPhase,transportDestinationRect,TRANSPORT_WORLD_SCALE } from '../src/renderer/transportArt.js';
 
-const kinds:VehicleKind[]=['runner','donkey','horse','horse_cart','ox_cart'];
+const kinds:VehicleKind[]=['runner','donkey','horse','horse_cart','ox_cart','handcart'];
 describe('native transporter atlas',()=>{
-  it('resolves all 240 distinct frame rectangles at every direction, cargo state and phase',()=>{
+  it('resolves all 288 distinct frame rectangles at every direction, cargo state and phase',()=>{
     const keys=new Set<string>();
     for(const kind of kinds)for(let d=0;d<6;d++)for(const loaded of [false,true])for(let phase=0;phase<4;phase++){
       const [x,y,w,h]=transportFrameRect(kind,d,loaded,phase);
       expect([w,h]).toEqual([16,16]);expect(x).toBeGreaterThanOrEqual(0);expect(y).toBeGreaterThanOrEqual(0);
-      expect(x+w).toBeLessThanOrEqual(128);expect(y+h).toBeLessThanOrEqual(480);
+      expect(x+w).toBeLessThanOrEqual(128);expect(y+h).toBeLessThanOrEqual(576);
       keys.add([x,y,w,h].join(','));
     }
-    expect(keys.size).toBe(240);
+    expect(keys.size).toBe(288);
     expect(transportFrameRect('donkey',-1,false,-1)).toEqual(transportFrameRect('donkey',5,false,3));
   });
   it('uses vehicle progress rather than time, and a stable idle frame',()=>{

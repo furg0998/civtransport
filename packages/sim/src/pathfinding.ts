@@ -23,6 +23,10 @@ export function canVehicleEnterTile(
   if (tile.roadMask === 0 && tile.building === 'none') {
     return false;
   }
+  if(tile.roadSurface==='bridge'){
+    if(tile.bridgeGrade==='foot'&&(vDef.needsWideRoadOnRough||vDef.requiresCobblestone))return false;
+    if(tile.bridgeGrade==='reinforced')return true;
+  }
   if (vDef.requiresCobblestone && tile.roadSurface !== 'cobble') {
     return false;
   }
