@@ -1,0 +1,71 @@
+{
+  "generatedAt": "2026-12-29T18:30:30.414Z",
+  "desktop": {
+    "startTitle": "CivTransport",
+    "mapSizes": [
+      "15",
+      "30",
+      "60",
+      "90"
+    ],
+    "canvasSize": {
+      "w": 1440,
+      "h": 900,
+      "cssW": 1440,
+      "cssH": 900
+    },
+    "techDrawerOpen": true,
+    "companyTechButtons": 47,
+    "saveButton": "Save game",
+    "saveInfoAfterReload": "Small · Seed 42 · Y1 Jan · Peaceful",
+    "continueEnabled": true,
+    "resumedCanvasPresent": true
+  },
+  "mobile": {
+    "viewport": {
+      "innerWidth": 390,
+      "innerHeight": 844,
+      "dpr": 2,
+      "scrollWidth": 390
+    },
+    "techDrawerOpen": true
+  },
+  "hugeBenchmark": {
+    "steadyOverview10s": {
+      "durationMs": 10028,
+      "frames": 258,
+      "meanMs": 38.87,
+      "p95Ms": 50.1,
+      "maxMs": 66.7,
+      "fps": 25.7,
+      "resolution": "1440x900",
+      "dpr": 1
+    },
+    "interactivePanZoom5s": {
+      "durationMs": 5030,
+      "frames": 134,
+      "meanMs": 37.53,
+      "p95Ms": 66.7,
+      "maxMs": 83.4,
+      "fps": 26.6
+    },
+    "active25Stress": {
+      "durationMs": 10029,
+      "frames": 270,
+      "meanMs": 37.14,
+      "p95Ms": 66.7,
+      "maxMs": 116.7,
+      "fps": 26.9,
+      "vehicles": 28,
+      "cities": 1,
+      "tiles": 721,
+      "zoom": 0.62,
+      "resolution": "1440x900",
+      "dpr": 1
+    }
+  },
+  "errors": {
+    "console": [],
+    "page": []
+  }
+}
