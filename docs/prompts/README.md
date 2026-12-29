@@ -83,8 +83,20 @@ A green build is necessary but not sufficient. A visually convincing screenshot 
 | 09e | [Infrastructure damage, destruction and logistics recovery](09e-infrastructure-damage-and-repair.md) | After 09d accepted and owner authorises start. |
 | 09f | [Autonomous counterattack, camp clearance and garrisons](09f-counterattacks-camp-clearance-and-garrisons.md) | After 09e accepted and owner authorises start. |
 | 09g | [Runner-based art, integration, balance and extension guide](09g-conflict-integration-art-and-unit-guide.md) | After 09f accepted and owner authorises start. |
+| 10.01 | [Technology foundation and migration](10.01-technology-foundation.md) | After 09 accepted and owner authorises Section 10 implementation. |
+| 10.02 | [Dual technology tree interface](10.02-technology-tree-interface.md) | After 10.01 accepted. |
+| 10.03 | [Research economy and independent city progression](10.03-research-and-progression.md) | After 10.02 accepted. |
+| 10.04 | [Cargo catalogue, deposits and production chains](10.04-cargo-and-industry.md) | After 10.03 accepted. |
+| 10.05 | [Ancient land transport and independent bridges](10.05-ancient-land-transport.md) | After 10.04 accepted. |
+| 10.06 | [Player exploration, forestry and industry funding](10.06-player-enterprise.md) | After 10.05 accepted. |
+| 10.07 | [City housing density and public road upgrades](10.07-city-redevelopment.md) | After 10.06 accepted. |
+| 10.08 | [Ancient maritime transport and improved wharves](10.08-ancient-maritime.md) | After 10.07 accepted. |
+| 10.09 | [Integration, era balance and agent extension guide](10.09-integration-and-balance.md) | After 10.08 accepted. |
 | 14a | [Mechanical condition and reliability (gated)](14a-mechanical-condition-and-reliability.md) | Not eligible until milestone 14 and specific mechanical service approved |
 
 Only move to the next prompt after the current increment has been reviewed and accepted. The [endurance and delivery economics extension](../../outlines/05_transport_endurance_and_delivery_economics.md) is authoritative for the new qualitative direction. Its experimental values and candidate policies must be explicitly identified in each report. The tracker is the execution source of truth; do not skip the single NEXT row, and do not automatically advance to a gated/TBD stage.
 
 The [waterways and exploration extension](../../outlines/06_waterways_and_exploration.md) is the authoritative scope for 07 and 08. See the [strategic roadmap](../../outlines/07_development_roadmap.md) for the later strategic sequence. The [conflict and civic defence design](../../outlines/09_rebel_conflict_and_civic_defence.md) governs 09a–09g, now authored but QUEUED until explicit start approval. The preserved 14a mechanical spec is gated independently, not the automatic next task after 09g. All later strategic milestones need their own detailed approved prompts.
+
+
+[Section 10 technology and early progression](../../outlines/10_technology_and_early_progression.md) defines the two age-based three-branch trees, catalogue and early gameplay slice. Prompts 10.01–10.09 are QUEUED for approval; later industry, maritime, redevelopment and advanced infrastructure remain gated extensions. No implementation is authorised by this planning change.
