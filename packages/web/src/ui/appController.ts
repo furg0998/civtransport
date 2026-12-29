@@ -1044,8 +1044,8 @@ export class AppController {
         .join(', ');
       const topology=mountainTopology(tile);
       const passHtml=topology? `
-          <div class="stat-row"><span>Mountain passes</span><strong>${topology.pairs.map(([a,b])=>DIRECTION_NAMES[a]+'–'+DIRECTION_NAMES[b]).join(', ')}</strong></div>
-          <div class="stat-row"><span>Available edges</span><strong>${topology.access.filter(d=>this.sim.isDiscovered(hexNeighbor(tile,d))&&canAddRoadEdge(tile,d)&&!(tile.roadMask&(1<<d))).map(d=>DIRECTION_NAMES[d]).join(', ')||'None'}</strong></div>`:'';
+          <div class="stat-row"><span>Mountain passes</span><strong>Any two dry edges</strong></div>
+          <div class="stat-row"><span>Available edges</span><strong>${[0,1,2,3,4,5].filter(d=>this.sim.isDiscovered(hexNeighbor(tile,d))&&canAddRoadEdge(tile,d)&&!(tile.roadMask&(1<<d))).map(d=>DIRECTION_NAMES[d]).join(', ')||'None'}</strong></div>`:'';
       statsHtml = `
         <div class="tile-stats">
           <div class="stat-row"><span>Terrain</span><strong>${terrainName}</strong></div>

@@ -67,7 +67,7 @@ export function stockCargoPiles(stock:Readonly<Record<ResourceKind,number>>,capa
   for(const share of [...shares].sort((a,b)=>b.rem-a.rem||WHARF_CARGOS.indexOf(a.cargo)-WHARF_CARGOS.indexOf(b.cargo))){if(remaining<=0)break;share.count++;remaining--;}
   return shares.flatMap(s=>Array.from({length:s.count},()=>s.cargo));
 }
-function drawCargoPile(ctx:CanvasRenderingContext2D,cargo:ResourceKind,x:number,y:number){
+export function drawCargoPile(ctx:CanvasRenderingContext2D,cargo:ResourceKind,x:number,y:number){
   const rect=(color:string,dx:number,dy:number,w:number,h:number)=>{ctx.fillStyle=color;ctx.fillRect(x+dx,y+dy,w,h);};
   const color = CARGO_DEFS[cargo].color;
   // Palette and shape communicate the cargo type, not only its colour.

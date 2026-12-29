@@ -266,11 +266,11 @@ export function generateWorld(seed = 42, radius = DEFAULT_MAP_RADIUS, options: W
       t.productionRate = { food: 12 };
       t.stockpile.food = 30;
     } else if (building === 'lumber_camp') {
-      t.productionRate = { wood: 11 };
-      t.stockpile.wood = 28;
+      t.productionRate = { wood: SIM_CONFIG.LUMBER_PRODUCTION_RATE };
+      t.stockpile.wood = SIM_CONFIG.LUMBER_INITIAL_STOCK;
     } else if (building === 'quarry') {
-      t.productionRate = { stone: 9 };
-      t.stockpile.stone = 24;
+      t.productionRate = { stone: SIM_CONFIG.QUARRY_PRODUCTION_RATE };
+      t.stockpile.stone = SIM_CONFIG.QUARRY_INITIAL_STOCK;
     }
   };
 

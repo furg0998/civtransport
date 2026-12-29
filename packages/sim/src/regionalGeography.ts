@@ -348,9 +348,60 @@ export function generateRegionalGeography(tiles:Map<string,HexTile>,seed:number,
       if(placed>=quota)break;
       if(hasProducer(t)||!neighbours(t).some(n=>!n.water&&['plains','forest','hills'].includes(n.terrain)&&n.building==='none'))continue;
       if(t.terrain==='plains'){t.building='farm';t.productionRate={food:SIM_CONFIG.FARM_PRODUCTION_RATE};t.stockpile.food=30;}
-      else if(t.terrain==='forest'){t.building='lumber_camp';t.productionRate={wood:11};t.stockpile.wood=28;}
-      else {t.building='quarry';t.productionRate={stone:9};t.stockpile.stone=24;}
+      else if(t.terrain==='forest'){t.building='lumber_camp';t.productionRate={wood:SIM_CONFIG.LUMBER_PRODUCTION_RATE};t.stockpile.wood=SIM_CONFIG.LUMBER_INITIAL_STOCK;}
+      else {t.building='quarry';t.productionRate={stone:SIM_CONFIG.QUARRY_PRODUCTION_RATE};t.stockpile.stone=SIM_CONFIG.QUARRY_INITIAL_STOCK;}
       producers.add(hexKey(t));placed++;
+    }
+  }
+
+  // Wood must not compete with the general producer quota: fertile valleys
+  // otherwise win the ranking and can leave the whole map with only the
+  // hand-placed starter camp. On continental maps, distribute camps across
+  // each landmass in proportion to its area, where forest actually exists.
+  for (const land of landmasses) {
+    const camps = land.filter(t => t.building === 'lumber_camp');
+    const capitalLand = land.some(t => hexDistance(t, origin) === 0);
+    const target = Math.max(capitalLand ? 2 : 1,
+      Math.ceil(land.length / 240));
+    const eligible = land.filter(t => t.terrain === 'forest' && t.building === 'none' &&
+      !protectedKeys.has(hexKey(t)) && (!t.water || t.water.kind === 'shore') &&
+      neighbours(t).some(n => (!n.water || n.water.kind === 'shore') &&
+        ['plains','forest','hills'].includes(n.terrain)))
+      .sort((a,b) => Number(hexDistance(b,origin)>5) - Number(hexDistance(a,origin)>5) ||
+        randomAt(seed,b.q,b.r,61) - randomAt(seed,a.q,a.r,61));
+    // Prefer well-separated forest sites, with a stable seed-based tie break.
+    // Relax spacing on small/sparse islands, but never manufacture forest
+    // or overwrite a previous producer to make a quota.
+    for (const spacing of [5, 2]) {
+      while (camps.length < target) {
+        const t = eligible.find(t => t.building === 'none' &&
+          camps.every(c => hexDistance(t, c) >= spacing));
+        if (!t) break;
+        t.building = 'lumber_camp';
+        t.productionRate = {wood: SIM_CONFIG.LUMBER_PRODUCTION_RATE};
+        t.stockpile.wood = SIM_CONFIG.LUMBER_INITIAL_STOCK;
+        camps.push(t);
+      }
+    }
+    // Rare dry seeds have almost no forest after coast and hydrology passes.
+    // Ensure the capital's continent has a second source by generating a
+    // small woodland on unused dry plains, without changing water or routes.
+    if (capitalLand && camps.length < 2) {
+      const patch = land.filter(t => t.terrain === 'plains' && !t.water &&
+        t.building === 'none' && !t.roadMask && !protectedKeys.has(hexKey(t)) &&
+        hexDistance(t,origin) > 5 && camps.every(c => hexDistance(t,c) >= 3) &&
+        neighbours(t).some(n => n.terrain === 'plains' && !n.water &&
+          n.building === 'none' && !n.roadMask && !protectedKeys.has(hexKey(n))))
+        .sort((a,b) => field(b).moisture - field(a).moisture)[0];
+      if (patch) {
+        setTerrain(patch,'forest');
+        const neighbour=neighbours(patch).find(n=>n.terrain==='plains'&&!n.water&&
+          n.building==='none'&&!n.roadMask&&!protectedKeys.has(hexKey(n)));
+        if(neighbour)setTerrain(neighbour,'forest');
+        patch.building='lumber_camp';
+        patch.productionRate={wood:SIM_CONFIG.LUMBER_PRODUCTION_RATE};
+        patch.stockpile.wood=SIM_CONFIG.LUMBER_INITIAL_STOCK;
+      }
     }
   }
 }

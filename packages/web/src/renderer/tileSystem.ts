@@ -2,6 +2,7 @@ import {
   hasEdge, hexKey, hexNeighbor, isRoadMaskAllowed, listEdges, mountainTopology, oppositeDir,
   type HexTile, type RoadSurface, type TerrainType, type VehicleKind,
 } from '@civtransport/sim';
+import { drawHexRoads } from './terrainArt.js';
 import { drawWaterGeometry } from './waterArt.js';
 import catalog from '../../../../artwork/00b/manifest.json';
 import {
@@ -58,6 +59,8 @@ export interface TileRenderPlan {
   /** A null template means the complete old tile, not a silent missing road. */
   template: TileArt | null;
   roadOverlays: string[];
+  /** Valid un-authored mountain connection; retain the native mountain and draw its winding road. */
+  proceduralRoad?: boolean;
   /** All points are projected world-pixel offsets relative to the logical tile center. */
   hub: Point2D;
   arms: Partial<Record<number, Point2D[]>>;
@@ -167,12 +170,14 @@ export function resolveTilePlan(tile: HexTile, tiles: Map<string, HexTile>, port
       return plan;
     }
   }
-  // Mountain arms have distinct carved hubs; a single port is valid, but an
-  // unsupported through-route/junction must not be drawn across a cliff.
-  if (tile.terrain==='mountain' && dirs.length!==1) return legacyPlan(tile,'mountain-mask');
+  // Native paths remain preferred. For all other legal mountain ports use
+  // the shared winding geometry (same road, preview and transporter path).
+  const mountainPass = () => ({...legacyPlan(tile,'mountain-mask'),template,
+    fallbackReason:undefined,proceduralRoad:true});
+  if (tile.terrain==='mountain' && dirs.length!==1) return mountainPass();
   for (const dir of dirs) {
     const arm=template.arms.find((a)=>a.edge===dir && a.overlays[grade]);
-    if (!arm) return legacyPlan(tile,tile.terrain==='mountain'?'mountain-mask':'surface');
+    if (!arm) return tile.terrain==='mountain'?mountainPass():legacyPlan(tile,'surface');
     const local=arm.centerline.map(toLocal);
     plan.hub=local[0];plan.arms[dir]=local;plan.roadOverlays.push(arm.overlays[grade]!);
   }
@@ -361,6 +366,10 @@ export class TileSystem {
     return {position,facing};
   }
   public drawSeams(ctx:CanvasRenderingContext2D,tile:HexTile,plan:TileRenderPlan,tiles:Map<string,HexTile>):void {
+    if (plan.proceduralRoad) {
+      drawHexRoads(ctx,tile,this.roadPaths(tile,tiles));
+      return;
+    }
     if(!plan.template||!plan.roadOverlays.length||tile.roadSurface==='none')return;
     const styles:Record<Grade,[string,string,number,number]>={
       trail:['#806747','#b29a65',2,1],dirt:['#826a47','#bd9b65',3.8,2.5],

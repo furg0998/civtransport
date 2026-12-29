@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  emptyCargoStock, GameSimulation, hexKey, hexNeighbor, listEdges, mountainTopology, oppositeDir,
+  emptyCargoStock, GameSimulation, hexKey, hexNeighbor, listEdges, isRoadMaskAllowed, oppositeDir,
   directionBetween, type HexTile, type RoadSurface,
 } from '@civtransport/sim';
 import { TileSystem } from '../src/renderer/tileSystem.js';
@@ -36,8 +36,7 @@ describe('Prompt 01: shared per-hex geometry',()=>{
         for(let mask=1;mask<64;mask++){
           const ds=listEdges(mask);
           const t=makeTile(2,0,terrain,mask);
-          const topology=mountainTopology(t);
-          if(topology&&!topology.pairs.some(pair=>ds.length===2&&pair.every(d=>ds.includes(d)))&&!(ds.length===1&&topology.access.some(d=>d===ds[0])))continue;
+          if(!isRoadMaskAllowed(t,mask))continue;
           const m=map(t),paths=ts.roadPaths(t,m);
           expect(paths.length).toBe(ds.length===2?1:ds.length);
           if(ds.length===2){

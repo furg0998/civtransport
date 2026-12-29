@@ -32,13 +32,13 @@ describe('Prompt 02 road planning interactions', () => {
     expect(sim.state.playerMoney).toBe(money);
   });
 
-  it('keeps the current draft on invalid disconnected or cliff clicks', () => {
+  it('keeps the draft on disconnected clicks and permits a winding mountain pass', () => {
     const { planner } = setup();
     expect(planner.append(route[2]).ok).toBe(false);
     expect(planner.path).toEqual(route.slice(0, 1));
     expect(planner.append(route[1]).ok).toBe(true);
-    expect(planner.append({ q: 4, r: -3 }).ok).toBe(false);
-    expect(planner.path).toEqual(route.slice(0, 2));
+    expect(planner.append({ q: 4, r: -3 }).ok).toBe(true);
+    expect(planner.path).toEqual([...route.slice(0, 2),{ q: 4, r: -3 }]);
   });
 
   it('only builds the selected chain, not the hovered candidate, for the exact displayed amount', () => {

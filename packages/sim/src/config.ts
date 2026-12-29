@@ -129,6 +129,13 @@ export const SIM_CONFIG = {
   FARM_INITIAL_STOCK: 15,
   /** A city supports 1 base farm + 1 more per this much population. */
   POP_PER_EXTRA_FARM: 25,
+  // Raw-material industries use the established starter rates and stock.
+  LUMBER_PRODUCTION_RATE: 11,
+  LUMBER_INITIAL_STOCK: 28,
+  QUARRY_PRODUCTION_RATE: 9,
+  QUARRY_INITIAL_STOCK: 24,
+  /** Regional cities seek one local camp/quarry, then one more per 50 people. */
+  POP_PER_EXTRA_MATERIAL_PRODUCER: 50,
 
   // ─── Settlement founding ───────────────────────────────────────────
   // Provisional autonomous expeditions; no player funds or orders involved.

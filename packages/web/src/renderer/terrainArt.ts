@@ -1,5 +1,4 @@
 import {
-  CARGO_DEFS,
   producedCargoKinds,
   type ResourceKind,
   hexKey,
@@ -8,6 +7,7 @@ import {
   type HexTile,
   type TerrainType,
 } from '@civtransport/sim';
+import { drawCargoPile } from './waterArt.js';
 import type { BuildingPlacement } from './buildingArt.js';
 import {
   ART_SCALE,
@@ -1403,7 +1403,11 @@ export function drawHexFeatureAndBuilding(
 
   // Multi-variant Settlers-style mountain massifs
   if (tile.terrain === 'mountain' && !skipTerrainArt) {
-    withArtScale(ctx, x, y, () => drawMountainMassif(ctx, tile, x, y));
+    withArtScale(ctx, x, y, () => {
+      drawMountainMassif(ctx, tile, x, y);
+      if (!skipBuildingArt && tile.building !== 'none')
+        drawFeatureAndBuildingArt(ctx, tile, x, y, timeSec, cities, true, false);
+    });
     return;
   }
 
@@ -1524,7 +1528,7 @@ function drawFeatureAndBuildingArt(
       }
       // Small timber barn
       drawHouse(ctx, x + 11, y - 5, 0.78, '#9e5332');
-      drawResourceBadge(ctx, x, y - 25, 'food', Math.floor(tile.stockpile.food));
+      drawResourceBadge(ctx, x, y - 25, 'food');
       break;
     }
 
@@ -1535,7 +1539,7 @@ function drawFeatureAndBuildingArt(
       for (let i = 0; i < 3; i++) {
         ctx.fillRect(x + 6, y + 2 + i * 3.5, 13, 2.8);
       }
-      drawResourceBadge(ctx, x, y - 24, 'wood', Math.floor(tile.stockpile.wood));
+      drawResourceBadge(ctx, x, y - 24, 'wood');
       break;
     }
 
@@ -1554,7 +1558,7 @@ function drawFeatureAndBuildingArt(
       ctx.fillRect(x - 10, y - 2, 7, 5);
       ctx.fillRect(x - 1, y - 4, 8, 5);
       ctx.fillRect(x + 6, y + 1, 7, 5);
-      drawResourceBadge(ctx, x, y - 23, 'stone', Math.floor(tile.stockpile.stone));
+      drawResourceBadge(ctx, x, y - 23, 'stone');
       break;
     }
 
@@ -1580,7 +1584,7 @@ function drawFeatureAndBuildingArt(
   }
 }
 
-/** Keep the existing live stockpile/population overlays, positioned outside
+/** Keep the existing cargo icons and population overlays, positioned outside
  * the actual pixel-art silhouette rather than the old vector dimensions. */
 export function drawPixelBuildingLabels(ctx: CanvasRenderingContext2D, tile: HexTile, placement: BuildingPlacement, cities: City[]): void {
   const {x,y}=placement.position, [,top,,bottom]=placement.variant.bounds;
@@ -1588,7 +1592,7 @@ export function drawPixelBuildingLabels(ctx: CanvasRenderingContext2D, tile: Hex
   if (placement.kind !== 'city_hall') {
     producedCargoKinds(tile).forEach((cargo, i) => {
       const badgeY = labelY - i * 18;
-      withArtScale(ctx,x,badgeY,()=>drawResourceBadge(ctx,x,badgeY,cargo,Math.floor(tile.stockpile[cargo])));
+      withArtScale(ctx,x,badgeY,()=>drawResourceBadge(ctx,x,badgeY,cargo));
     });
   }
   switch (placement.kind) {
@@ -1607,52 +1611,32 @@ function drawResourceBadge(
   ctx: CanvasRenderingContext2D,
   x: number,
   y: number,
-  cargo: ResourceKind,
-  amount: number
+  cargo: ResourceKind
 ): void {
-  withUnscaledLabel(ctx, x, y, () => drawResourceBadgeUnscaled(ctx, x, y, cargo, amount), LABEL_SCALE);
-}
-
-function drawResourceBadgeUnscaled(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  cargo: ResourceKind,
-  amount: number
-): void {
-  const {label,color} = CARGO_DEFS[cargo];
-  const iconOnly=cargo==='food';
-  const text = iconOnly ? String(amount) : `${label}: ${amount}`;
-  ctx.save();
-  ctx.font = '600 10px system-ui, -apple-system, sans-serif';
-  const w = ctx.measureText(text).width + (iconOnly?19:14);
-  ctx.fillStyle = 'rgba(28, 25, 21, 0.8)';
-  ctx.beginPath();
-  ctx.roundRect(x - w / 2, y - 9, w, 16, 8);
-  ctx.fill();
-
-  if(iconOnly){
-    // Native wheat icon, independent of the platform's emoji fonts.
-    const ix=x-w/2+7,iy=y-1;
-    ctx.fillStyle='#d9a441';
-    ctx.fillRect(ix,iy-6,1,10);
-    ctx.fillRect(ix-2,iy-4,2,2);ctx.fillRect(ix+1,iy-3,2,2);
-    ctx.fillRect(ix-3,iy-1,3,2);ctx.fillRect(ix+1,iy,3,2);
-    ctx.fillStyle='#f6df91';
-    ctx.fillRect(ix,iy-6,2,2);ctx.fillRect(ix-2,iy-4,1,1);
-    ctx.fillRect(ix+2,iy-3,1,1);
-  }else{
-    ctx.fillStyle = color;
+  withUnscaledLabel(ctx, x, y, () => {
+    ctx.save();
+    ctx.fillStyle = 'rgba(28, 25, 21, 0.85)';
     ctx.beginPath();
-    ctx.arc(x - w / 2 + 6, y - 1, 3, 0, Math.PI * 2);
+    ctx.roundRect(x - 10, y - 10, 20, 18, 6);
     ctx.fill();
-  }
-
-  ctx.fillStyle = '#f6f1e6';
-  ctx.textAlign = 'left';
-  ctx.textBaseline = 'middle';
-  ctx.fillText(text, x - w / 2 + (iconOnly?15:11), y - 0.5);
-  ctx.restore();
+    if (cargo === 'food') {
+      // Native wheat icon, independent of the platform's emoji fonts.
+      const ix=x,iy=y-1;
+      ctx.fillStyle='#d9a441';
+      ctx.fillRect(ix,iy-6,1,10);
+      ctx.fillRect(ix-2,iy-4,2,2);ctx.fillRect(ix+1,iy-3,2,2);
+      ctx.fillRect(ix-3,iy-1,3,2);ctx.fillRect(ix+1,iy,3,2);
+      ctx.fillStyle='#f6df91';
+      ctx.fillRect(ix,iy-6,2,2);ctx.fillRect(ix-2,iy-4,1,1);
+      ctx.fillRect(ix+2,iy-3,1,1);
+    } else {
+      // Reuse the native logs/stone cargo shapes from station/wharf artwork.
+      ctx.translate(x,y+1);
+      ctx.scale(1.6,1.6);
+      drawCargoPile(ctx,cargo,0,0);
+    }
+    ctx.restore();
+  }, LABEL_SCALE);
 }
 
 function drawCityBanner(

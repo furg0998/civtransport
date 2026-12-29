@@ -1,4 +1,4 @@
-import { addEdge, DIRECTION_NAMES, listEdges } from './hex.js';
+import { addEdge, listEdges } from './hex.js';
 import { MOUNTAIN_TOPOLOGY } from './mountainTopology.generated.js';
 import type { HexTile } from './types.js';
 
@@ -36,8 +36,7 @@ export function isRoadMaskAllowed(tile: TerrainPosition, mask: number): boolean 
   }
   const topology = mountainTopology(tile);
   if (!topology || mask === 0) return true;
-  return topology.access.some(d => mask === (1 << d)) ||
-    topology.pairs.some(([a,b]) => mask === ((1 << a) | (1 << b)));
+  return listEdges(mask).length <= 2;
 }
 
 export function canAddRoadEdge(tile: RoadTile, direction: number): boolean {
@@ -49,9 +48,7 @@ export function mountainConnectionReason(tile: RoadTile, direction: number): str
   if(tile.water&&!canAddRoadEdge(tile,direction))return 'Blocked: road must stay on dry land or cross between opposite river banks';
   const topology = mountainTopology(tile);
   if (!topology || canAddRoadEdge(tile, direction)) return undefined;
-  if (!(topology.access as readonly number[]).includes(direction))
-    return `Blocked: cliff on ${DIRECTION_NAMES[direction]} edge`;
-  return 'Blocked: no mountain pass for that connection';
+  return 'Blocked: mountain passes support only two road connections';
 }
 
 /** A one-bank arm may be quoted in a draft, but never purchased or traversed. */

@@ -1845,7 +1845,26 @@ export class GameSimulation {
           quota: { wood: SIM_CONFIG.FARM_PROJECT_WOOD },
           delivered: { wood: 0 },
         };
-      } else if (city.wealth >= SIM_CONFIG.PUBLIC_ROAD_MIN_WEALTH) {
+      } else {
+        // Use the same time, city budget and optional wood quota as a farm.
+        // Keep historical fixture geographies unchanged.
+        const material = city.wealth >= SIM_CONFIG.FARM_PROJECT_WEALTH &&
+          (this.options.geography === 'regional-v2' || this.options.geography === 'regional-v1')
+          ? this.findMaterialProducerSite(city) : null;
+        if (material) {
+          city.wealth -= SIM_CONFIG.FARM_PROJECT_WEALTH;
+          city.activeProject = {
+            id: `proj-${this.nextProjectId++}`,
+            kind: material.kind,
+            targetCoord: material.coord,
+            totalMonths: SIM_CONFIG.FARM_PROJECT_MONTHS,
+            progressMonths: 0,
+            quota: { wood: SIM_CONFIG.FARM_PROJECT_WOOD },
+            delivered: { wood: 0 },
+          };
+          return;
+        }
+        if (city.wealth < SIM_CONFIG.PUBLIC_ROAD_MIN_WEALTH) return;
         const roadSite = this.findPublicRoadStep(city);
         if (roadSite) {
           city.wealth -= SIM_CONFIG.PUBLIC_ROAD_WEALTH_COST;
@@ -1933,6 +1952,15 @@ export class GameSimulation {
         tile.stockpile.food = SIM_CONFIG.FARM_INITIAL_STOCK;
         this.pushEvent('construction', `New farm established near ${city.name}`, proj.targetCoord, undefined, undefined, city);
       }
+    } else if (proj.kind === 'lumber_camp' || proj.kind === 'quarry') {
+      if (tile.building === 'none' && tile.cityId === null &&
+          this.materialTerrainMatches(tile, proj.kind) && !campReserved(this.state, tile)) {
+        const wood = proj.kind === 'lumber_camp';
+        tile.building = proj.kind;
+        tile.productionRate = wood ? { wood: SIM_CONFIG.LUMBER_PRODUCTION_RATE } : { stone: SIM_CONFIG.QUARRY_PRODUCTION_RATE };
+        tile.stockpile[wood ? 'wood' : 'stone'] = wood ? SIM_CONFIG.LUMBER_INITIAL_STOCK : SIM_CONFIG.QUARRY_INITIAL_STOCK;
+        this.pushEvent('construction', `New ${wood ? 'lumber camp' : 'quarry'} established near ${city.name}`, proj.targetCoord, undefined, undefined, city);
+      }
     } else if (proj.kind === 'public_road' && proj.roadFromCoord) {
       if (!this.connectHexes(proj.roadFromCoord, proj.targetCoord, true).ok) return;
       this.pushEvent('construction', `${city.name} extended public road`, proj.targetCoord, undefined, undefined, city);
@@ -2005,6 +2033,29 @@ export class GameSimulation {
       best = coord;
     }
     return best;
+  }
+
+  private materialTerrainMatches(tile: HexTile, kind: 'lumber_camp' | 'quarry'): boolean {
+    return (!tile.water || tile.water.kind === 'shore') &&
+      (kind === 'lumber_camp' ? tile.terrain === 'forest' : tile.terrain === 'hills' || tile.terrain === 'mountain');
+  }
+
+  private findMaterialProducerSite(city: City): { kind: 'lumber_camp' | 'quarry'; coord: HexCoord } | null {
+    const radius = SIM_CONFIG.FARM_SITE_MAX_DIST;
+    // A bounded local search over explored, traversable terrain prevents cities
+    // treating a producer across the sea or an inaccessible cliff as local.
+    const routes = expeditionRoutes(this.state.tiles, city.center,
+      c => hexDistance(c, city.center) <= radius && this.isDiscovered(c));
+    const sites = [...routes.keys()].map(k => this.state.tiles.get(k)!);
+    const target = 1 + Math.floor(city.population / SIM_CONFIG.POP_PER_EXTRA_MATERIAL_PRODUCER);
+    for (const kind of ['lumber_camp', 'quarry'] as const) {
+      if (sites.filter(t => t.building === kind && !this.isForeignTerritory(t, city)).length >= target) continue;
+      const site = sites.find(t => t.building === 'none' && t.cityId === null &&
+        this.materialTerrainMatches(t, kind) &&
+        !this.isForeignTerritory(t, city) && !this.isReservedByCityProject(t));
+      if (site) return {kind, coord: {q: site.q, r: site.r}};
+    }
+    return null;
   }
 
   private findCityExpansionSite(city: City): HexCoord | null {
