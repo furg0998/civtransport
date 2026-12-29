@@ -171,6 +171,7 @@ export class NamedGameStore {
       const backup=await request<GameRevision|undefined>(tx.objectStore(S.revisions).get([id,revision]));
       if(!backup)throw new SaveStorageError('missing','That backup has already been rotated out.');
       const restored=restoreSavedGame(backup.game);
+      const source=savedGameMetadata(backup.game);if(!source||source.seed!==old.seed||source.radius!==old.radius||source.mode!==old.mode)throw new SaveStorageError('corrupt','The backup belongs to a different world.');
       const game=createSavedGame(restored.sim,restored.view),thumbnail=boundedThumbnail(backup.thumbnail??renderSaveThumbnail(game));
       const current=await request<LatestRecord|undefined>(tx.objectStore(S.latest).get(id));
       let archive=!!current;

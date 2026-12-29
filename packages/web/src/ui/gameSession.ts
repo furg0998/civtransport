@@ -3,6 +3,7 @@ import {AppController} from './appController.js';
 import {FullMapPreview} from './fullMapPreview.js';
 import {createSavedGame, parseGameSeed, randomGameSeed, restoreSavedGame, type SavedView} from './gameSave.js';
 import {NamedGameStore, normalizeGameName, storageError, type GameMetadata} from './namedGameStore.js';
+import {downloadFile,makePortableFile,readPortableFile,recoveryFile} from './portableSave.js';
 import {SaveScheduler} from './saveScheduler.js';
 import {DEFAULT_ZOOM} from '../renderer/canvasRenderer.js';
 
@@ -75,6 +76,7 @@ export class GameSession {
             <div class="save-heading"><h2>Saved games</h2><button class="start-button secondary" data-refresh type="button">Refresh</button></div>
             <p data-save-info role="status">Checking browser saves…</p>
             <div data-saves class="save-card-list"></div>
+            <div class="save-heading"><button class="start-button secondary" data-import type="button">Import save file</button><input type="file" data-import-file accept=".json,.gz,application/json,application/gzip" hidden><button class="start-button secondary" data-legacy-recovery type="button" hidden>Export original legacy record (recovery only)</button></div>
           </section>
           <form class="new-game-form">
             <h2>New game</h2>
@@ -134,6 +136,7 @@ export class GameSession {
       actions.append(open,
         button('Rename',async()=>{const n=window.prompt('Rename this game',m.name);if(n===null)return;await run(async()=>{await this.store.rename(m.id,n);await refresh();if(valid())status.textContent='Game renamed.';},'Renaming…');}),
         button('Duplicate',async()=>{const n=window.prompt('Name for the copy',Array.from(m.name+' copy').slice(0,80).join(''));if(n===null)return;await run(async()=>{await this.store.duplicate(m.id,n,m.revision);await refresh();if(valid())status.textContent='Game duplicated.';},'Duplicating…');}),
+        button('Export',()=>run(async()=>{const row=await this.store.read(m.id);restoreSavedGame(row.game);downloadFile(await makePortableFile(row.metadata.name,row.game));if(valid())status.textContent='Save file exported.';},'Preparing export…')),
         button('Backups',()=>run(async()=>{await this.backupDialog(m);await refresh();},'Opening backups…')),
         button('Delete',async()=>{if(!window.confirm('Delete “'+m.name+'” and its backups? This cannot be undone.'))return;await run(async()=>{await this.store.delete(m.id,m.revision);await refresh();if(valid())status.textContent='Game deleted.';},'Deleting…');}));
       const thumbnail=document.createElement('div');thumbnail.className='save-thumbnail';thumbnail.textContent='Map preview unavailable';
@@ -153,11 +156,25 @@ export class GameSession {
         const migration=await this.store.initialize();const games=await this.store.list();if(!valid()||version!==refreshVersion)return;
         this.clearThumbnails();list.replaceChildren(...games.map(card));
         info.textContent=games.length?games.length+' local saved game'+(games.length===1?'':'s'):'No saved games yet.';
+        screen.querySelector<HTMLButtonElement>('[data-legacy-recovery]')!.hidden=migration.status!=='invalid';
         if(migration.status==='invalid')info.textContent+=' Previous single-slot save could not be migrated: '+migration.error.message+' Original retained.';
         if(migration.status==='migrated')status.textContent='Your previous game was recovered into a named save.';
         if(this.busy)list.querySelectorAll<HTMLButtonElement>('button').forEach(b=>b.disabled=true);
       }catch(e){if(valid()&&version===refreshVersion){info.textContent='Local saves unavailable';status.textContent=errorMessage(e);}}
     };
+    const file=screen.querySelector<HTMLInputElement>('[data-import-file]')!;
+    screen.querySelector('[data-import]')?.addEventListener('click',()=>file.click());
+    file.addEventListener('change',()=>{
+      const selected=file.files?.[0];file.value='';if(!selected)return;
+      void run(async()=>{
+        const imported=await readPortableFile(selected);if(!valid())return;
+        const s=imported.game.simulation.state;
+        const size=MAP_SIZES.find(x=>x.radius===s.radius)?.label??'Custom';
+        if(!window.confirm('Import as a new saved game?\n'+imported.name+'\n'+size+' · Seed '+s.seed+' · '+(s.mode??'peaceful')+'\nSaved '+date(imported.game.savedAt))){status.textContent='Import cancelled.';return;}
+        await this.store.initialize();await this.store.create(imported.name,imported.game);await refresh();if(valid())status.textContent='Imported as a new saved game.';
+      },'Validating file…');
+    });
+    screen.querySelector('[data-legacy-recovery]')?.addEventListener('click',()=>{void run(async()=>{downloadFile(recoveryFile(await this.store.legacyRaw()));status.textContent='Original exported for recovery (not a playable save).';},'Preparing recovery file…');});
     this.refreshTitle=refresh;
     screen.querySelector('[data-refresh]')?.addEventListener('click',()=>{void refresh();});
     screen.querySelector('[data-random]')?.addEventListener('click',()=>{seed.value=String(randomGameSeed());});
@@ -209,6 +226,7 @@ export class GameSession {
         <button class="start-button secondary" data-session="save">Save game</button>
         <button class="start-button secondary" data-session="save-title">Save and return to title</button>
         <button class="start-button secondary" data-session="save-copy">Save as new game</button>
+        <button class="start-button secondary" data-session="export-live">Export live recovery copy</button>
         <button class="start-button secondary" data-session="backups">Restore earlier backup</button>
         <button class="start-button secondary" data-session="load">Reload this game's save</button>
         <button class="start-button secondary" data-session="title">Return to title without saving</button>
@@ -237,6 +255,10 @@ export class GameSession {
       if(action==='save-copy'){const n=window.prompt('Name for the new save',Array.from(this.gameName+' copy').slice(0,80).join(''));if(n===null)return;copy=n;}
       setBusy(true);
       try{
+        if(action==='export-live'){
+          status.textContent='Preparing recovery file…';downloadFile(await makePortableFile(this.gameName,createSavedGame(sim,controller.saveView())));
+          if(generation===this.generation)status.textContent='Live recovery exported, including unsaved progress. Your local save has not changed.';return;
+        }
         if(action==='backups'){
           if(!this.active)return;
           if(!window.confirm('Restore an earlier save? Any unsaved progress will be lost.'))return;
@@ -261,7 +283,7 @@ export class GameSession {
   }
   private updateSaveInfo():void {
     const indicator=this.root.querySelector<HTMLElement>('[data-local-save-status]');
-    if(indicator){indicator.textContent=this.active?(this.saveStatus||'Saved '+date(this.active.savedAt)):'Temporary game — not saved';indicator.title=this.active?'Last saved '+date(this.active.savedAt):'Save manually to create a durable game';}
+    if(indicator){indicator.textContent=this.active?(this.saveStatus||'Saved '+date(this.active.savedAt)):(this.saveStatus||'Temporary game — not saved');indicator.title=this.active?'Last saved '+date(this.active.savedAt):'Save manually to create a durable game';}
     const info=this.dialog?.querySelector<HTMLElement>('[data-session-save]');if(!info)return;
     this.dialog?.querySelector('[data-game-name]')?.replaceChildren(this.gameName);
     info.textContent=this.active?'Last saved '+date(this.active.savedAt):'Temporary game — no durable save.';

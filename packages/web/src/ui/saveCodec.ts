@@ -29,13 +29,19 @@ const MAX_DEPTH = 64, MAX_NODES = 8_000_000;
  * Reject cycles, sparse arrays, accessors, non-plain types and nonfinite numbers,
  * rather than silently dropping information. Aliased coordinate objects are
  * value data, not identity-bearing objects in the snapshot contract. */
-function walk(value: unknown, mode: 'check' | 'encode' | 'decode'): unknown {
+function walk(value: unknown, mode: 'check' | 'encode' | 'decode', simulationText=false): unknown {
   let nodes = 0;
   const ancestors = new Set<object>();
   function visit(v: unknown, depth: number): unknown {
     if (++nodes > MAX_NODES || depth > MAX_DEPTH) invalid('data limits exceeded');
     if (v === undefined) return mode === 'encode' ? {[TAG]: 'undefined'} : v;
-    if (v === null || typeof v === 'boolean' || typeof v === 'string') return v;
+    if (typeof v === 'string') {
+      // The current game's HUD has legacy HTML templates for generated labels.
+      // Imported simulation labels/IDs are engine data, never arbitrary markup.
+      if(simulationText && /[<>"]/u.test(v)) invalid('unsafe simulation text');
+      return v;
+    }
+    if (v === null || typeof v === 'boolean') return v;
     if (typeof v === 'number') {
       if (!Number.isFinite(v)) invalid('nonfinite number');
       return mode === 'encode' && Object.is(v, -0) ? {[TAG]: '-0'} : v;
@@ -66,7 +72,7 @@ function walk(value: unknown, mode: 'check' | 'encode' | 'decode'): unknown {
       } else {
         result = mode === 'check' ? v : {};
         for (const key of keys) {
-          if (typeof key !== 'string' || forbidden.has(key)) invalid('unsafe property');
+          if (typeof key !== 'string' || forbidden.has(key) || simulationText && /[<>"]/u.test(key)) invalid('unsafe property');
           const d = Object.getOwnPropertyDescriptor(v, key);
           if (!d || !d.enumerable || !('value' in d)) invalid('non-data property');
           const item = visit(d!.value, depth + 1);
@@ -216,7 +222,7 @@ export function validatePlainSaveData(value: unknown): void { walk(value, 'check
 
 export function restoreSimulation(snapshot: SimulationSnapshot): GameSimulation {
   try {
-    walk(snapshot, 'check');
+    walk(snapshot, 'check', true);
     validateReferences(snapshot);
     // The established simulation v1 migration is the single owner of new
     // cargo defaults and latent deposits; do not regenerate geography/replay research.
@@ -236,3 +242,6 @@ export function decodeSavePayload(text: string): unknown {
   try { return walk(JSON.parse(text),'decode'); }
   catch (e) { if (e instanceof SaveCodecError) throw e; return invalid('invalid JSON'); }
 }
+
+/** Forensic export only; this does not assert that the record is playable. */
+export function encodeRaw(value:unknown):string{return JSON.stringify(walk(value,'encode'));}

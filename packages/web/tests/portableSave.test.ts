@@ -1,0 +1,56 @@
+import {describe,it,expect,vi} from 'vitest';
+import {readFileSync} from 'node:fs';
+import {gunzipSync,gzipSync} from 'node:zlib';
+import {IDBFactory} from 'fake-indexeddb';
+import {decodeSavePayload,encodeSavePayload} from '../src/ui/saveCodec.js';
+import {restoreSavedGame,type SavedGame} from '../src/ui/gameSave.js';
+import {NamedGameStore} from '../src/ui/namedGameStore.js';
+import {makePortableFile,readPortableFile,portableFilename,recoveryFile,PORTABLE_MAGIC} from '../src/ui/portableSave.js';
+const fixture=(name:string)=>decodeSavePayload(gunzipSync(readFileSync(new URL('./fixtures/save-v1/'+name+'.json.gz',import.meta.url))).toString()) as SavedGame;
+const file=(game:SavedGame,overrides={})=>new Blob([JSON.stringify({magic:PORTABLE_MAGIC,fileVersion:1,name:'世界',game:JSON.parse(encodeSavePayload(game)),...overrides})]);
+describe('portable saves',()=>{
+  it.each(['pre10','section10'])('exports and imports %s plain and gzip; deterministic continuation',async name=>{
+    const game=fixture(name);
+    for(const compress of [false,true]){
+      const {blob,filename}=await makePortableFile('世界 🐴',game,compress);
+      expect(filename.endsWith(compress?'.json.gz':'.json')).toBe(true);
+      const imported=await readPortableFile(blob),a=restoreSavedGame(game),b=restoreSavedGame(imported.game);
+      expect(imported.name).toBe('世界 🐴');expect(b.view).toStrictEqual(a.view);expect(b.sim.snapshot()).toStrictEqual(a.sim.snapshot());
+      for(const dt of [.012,.17,1,12]){a.sim.step(dt);b.sim.step(dt);expect(b.sim.snapshot()).toStrictEqual(a.sim.snapshot());}
+    }
+  },30000);
+  it('imports identical names as independent new slots',async()=>{
+    const f=new IDBFactory() as unknown as globalThis.IDBFactory,store=new NamedGameStore(f);
+    const data=await readPortableFile(file(fixture('section10'),{id:'not-trusted'}));
+    const a=await store.create(data.name,data.game),b=await store.create(data.name,data.game);
+    expect(a.id).not.toBe(b.id);expect(a.id).not.toBe('not-trusted');expect(await store.list()).toHaveLength(2);
+  });
+  it('rejects malformed, unsafe, unsupported and invalid game data',async()=>{
+    const g=fixture('section10');
+    for(const blob of [new Blob(['{']),file(g,{magic:'wrong'}),file(g,{fileVersion:2}),file(g,{game:{...g,version:99}}),
+      file(g,{game:{...g,simulation:{...g.simulation,version:99}}}),new Blob(['{"__proto__":{"polluted":true}}']),
+      recoveryFile({version:999}).blob]){
+      await expect(readPortableFile(blob)).rejects.toBeTruthy();
+    }
+    for(const mutate of [(g:SavedGame)=>{g.simulation.state.cities[0].name='<img src=x onerror=alert(1)>';},
+      (g:SavedGame)=>{g.simulation.state.vehicles[0].kind='bad' as never;},
+      (g:SavedGame)=>{g.simulation.state.vehicles[0].route=[{q:999,r:999}];},
+      (g:SavedGame)=>{g.simulation.runtime.nextVehicleId=-1;}]){
+      const changed=structuredClone(g);mutate(changed);await expect(readPortableFile(file(changed))).rejects.toBeTruthy();
+    }
+  });
+  it('rejects oversized plain/gzip, inflated gzip and truncated streams',async()=>{
+    const zipped=gzipSync('x'.repeat(50000));
+    await expect(readPortableFile(new Blob(['x'.repeat(33)]),{compressed:16,inflated:32})).rejects.toThrow(/size/);
+    await expect(readPortableFile(new Blob([zipped]),{compressed:8,inflated:100000})).rejects.toThrow(/size/);
+    await expect(readPortableFile(new Blob([zipped]),{compressed:1024,inflated:1024})).rejects.toThrow(/uncompressed/);
+    await expect(readPortableFile(new Blob([zipped.subarray(0,zipped.length-5)]))).rejects.toThrow(/truncated|invalid/);
+  });
+  it('falls back to plain JSON, safe filenames and an explicitly non-playable raw recovery file',async()=>{
+    vi.stubGlobal('CompressionStream',undefined);
+    try{const {filename,blob}=await makePortableFile('../bad\\name\u0000',fixture('pre10'));expect(filename).toBe('civtransport-bad-name.json');expect(await readPortableFile(blob)).toBeTruthy();}
+    finally{vi.unstubAllGlobals();}
+    expect(portableFilename('....',true)).toBe('civtransport-game.json.gz');
+    expect(JSON.parse(await recoveryFile({version:999,field:undefined}).blob.text()).record.field).toEqual({'$civtransport':'undefined'});
+  });
+});
