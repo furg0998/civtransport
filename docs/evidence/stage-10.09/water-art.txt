@@ -1,0 +1,1 @@
+PASS: 6 directions, 12 barge and 12 sailboat frames, 6 freshwater wharves, 6 coastal ports and all cargo sprites.

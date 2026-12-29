@@ -1,9 +1,11 @@
+import {isWaterVehicle} from '@civtransport/sim';
 import {
   CARGO_DEFS,
   CARGO_ICONS,
   CARGO_KINDS,
   BULK_CARGO_KINDS,
   producedCargoKinds,
+  industryDefinition, processorInputCapacity,
   cargoTransitStatus,
   wharfThroughput,
   monthlyUpkeep,
@@ -12,12 +14,10 @@ import {
   mountainTopology,
   canAddRoadEdge,
   CITY_COLORS,
-  CIV_TECHS,
   directionBetween,
-  hexNeighbor,
+  hexNeighbor, hexNeighbors,
   GameSimulation,
   isRoadSurfaceAllowedOnTerrain,
-  PLAYER_TECHS,
   ROAD_DEFS,
   SIM_CONFIG,
   TERRAIN_DEFS,
@@ -27,10 +27,13 @@ import {
   type BuildableRoadSurface,
   type HexCoord,
   type PlayerTechId,
+  type TechTrack,
+  type TechId,
   type ResourceKind,
   type Vehicle,
   type VehicleKind,
 } from '@civtransport/sim';
+import { technologyTreeHtml, drawTechnologyLinks } from './technologyTree.js';
 import { hexToWorld } from '../renderer/geometry.js';
 import {
   DEFAULT_ZOOM,
@@ -64,6 +67,8 @@ const VEHICLE_ICONS: Record<VehicleKind, string> = {
   horse_cart: '🛒',
   ox_cart: '🐂',
   barge: '⛵',
+  handcart:'🛒',
+  sailboat:'⛵',
 };
 
 const TERRAIN_ICONS: Record<string, string> = {
@@ -108,6 +113,10 @@ export class AppController {
   private sellConfirmId:string|null=null;
   private menuSubtab: 'main' | 'buy_vehicle' = 'main';
   private showTechDrawer = false;
+  private techTrack:TechTrack='player';
+  private techSelection:Record<TechTrack,TechId>={player:'pack_saddles',civ:'granaries'};
+  private techSignature='';
+  private techScroll:Record<TechTrack,{left:number;top:number}>={player:{left:0,top:0},civ:{left:0,top:0}};
 
   private readonly roadPlanner: RoadPlanner;
   private roadBannerSignature = '';
@@ -221,7 +230,7 @@ export class AppController {
       if (!this.economics.open && (this.selectedHex || this.selectedVehicleId) && this.uiPointers.size === 0 && !this.menuEl.contains(activeEl)) {
         this.renderContextMenu();
       }
-      if (this.showTechDrawer && !this.paused && this.uiPointers.size === 0 && !this.techEl.contains(activeEl)) {
+      if (this.showTechDrawer && !this.paused && this.uiPointers.size === 0) {
         this.renderTechDrawer();
       }
     }
@@ -279,6 +288,10 @@ export class AppController {
           this.closeSpriteViewer();
         }
         return;
+      }
+      if(this.showTechDrawer&&this.techEl.contains(e.target as Node)){
+        if(k==='escape'){this.showTechDrawer=false;this.renderHud();this.renderTechDrawer();}
+        return; // keyboard scrolling and selection are handled inside the tree
       }
       this.keysPressed.add(k);
       if (k === 'escape') {
@@ -434,7 +447,7 @@ export class AppController {
       const tile = this.sim.getKnownTile(clickedHex);
       if (!tile) return;
       const vehicle=this.sim.knownVehicles.find(v=>v.id===this.selectedVehicleId);
-      if(vehicle?.kind==='barge'&&tile.building!=='wharf'){this.showToast('Choose a freshwater wharf');return;}
+      if(isWaterVehicle(vehicle?.kind)&&tile.building!=='wharf'){this.showToast('Choose a compatible dock');return;}
       this.orderOriginHex = clickedHex;
       // Auto-select from the source unless already carrying an existing load.
       const selected = this.sim.knownVehicles.find(v => v.id === this.selectedVehicleId);
@@ -448,7 +461,7 @@ export class AppController {
     if (this.mode === 'pick_destination') {
       if (!clickedHex || !this.orderOriginHex || !this.selectedVehicleId) return;
       const selected=this.sim.knownVehicles.find(v=>v.id===this.selectedVehicleId);
-      const res = selected?.kind==='barge'?this.sim.assignBargeOrder(selected.id,{stops:[
+      const res = isWaterVehicle(selected?.kind)?this.sim.assignBargeOrder(selected.id,{stops:[
         {wharf:this.orderOriginHex,load:[...this.bargeCargo],unload:[]},{wharf:clickedHex,load:[],unload:[...this.bargeCargo]}],repeat:this.orderRepeat}):this.sim.assignOrder(this.selectedVehicleId, {
         origin: this.orderOriginHex,
         destination: clickedHex,
@@ -562,7 +575,7 @@ export class AppController {
       title=unit.role==='scout'?'Rebel scout':unit.role==='city'?'City infantry':'Rebel infantry';
       chip('♥',Math.ceil(unit.health)+' HP');chip('⏱️',labelize(unit.status));hints.push('Autonomous · inspect only');
     }else if(group){
-      title=group.kind==='adventurer'?'Adventurers':'Settlers';
+      title=group.playerOwned?'Company explorer':group.kind==='adventurer'?'Adventurers':'Settlers';
       chip('👥',String(group.people));chip('🏡',this.sim.knownCities.find(c=>c.id===group.homeId)?.name??'');
       chip('⏱️',labelize(group.status));
       if(group.kind==='adventurer')chip('⚡',group.endurance.toFixed(1)+' endurance');
@@ -763,6 +776,7 @@ export class AppController {
       });
       this.hudEl.querySelector('[data-action="tech"]')?.addEventListener('click', () => {
         this.setMoreOpen(false);
+        this.releaseInput();
         this.showTechDrawer = !this.showTechDrawer;
         this.renderHud();
         this.renderTechDrawer();
@@ -950,7 +964,7 @@ export class AppController {
       }
       const g=this.sim.knownExpeditions.find(x=>x.id===this.selectedVehicleId);
       if(g){
-        const title=g.kind==='adventurer'?'Adventurers':'Settlers';
+        const title=g.playerOwned?'Company explorer':g.kind==='adventurer'?'Adventurers':'Settlers';
         const home=this.sim.knownCities.find(c=>c.id===g.homeId);
         const t=this.sim.getKnownTile(g.pos)!;const p=hexToWorld(t.q,t.r,t.elevation);
         const screen=this.renderer.worldToScreen(p.x,p.y);
@@ -1019,7 +1033,7 @@ export class AppController {
           ${defence?'<div class="stat-row"><span>Defence</span><strong>'+(defence.alert?'Alert':'Standby')+' · '+defence.ready+' ready / '+defence.training+' training</strong></div><div class="stat-row"><span>Wood in store / needed</span><strong>'+defence.wood+' / '+defence.woodNeed+'</strong></div><div class="stat-row"><span>Stone in store / needed</span><strong>'+defence.stone+' / '+defence.stoneNeed+'</strong></div>':''}
           ${repair&&(repair.wood||repair.stone)?'<div class="stat-row"><span>Public repairs needed</span><strong>'+repair.wood+' wood / '+repair.stone+' stone</strong></div>':''}
           <div class="stat-row"><span>Population</span><strong>${Math.round(city.population)} / ${city.housingCapacity}</strong></div>
-          ${this.sim.knownExpeditions.filter(g=>g.homeId===city.id).map(g=>`<div class="stat-row"><span>${g.kind==='adventurer'?'Adventurers':'Settlers'}</span><strong>${g.people} · ${g.status}</strong></div>`).join('')}
+          ${this.sim.knownExpeditions.filter(g=>g.homeId===city.id).map(g=>`<div class="stat-row"><span>${g.playerOwned?'Company explorer':g.kind==='adventurer'?'Adventurers':'Settlers'}</span><strong>${g.people} · ${g.status}</strong></div>`).join('')}
           <div class="stat-row"><span>Food Balance</span><strong>${city.foodLastSurplus >= 0 ? '+' : ''}${city.foodLastSurplus.toFixed(1)}/mo</strong></div>
           <div class="stat-row"><span>Food Resilience</span><strong>${city.foodResilienceMonths.toFixed(1)} / ${city.foodResilienceCap} mo</strong></div>
           <div class="stat-row"><span>City Wealth</span><strong>${Math.round(city.wealth)}</strong></div>
@@ -1056,10 +1070,16 @@ export class AppController {
       `;
     }
 
+    const industry=industryDefinition(tile.building);
+    if(industry)statsHtml+=`<div class="tile-stats"><div class="stat-row"><span>Output ${CARGO_DEFS[industry.output].label}</span><strong>${Math.floor(tile.stockpile[industry.output])}/80</strong></div>${Object.entries(industry.inputs).map(([cargo,rate])=>`<div class="stat-row"><span>${CARGO_DEFS[cargo as ResourceKind].label} · ${rate}/batch</span><strong>${tile.industryInputs?.[cargo as ResourceKind]??0} in store · needs ${processorInputCapacity(tile,cargo as ResourceKind)}</strong></div>`).join('')}</div>`;
+    if(tile.deposit)statsHtml+=`<div class="stat-row"><span>Surveyed deposit</span><strong>${tile.deposit}</strong></div>`;
     const damage=this.sim.knownDamage.filter(d=>d.pos.q===tile.q&&d.pos.r===tile.r||d.other?.q===tile.q&&d.other?.r===tile.r);
     if(damage.length)statsHtml+=damage.map(d=>'<div class="stat-row"><span>'+ (d.type==='road'?'Road':'Building')+' integrity</span><strong>'+d.integrity+'%'+(d.playerOwned?'':' · city repair')+'</strong></div>').join('');
     if(tile.building==='station')statsHtml+=stationDetailsHtml(tile);
+    if(tile.building==='house')statsHtml+=`<div class="stat-row"><span>Housing level</span><strong>${tile.houseLevel===2?'II · permanent':'I'}</strong></div>`;
+    if(tile.saplingMonths)statsHtml+=`<div class="stat-row"><span>Saplings mature in</span><strong>${tile.saplingMonths} months</strong></div>`;
 
+    if(tile.roadSurface==='bridge')statsHtml+=`<div class="stat-row"><span>Bridge grade</span><strong>${tile.bridgeGrade??'legacy'}${tile.bridgeGrade==='foot'?' · pack/foot only':' · cart capable'}</strong></div>`;
     if (tile.roadMask > 0) {
       statsHtml += `<div class="stat-row road-ownership"><span>Road owner</span><strong>${tile.roadOwner === 'public' ? 'Public' : 'Player'}</strong></div>`;
     }
@@ -1077,17 +1097,19 @@ export class AppController {
     const canBuildStation =
       tile.building === 'none' && tile.terrain !== 'river' && tile.terrain !== 'mountain';
 
-    const dockEdges=this.sim.wharfDockEdges(tile);
+    const dockEdges=this.sim.wharfDockEdges(tile);const coastalEdges=this.sim.coastalDockEdges(tile);
     const recruitment=this.sim.mode==='conflict'&&tile.building==='city_hall'&&city?this.sim.previewInfantryRecruitment(tile):undefined;
+    const enterpriseActions=(['plant','warehouse','sawmill','farm','quarry'] as const).filter(a=>a==='warehouse'?tile.building==='station':tile.building==='none');
+    const surveyHomes=this.sim.hasPlayerTech('surveying')&&hexNeighbors(tile).some(n=>!this.sim.isDiscovered(n))?this.sim.knownCities.filter(c=>this.sim.previewPlayerExplorer(c.center,tile).ok):[];
     let bodyHtml = '';
     if (this.menuSubtab === 'buy_vehicle') {
-      const cards = (Object.keys(VEHICLE_DEFS) as VehicleKind[]).filter(k=>k!=='barge'||tile.building==='wharf')
+      const cards = (Object.keys(VEHICLE_DEFS) as VehicleKind[]).filter(k=>(!isWaterVehicle(k)||tile.building==='wharf')&&(k!=='handcart'||this.sim.hasPlayerTech('handcarts'))&&(k!=='sailboat'||(this.sim.hasPlayerTech('sailmaking')&&this.sim.hasPlayerTech('coastal_ports'))))
         .map((k) => {
           const d = VEHICLE_DEFS[k];
           const classes = weightClassCapacities(k,this.sim.state.playerTechsUnlocked,this.sim.options.neutralWeights);
-          const role = {runner:"Local courier",donkey:"Rough paths",horse:"Fast plains freight",horse_cart:"Bulk · dirt roads+",ox_cart:"Heavy bulk · cobble",barge:"Mixed bulk · river/lake"}[k];
+          const role = {runner:"Local courier",donkey:"Rough paths",horse:"Fast plains freight",horse_cart:"Bulk · dirt roads+",ox_cart:"Heavy bulk · cobble",barge:"Mixed bulk · river/lake",handcart:"Local human-powered freight",sailboat:"Mixed bulk · coastal sea"}[k];
           const annual = Math.round(monthlyUpkeep(k,this.sim.state.playerTechsUnlocked)*SIM_CONFIG.MONTHS_PER_YEAR);
-          const disabled = this.sim.state.playerMoney < d.cost || (k==='barge'?!this.sim.dockWater(tile):!canVehicleEnterTile(tile,k)) ? 'disabled' : '';
+          const disabled = this.sim.state.playerMoney < d.cost || (isWaterVehicle(k)?!this.sim.dockWater(tile,k):!canVehicleEnterTile(tile,k)) ? 'disabled' : '';
           return `
             <button class="submenu-card" data-buy-vehicle="${k}" ${disabled}>
               <span class="purchase-heading"><span class="name">${VEHICLE_ICONS[k]} ${d.label}</span><strong>$${d.cost}</strong></span>
@@ -1105,6 +1127,12 @@ export class AppController {
     } else {
       bodyHtml = `
         <div class="context-actions">
+          ${tile.building==='none'?coastalEdges.map(d=>`<button class="action-btn" data-port-edge="${d}" ${this.sim.previewCoastalPort(tile,d).ok?'':'disabled'}><span>Build Coastal Port · ${DIRECTION_NAMES[d]}</span><strong>$220</strong></button>`).join(''):''}
+          ${tile.building==='wharf'&&this.sim.previewWharfUpgrade(tile).ok?'<button class="action-btn" data-upgrade-wharf>Upgrade Wharf · $100</button>':''}
+          ${enterpriseActions.map(a=>{const q=this.sim.previewEnterprise(tile,a);return q.ok?`<button class="action-btn" data-enterprise="${a}"><span>${({plant:'Plant Forest',warehouse:'Upgrade Warehouse',sawmill:'Fund Sawmill',farm:'Fund Farm',quarry:'Fund Quarry'})[a]}</span><strong>$${q.cost}</strong></button>`:'';}).join('')}
+          ${surveyHomes.map(c=>`<button class="action-btn" data-survey-home="${c.id}"><span>Survey from ${c.name}</span><strong>$75</strong></button>`).join('')}
+          ${tile.bridgeGrade==='foot'?(()=>{const q=this.sim.previewBridgeReinforcement(tile);return `<button class="action-btn" data-ctx="reinforce_bridge" ${q.ok?'':'disabled'} title="${q.reason??'Upgrade cart compatibility'}"><span>Reinforce Bridge</span><span class="action-cost">$${q.cost??55}</span></button>`;})():''}
+          ${tile.building==='city_hall'?'<button class="action-btn" data-ctx="national_tech"><span>National Technology</span><span class="action-cost">View tree</span></button>':''}
           ${recruitment?`<button class="action-btn" data-ctx="build_infantry" ${recruitment.ok?'':'disabled'} title="${recruitment.reason??'Fund equipment and training for an autonomous city defender'}"><span>Build Infantry</span><span class="action-cost">$${recruitment.cost??0}</span></button>${!recruitment.ok?`<div class="tile-menu-sub">${recruitment.reason}</div>`:''}`:''}
           ${damage.filter(d=>d.playerOwned).map(d=>'<button class="action-btn" data-repair-id="'+d.id+'"><span>Repair '+d.type+'</span><span class="action-cost">$'+Math.max(1,Math.ceil(d.cost*(100-d.integrity)/100))+'</span></button>').join('')}
           <button class="action-btn" data-ctx="build_road">
@@ -1203,6 +1231,12 @@ export class AppController {
     this.menuEl.querySelectorAll<HTMLElement>('[data-repair-id]').forEach(btn=>btn.addEventListener('click',()=>{
       const res=this.sim.repairInfrastructure(btn.dataset.repairId!);this.showToast(res.ok?'Infrastructure repaired':res.reason??'Repair unavailable');this.refreshUI();
     }));
+    this.menuEl.querySelectorAll<HTMLButtonElement>('[data-port-edge]').forEach(btn=>btn.addEventListener('click',()=>{const r=this.sim.buildCoastalPort(this.selectedHex!,Number(btn.dataset.portEdge));this.showToast(r.ok?'Coastal port built':r.reason??'Unavailable');this.refreshUI();}));
+    this.menuEl.querySelector('[data-upgrade-wharf]')?.addEventListener('click',()=>{const r=this.sim.upgradeWharf(this.selectedHex!);this.showToast(r.ok?'Wharf upgraded':r.reason??'Unavailable');this.refreshUI();});
+    this.menuEl.querySelectorAll<HTMLButtonElement>('[data-enterprise]').forEach(btn=>btn.addEventListener('click',()=>{const r=this.sim.fundEnterprise(this.selectedHex!,btn.dataset.enterprise as 'plant'|'warehouse'|'sawmill'|'farm'|'quarry');this.showToast(r.ok?'Investment made':r.reason??'Unavailable');this.refreshUI();}));
+    this.menuEl.querySelectorAll<HTMLButtonElement>('[data-survey-home]').forEach(btn=>btn.addEventListener('click',()=>{const city=this.sim.knownCities.find(c=>c.id===btn.dataset.surveyHome);if(!city)return;const r=this.sim.dispatchPlayerExplorer(city.center,this.selectedHex!);this.showToast(r.ok?'Explorer dispatched':r.reason??'Unavailable');this.refreshUI();}));
+    this.menuEl.querySelector('[data-ctx="reinforce_bridge"]')?.addEventListener('click',()=>{const r=this.sim.reinforceBridge(this.selectedHex!);this.showToast(r.ok?'Bridge reinforced':r.reason??'Unavailable');this.refreshUI();});
+    this.menuEl.querySelector('[data-ctx="national_tech"]')?.addEventListener('click',()=>{this.releaseInput();this.setTechTrack('civ');this.showTechDrawer=true;this.renderHud();this.renderTechDrawer();});
     this.menuEl.querySelector('[data-ctx="build_infantry"]')?.addEventListener('click',()=>{
       if(!this.selectedHex)return;
       const res=this.sim.buildInfantry(this.selectedHex);
@@ -1251,7 +1285,7 @@ export class AppController {
   private startOrderDraft(v: Vehicle): void {
     this.orderFinalCity=v.bargeOrder?.finalCity??v.order?.finalCity;
     this.orderLoading={mode:'available',percent:75,timeoutSeconds:24,...(v.bargeOrder?.loading??v.order?.loading)};
-    if(v.kind==='barge'){
+    if(isWaterVehicle(v.kind)){
       this.mode='barge_order';this.bargeStops=v.bargeOrder?.stops.map(s=>({wharf:{...s.wharf},load:[...s.load],unload:[...s.unload]}))??[];
       this.orderRepeat=v.bargeOrder?.repeat??true;this.refreshUI();return;
     }
@@ -1320,7 +1354,7 @@ export class AppController {
           </button>
           <button class="action-btn" data-vctx="assign">
             <span>Assign Delivery Route</span>
-            <span class="action-cost">${v.kind==='barge'?'Choose ordered wharves':'Pick Origin → Dest'}</span>
+            <span class="action-cost">${isWaterVehicle(v.kind)?'Choose ordered wharves':'Pick Origin → Dest'}</span>
           </button>
           ${this.sellConfirmId===v.id?'<button class="action-btn" data-vctx="cancel-sell">Cancel sale</button>':''}
           <button class="action-btn sell-vehicle" data-vctx="sell" ${details.sale.reason?'disabled':''} title="${details.sale.reason??'Sell empty transporter for half the original purchase price'}"><span>${this.sellConfirmId===v.id?'Confirm sale?':'Sell transporter'}</span><span class="action-cost">${details.sale.reason??'+$'+details.sale.proceeds}</span></button>
@@ -1421,7 +1455,7 @@ export class AppController {
       `;
     } else if(this.mode==='barge_order'){
       const cargos=CARGO_KINDS;
-      this.bannerEl.innerHTML=`<div class="mode-banner road-banner"><div class="road-banner-row"><strong>Barge route · select wharves on map</strong><button class="hud-btn" data-repeat="toggle">${this.orderRepeat?'Repeat':'One trip'}</button><button class="hud-btn" data-barge-undo>Remove last</button><button class="hud-btn primary" data-barge-confirm ${this.bargeStops.length<2?'disabled':''}>Assign route</button><button class="hud-btn" data-banner="done">Cancel</button></div>
+      this.bannerEl.innerHTML=`<div class="mode-banner road-banner"><div class="road-banner-row"><strong>Water route · select docks on map</strong><button class="hud-btn" data-repeat="toggle">${this.orderRepeat?'Repeat':'One trip'}</button><button class="hud-btn" data-barge-undo>Remove last</button><button class="hud-btn primary" data-barge-confirm ${this.bargeStops.length<2?'disabled':''}>Assign route</button><button class="hud-btn" data-banner="done">Cancel</button></div>
       <div class="barge-stops">${this.bargeStops.map((s,i)=>`<div class="barge-stop"><strong>${i+1}. Wharf (${s.wharf.q}, ${s.wharf.r})</strong><div>Load ${cargos.map(c=>`<button class="hud-btn ${s.load.includes(c)?'active':''}" data-barge-cargo="${i}:load:${c}">${cargoWeightLabel(c)}</button>`).join('')}</div><div>Unload ${cargos.map(c=>`<button class="hud-btn ${s.unload.includes(c)?'active':''}" data-barge-cargo="${i}:unload:${c}">${cargoWeightLabel(c)}</button>`).join('')}</div></div>`).join('')}</div>
       ${this.mailFinalCityControl()}${this.loadingControl()}</div>`;
       this.bannerEl.querySelectorAll<HTMLElement>('[data-barge-cargo]').forEach(btn=>btn.addEventListener('click',()=>{
@@ -1445,10 +1479,10 @@ export class AppController {
       `;
     } else if (this.mode === 'pick_destination') {
       const selected=this.sim.knownVehicles.find(v=>v.id===this.selectedVehicleId);
-      const cargoBtns = CARGO_KINDS.filter(c=>selected?.kind!=='barge'||c!=='mail')
+      const cargoBtns = CARGO_KINDS.filter(c=>!isWaterVehicle(selected?.kind)||c!=='mail')
         .map(
           (c) =>
-            `<button class="hud-btn ${(selected?.kind==='barge'?this.bargeCargo.includes(c):this.orderCargo === c) ? 'active' : ''}" data-cargo="${c}" title="${cargoWeightDescription(c)}">${cargoWeightLabel(c)}${selected?' · '+this.sim.getCargoCapacity(selected.kind,c).units:''}</button>`
+            `<button class="hud-btn ${(isWaterVehicle(selected?.kind)?this.bargeCargo.includes(c):this.orderCargo === c) ? 'active' : ''}" data-cargo="${c}" title="${cargoWeightDescription(c)}">${cargoWeightLabel(c)}${selected?' · '+this.sim.getCargoCapacity(selected.kind,c).units:''}</button>`
         )
         .join('');
       const repeatLabel = this.orderRepeat ? 'Repeat: On' : 'Repeat: One-time';
@@ -1498,7 +1532,7 @@ export class AppController {
       btn.addEventListener('click', () => {
         const cargo=(btn as HTMLElement).dataset.cargo as ResourceKind;
         const selected=this.sim.knownVehicles.find(v=>v.id===this.selectedVehicleId);
-        if(selected?.kind==='barge'){this.bargeCargo=this.bargeCargo.includes(cargo)?this.bargeCargo.filter(c=>c!==cargo):[...this.bargeCargo,cargo];}
+        if(isWaterVehicle(selected?.kind)){this.bargeCargo=this.bargeCargo.includes(cargo)?this.bargeCargo.filter(c=>c!==cargo):[...this.bargeCargo,cargo];}
         else this.orderCargo=cargo;
         this.renderModeBanner();
       });
@@ -1531,100 +1565,56 @@ export class AppController {
     this.focusCoord(coord);this.refreshUI();
   }
 
+  private setTechTrack(track:TechTrack):void {
+    const scroll=this.techEl.querySelector('.tech-tree-scroll');
+    if(scroll)this.techScroll[this.techTrack]={left:scroll.scrollLeft,top:scroll.scrollTop};
+    this.techTrack=track;
+    this.techSignature='';
+  }
+
   private renderTechDrawer(): void {
-    if (!this.showTechDrawer) {
-      this.techEl.innerHTML = '';
-      return;
+    if(!this.showTechDrawer){
+      const scroll=this.techEl.querySelector('.tech-tree-scroll');
+      if(scroll)this.techScroll[this.techTrack]={left:scroll.scrollLeft,top:scroll.scrollTop};
+      this.techEl.innerHTML='';this.techSignature='';return;
     }
-
-    const prevScrollTop = this.techEl.querySelector('.tech-drawer')?.scrollTop ?? 0;
-
-    const s = this.sim.state;
-    const activeCiv = CIV_TECHS.find((t) => t.id === s.civActiveResearch);
-    const activeCivPct = activeCiv
-      ? Math.min(100, Math.round((s.civResearchPoints / activeCiv.cost) * 100))
-      : 100;
-
-    const playerCards = PLAYER_TECHS.map((t) => {
-      const unlocked = s.playerTechsUnlocked.includes(t.id as PlayerTechId);
-      const prereqsMet = t.prerequisites.every((p) =>
-        s.playerTechsUnlocked.includes(p as PlayerTechId)
-      );
-      const canBuy = !unlocked && prereqsMet && s.playerMoney >= t.cost;
-      return `
-        <div class="tech-card ${unlocked ? 'unlocked' : ''}">
-          <div class="tech-card-head">
-            <span>${t.name}</span>
-            ${
-              unlocked
-                ? `<span style="color:var(--accent-green);font-size:11px">Unlocked</span>`
-                : `<button class="hud-btn" data-ptech="${t.id}" ${canBuy ? '' : 'disabled'}>$${t.cost}</button>`
-            }
-          </div>
-          <div class="tech-card-desc">${t.description}</div>
-        </div>
-      `;
-    }).join('');
-
-    const civCards = CIV_TECHS.map((t) => {
-      const unlocked = s.civTechsUnlocked.includes(t.id as any);
-      const isCurrent = s.civActiveResearch === t.id;
-      return `
-        <div class="tech-card ${unlocked ? 'unlocked' : ''}">
-          <div class="tech-card-head">
-            <span>${t.name}</span>
-            <span style="font-size:11px;color:${unlocked ? 'var(--accent-green)' : isCurrent ? 'var(--accent-gold)' : 'var(--text-muted)'}">
-              ${unlocked ? 'Discovered' : isCurrent ? `${activeCivPct}%` : `${t.cost} pts`}
-            </span>
-          </div>
-          <div class="tech-card-desc">${t.description}</div>
-          ${isCurrent ? `<div class="progress-bar"><div class="progress-fill" style="width:${activeCivPct}%"></div></div>` : ''}
-        </div>
-      `;
-    }).join('');
-
-    this.techEl.innerHTML = `
-      <div class="tech-drawer">
-        <div class="tile-menu-header">
-          <div class="tile-menu-title">Technology Trees</div>
-          <button class="close-btn" data-tech-close>✕</button>
-        </div>
-        <div class="tech-section-title">Player Transport Tech (Company Investment)</div>
-        ${playerCards}
-        <div class="tech-section-title" style="display:flex;justify-content:space-between;align-items:center">
-          <span>Civilisation Tech (AI Researched)</span>
-          ${
-            activeCiv
-              ? `<button class="hud-btn" data-sponsor ${s.playerMoney < SIM_CONFIG.SPONSOR_CIV_TECH_COST ? 'disabled' : ''}>Sponsor ($${SIM_CONFIG.SPONSOR_CIV_TECH_COST})</button>`
-              : ''
-          }
-        </div>
-        ${civCards}
-      </div>
-    `;
-
-    const drawerEl = this.techEl.querySelector('.tech-drawer');
-    if (drawerEl && prevScrollTop > 0) {
-      drawerEl.scrollTop = prevScrollTop;
-    }
-
-    this.techEl.querySelector('[data-tech-close]')?.addEventListener('click', () => {
-      this.showTechDrawer = false;
-      this.renderHud();
-      this.renderTechDrawer();
+    const track=this.techTrack;
+    const html=technologyTreeHtml(this.sim,track,this.techSelection[track]);
+    if(html===this.techSignature)return;
+    // Preserve the horizontal tree viewport and selected node even when the
+    // national research amount changes. Only regenerate when content changes.
+    const oldGrid=this.techEl.querySelector('.tech-tree-scroll');
+    if(oldGrid&&this.techSignature)this.techScroll[track]={left:oldGrid.scrollLeft,top:oldGrid.scrollTop};
+    const panelTop=this.techEl.querySelector('.tech-drawer')?.scrollTop??0;
+    const focusedEl=document.activeElement as HTMLElement|null;
+    const focusSelector=focusedEl&&this.techEl.contains(focusedEl)
+      ?focusedEl.dataset.techNode?`[data-tech-node="${focusedEl.dataset.techNode}"]`
+      :focusedEl.dataset.techTrack?`[data-tech-track="${focusedEl.dataset.techTrack}"]`
+      :focusedEl.matches('.tech-tree-scroll')?'.tech-tree-scroll'
+      :focusedEl.matches('[data-ptech]')?'[data-ptech]'
+      :focusedEl.matches('[data-sponsor]')?'[data-sponsor]':null:null;
+    this.techSignature=html;this.techEl.innerHTML=html;
+    const grid=this.techEl.querySelector('.tech-tree-scroll');
+    grid?.scrollTo(this.techScroll[track].left,this.techScroll[track].top);
+    this.techEl.querySelector('.tech-drawer')?.scrollTo(0,panelTop);
+    drawTechnologyLinks(this.techEl,this.sim,track);
+    if(focusSelector)this.techEl.querySelector<HTMLElement>(focusSelector)?.focus({preventScroll:true});
+    this.techEl.querySelector('[data-tech-close]')?.addEventListener('click',()=>{
+      this.showTechDrawer=false;this.renderHud();this.renderTechDrawer();
     });
-    this.techEl.querySelectorAll('[data-ptech]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const id = (btn as HTMLElement).dataset.ptech as PlayerTechId;
-        const res = this.sim.researchPlayerTech(id);
-        this.showToast(res.ok ? `Researched ${id.replace('_', ' ')}!` : res.reason ?? 'Failed');
-        this.refreshUI();
-      });
+    this.techEl.querySelectorAll<HTMLElement>('[data-tech-track]').forEach(btn=>btn.addEventListener('click',()=>{
+      this.setTechTrack(btn.dataset.techTrack as TechTrack);this.renderTechDrawer();
+    }));
+    this.techEl.querySelectorAll<HTMLElement>('[data-tech-node]').forEach(btn=>btn.addEventListener('click',()=>{
+      this.techSelection[track]=btn.dataset.techNode as TechId;this.renderTechDrawer();
+    }));
+    this.techEl.querySelector('[data-ptech]')?.addEventListener('click',()=>{
+      const id=this.techSelection[track] as PlayerTechId;
+      const res=this.sim.researchPlayerTech(id);
+      this.showToast(res.ok?'Technology researched!':res.reason??'Failed');this.refreshUI();
     });
-    this.techEl.querySelector('[data-sponsor]')?.addEventListener('click', () => {
-      const res = this.sim.sponsorCivTech();
-      this.showToast(res.ok ? 'Sponsored civilisation research!' : res.reason ?? 'Failed');
-      this.refreshUI();
+    this.techEl.querySelector('[data-sponsor]')?.addEventListener('click',()=>{
+      const res=this.sim.sponsorCivTech();this.showToast(res.ok?'Sponsored national research!':res.reason??'Failed');this.refreshUI();
     });
   }
 }

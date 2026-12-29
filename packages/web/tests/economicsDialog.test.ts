@@ -5,7 +5,7 @@ describe('06e economic chart data',()=>{
   it('shows all classes, unavailable ox on dirt and mail vs stone capacities',()=>{
     const s=new GameSimulation(42,undefined,{discovery:'all',geography:'legacy'});
     const mail=economicsSamples(s,'mail','plains','dirt'),stone=economicsSamples(s,'stone','hills','dirt');
-    expect(mail).toHaveLength(5);expect(mail.find(x=>x.kind==='runner')!.samples[0]!.units).toBe(6);
+    expect(mail).toHaveLength(6);expect(mail.find(x=>x.kind==='runner')!.samples[0]!.units).toBe(6);
     expect(stone.find(x=>x.kind==='runner')!.samples[0]!.units).toBe(2);
     expect(stone.find(x=>x.kind==='ox_cart')!.samples.every(v=>v===null)).toBe(true);
   });

@@ -1,3 +1,4 @@
+import {isWaterVehicle} from '@civtransport/sim';
 import {drawConflictPerson,conflictHitBounds} from './conflictArt.js';
 import {
   CITY_COLORS,
@@ -360,7 +361,7 @@ export class WorldCanvasRenderer {
     } else if (overlay.selectedVehicleId) {
       const v = knownVehicles.find((x) => x.id === overlay.selectedVehicleId);
       if (v && v.route.length >= 2) {
-        this.drawRouteHighlight(ctx, v.route, 'rgba(130, 224, 255, 0.85)',v.kind==='barge');
+        this.drawRouteHighlight(ctx, v.route, 'rgba(130, 224, 255, 0.85)',isWaterVehicle(v.kind));
       }
     }
 
@@ -377,13 +378,21 @@ export class WorldCanvasRenderer {
       if (placement) {
         this.buildingArt.draw(ctx,placement);
         this.tileArt.stats.pixelBuildings++;
-        if (placement.kind==='city_hall' || placement.kind==='farm' || placement.kind==='lumber_camp' || placement.kind==='quarry') {
+        if (placement.kind==='city_hall' || placement.kind==='farm' || placement.kind==='lumber_camp' || placement.kind==='quarry'||['sawmill','stone_cutter','copper_mine','metalworks','fishery','luxury_gatherer'].includes(placement.kind)) {
           buildingLabels.push({tile,placement});
         }
       }
+      if(tile.saplingMonths){const p=hexToWorld(tile.q,tile.r,tile.elevation);for(const dx of [-8,0,8]){ctx.fillStyle='#785938';ctx.fillRect(p.x+dx,p.y-2,1,4);ctx.fillStyle='#69a548';ctx.fillRect(p.x+dx-2,p.y-5,5,3);}}
+      if(tile.deposit&&tile.building==='none'){const p=hexToWorld(tile.q,tile.r,tile.elevation);ctx.fillStyle=tile.deposit==='copper'?'#cf8a58':'#e6be69';ctx.fillRect(p.x-3,p.y-8,6,4);}
       if(tile.building==='station')drawStationStock(ctx,tile,placement?.position??hexToWorld(tile.q,tile.r,tile.elevation));
     }
     // Labels stay readable over neighbouring sprites.
+    for(const tile of visibleTiles)if(tile.roadSurface==='bridge'&&tile.bridgeGrade){
+      const p=hexToWorld(tile.q,tile.r,tile.elevation);
+      ctx.fillStyle=tile.bridgeGrade==='foot'?'#d9ba7c':'#729990';
+      ctx.fillRect(p.x-3,p.y-9,6,3);
+      ctx.fillStyle='#493d32';ctx.fillRect(p.x-2,p.y-8,4,1);
+    }
     for(const {tile,placement} of buildingLabels) drawPixelBuildingLabels(ctx,tile,placement,knownCities);
 
     // Pass 3.5: Active city construction scaffolding
@@ -439,7 +448,7 @@ export class WorldCanvasRenderer {
       const selected=v.id===overlay.selectedVehicleId;
       if(!ta)continue;
       const a=hexToWorld(ta.q,ta.r,ta.elevation),b=tb?hexToWorld(tb.q,tb.r,tb.elevation):a;
-      const {position:pos,facing}=v.kind==='barge'?
+      const {position:pos,facing}=isWaterVehicle(v.kind)?
         {position:{x:a.x+(b.x-a.x)*v.edgeProgress,y:a.y+(b.y-a.y)*v.edgeProgress},facing:dir}:
         this.tileArt.samplePose(ta,tb,dir,v.edgeProgress,this.knownTileMap,v.facingDir);
       const loaded=v.cargoAmount>0;

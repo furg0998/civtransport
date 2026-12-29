@@ -1,3 +1,4 @@
+import {isWaterVehicle} from '@civtransport/sim';
 import {CARGO_DEFS,CARGO_KINDS,CARGO_ICONS,VEHICLE_DEFS,type GameSimulation,type HexCoord,type ResourceKind,type VehicleKind} from '@civtransport/sim';
 import {describeOrderLocation} from './vehicleDetails.js';
 import {fleetRows,type FleetFilters,type FleetSort,type FleetStatus} from './fleetList.js';
@@ -113,8 +114,8 @@ export class OperationsDialog {
     });
     const html=rows.map(({vehicle:v,name,kind,status,load,trips,earned,profit})=>{
       const cargo=v.cargoKind??v.order?.cargo;
-      const capacity=v.kind==='barge'?this.sim.getVehicleCapacity(v.kind):cargo?this.sim.getCargoCapacity(v.kind,cargo).units:null;
-      const label=v.kind==='barge'?'mixed':cargo?CARGO_DEFS[cargo].label:'';
+      const capacity=isWaterVehicle(v.kind)?this.sim.getVehicleCapacity(v.kind):cargo?this.sim.getCargoCapacity(v.kind,cargo).units:null;
+      const label=isWaterVehicle(v.kind)?'mixed':cargo?CARGO_DEFS[cargo].label:'';
       return `<tr><td><button class="fleet-name" data-fleet-vehicle="${esc(v.id)}">${esc(name)}</button></td><td>${kind}</td><td><span class="fleet-status status-${status.toLowerCase()}">${status}</span></td><td>${load}${capacity===null?'':'/'+capacity} ${label}</td><td>${trips}</td><td>${money(earned)}</td><td class="${profit<0?'negative':'positive'}">${money(profit)}</td></tr>`;
     }).join('')||'<tr><td colspan="7" class="ops-empty">No transporters to display. Buy one or clear the filters.</td></tr>';
     this.updateBody('[data-fleet-body]',html);

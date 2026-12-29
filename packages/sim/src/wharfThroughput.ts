@@ -27,5 +27,5 @@ export function wharfThroughput(state:SimState,coord:HexCoord){
   const tile=state.tiles.get(hexKey(coord));if(tile?.building!=='wharf')return null;
   const flow=state.wharfFlows[hexKey(coord)]??newWharfFlow();
   const stock=WHARF_CARGOS.reduce((n,c)=>n+tile.stockpile[c],0);
-  return {stock,capacity:SIM_CONFIG.WHARF_STORAGE,stockByCargo:{...tile.stockpile},current:summarize(flow.current),last:flow.last?summarize(flow.last):null};
+  return {stock,capacity:SIM_CONFIG.WHARF_STORAGE*(tile.wharfUpgraded?2:1),stockByCargo:{...tile.stockpile},current:summarize(flow.current),last:flow.last?summarize(flow.last):null};
 }

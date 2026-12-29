@@ -188,10 +188,12 @@ describe('Branch 2: Simulation Variables, Economy & Tech Tree Scenarios', () => 
 
     // Research Pack Saddles -> Donkey capacity increases by 30%
     const capBefore = sim.getVehicleCapacity('donkey');
+    sim.state.metrics.totalUnitsDelivered.wood=100; // prior terminal deliveries for research fixture
     expect(sim.researchPlayerTech('pack_saddles').ok).toBe(true);
     expect(sim.getVehicleCapacity('donkey')).toBeGreaterThan(capBefore);
 
     // Research Cobblestone Roads & upgrade the mountain tile -> Cart can now traverse it!
+    sim.state.playerTechsUnlocked.push('timber_bridges','surveying','warehousing');
     expect(sim.researchPlayerTech('cobblestone_roads').ok).toBe(true);
     expect(sim.upgradeRoadToCobble({ q: 4, r: -2 }).ok).toBe(true);
     const cartRouteAfter = sim.previewRoute({ q: 0, r: 0 }, { q: 4, r: -2 }, 'horse_cart');
@@ -265,7 +267,9 @@ describe('Branch 2: Simulation Variables, Economy & Tech Tree Scenarios', () => 
     expect(sim.previewRoute({ q: 0, r: 0 }, { q: 0, r: 1 }, 'horse_cart')).not.toBeNull();
     const dirtCost = edgeTraversalCost(fromTile, plainsTile, 'donkey', sim.state.playerTechsUnlocked);
 
+    sim.state.metrics.totalUnitsDelivered.wood=100; // prior terminal deliveries for research fixture
     expect(sim.researchPlayerTech('pack_saddles').ok).toBe(true);
+    sim.state.playerTechsUnlocked.push('timber_bridges','surveying','warehousing');
     expect(sim.researchPlayerTech('cobblestone_roads').ok).toBe(true);
     expect(sim.upgradeRoad({ q: 0, r: 1 }, 'cobble').ok).toBe(true);
     const cobbleCost = edgeTraversalCost(fromTile, plainsTile, 'donkey', sim.state.playerTechsUnlocked);

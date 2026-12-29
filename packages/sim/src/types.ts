@@ -20,9 +20,9 @@ export type BuildingKind =
   | 'quarry'
   | 'station'
   | 'wharf'
-  | 'workshop';
+  | 'workshop' | 'sawmill' | 'stone_cutter' | 'copper_mine' | 'metalworks' | 'fishery' | 'luxury_gatherer';
 
-export type VehicleKind = 'runner' | 'donkey' | 'horse' | 'horse_cart' | 'ox_cart' | 'barge';
+export type VehicleKind = 'runner' | 'donkey' | 'horse' | 'horse_cart' | 'ox_cart' | 'barge' | 'handcart' | 'sailboat';
 
 export type VehicleState =
   | 'idle'
@@ -46,6 +46,14 @@ export interface HexTile {
   roadIntegrity?:Partial<Record<number,number>>;
   water?: WaterGeometry;
   dockEdge?: number;
+  dockType?:'sea';
+  wharfUpgraded?:boolean;
+  houseLevel?:2;
+  saplingMonths?:number;
+  warehouse?:boolean;
+  bridgeGrade?: 'foot'|'legacy'|'reinforced';
+  deposit?: 'copper'|'amber'|'spice'|'shells';
+  industryInputs?: Partial<Record<ResourceKind,number>>;
   q: number;
   r: number;
   terrain: TerrainType;
@@ -62,7 +70,7 @@ export interface HexTile {
 
 export interface ConstructionProject {
   id: string;
-  kind: 'house' | 'workshop' | 'public_road' | 'farm' | 'lumber_camp' | 'quarry';
+  kind: 'house' | 'house_upgrade' | 'public_cobble' | 'workshop' | 'public_road' | 'farm' | 'lumber_camp' | 'quarry' | 'sawmill' | 'stone_cutter' | 'copper_mine' | 'metalworks' | 'fishery' | 'luxury_gatherer';
   targetCoord: HexCoord;
   roadFromCoord?: HexCoord;
   totalMonths: number;
@@ -90,6 +98,7 @@ export interface City {
   activeProject: ConstructionProject | null;
   foundedYear: number;
   totalDeliveriesReceived: number;
+  luxuryReceivedThisMonth?:number;
   settlerProgress: number; // 0..100, founds new city at 100
 }
 
@@ -190,28 +199,117 @@ export interface Vehicle {
 }
 
 export type TechTrack = 'civ' | 'player';
-
+export type TechAge = 1|2|3|4|5|6;
+export type TechBranch = 'transport'|'infrastructure'|'enterprise'|'agriculture'|'industry'|'civilisation';
 export type CivTechId =
-  | 'granaries'
-  | 'forestry'
-  | 'masonry'
-  | 'urban_planning'
-  | 'metallurgy';
-
+  | "granaries"
+  | "forestry"
+  | "masonry"
+  | "urban_planning"
+  | "metallurgy"
+  | "cultivation"
+  | "woodcutting"
+  | "stone_extraction"
+  | "fishing"
+  | "craftsmanship"
+  | "settlement_organisation"
+  | "exploration"
+  | "settlement_expansion"
+  | "writing"
+  | "irrigation"
+  | "mineral_extraction"
+  | "luxury_gathering"
+  | "timber_processing"
+  | "stone_cutting"
+  | "metalworking"
+  | "shipcraft"
+  | "markets"
+  | "permanent_housing"
+  | "public_works"
+  | "livestock"
+  | "improved_agriculture"
+  | "deep_mining"
+  | "pottery"
+  | "bronze_working"
+  | "ironworking"
+  | "textile_production"
+  | "shipyards"
+  | "architecture"
+  | "education"
+  | "military_organisation"
+  | "crop_rotation"
+  | "water_power"
+  | "papermaking"
+  | "municipal_government"
+  | "universities"
+  | "mechanised_agriculture"
+  | "industrial_mining"
+  | "steelmaking"
+  | "manufacturing"
+  | "urban_infrastructure"
+  | "geological_survey"
+  | "automated_manufacturing"
+  | "modern_services";
 export type PlayerTechId =
-  | 'pack_saddles'
-  | 'timber_bridges'
-  | 'cobblestone_roads'
-  | 'reinforced_axles'
-  | 'waystation_network';
-
+  | "pack_saddles"
+  | "timber_bridges"
+  | "cobblestone_roads"
+  | "reinforced_axles"
+  | "waystation_network"
+  | "wheelmaking"
+  | "animal_harnesses"
+  | "cargo_baskets"
+  | "animal_husbandry"
+  | "road_grading"
+  | "surveying"
+  | "forest_planting"
+  | "warehousing"
+  | "handcarts"
+  | "sailmaking"
+  | "structural_carpentry"
+  | "wharf_construction"
+  | "coastal_ports"
+  | "industrial_enterprise"
+  | "prospecting"
+  | "commercial_farming"
+  | "quarrying_rights"
+  | "improved_hulls"
+  | "spoked_wheels"
+  | "shipbuilding"
+  | "arch_construction"
+  | "mountain_engineering"
+  | "harbour_engineering"
+  | "cartography"
+  | "commercial_mining"
+  | "trade_agreements"
+  | "advanced_rigging"
+  | "canals"
+  | "long_bridges"
+  | "maritime_exploration"
+  | "logistics_management"
+  | "steam_power"
+  | "railway_engineering"
+  | "steel_construction"
+  | "industrial_investment"
+  | "combustion_engines"
+  | "highway_engineering"
+  | "advanced_logistics";
+export type TechId = CivTechId | PlayerTechId;
 export interface TechDefinition {
-  id: CivTechId | PlayerTechId;
+  id: TechId;
   track: TechTrack;
+  age: TechAge;
+  branch: TechBranch;
   name: string;
   description: string;
-  cost: number; // research points for civ, money for player
-  prerequisites: (CivTechId | PlayerTechId)[];
+  icon: 'food'|'wood'|'stone'|'mail'|'house'|'cart'|'pack';
+  cost: number;
+  minCargo: number;
+  prerequisites: TechId[];
+  core: boolean;
+  availability: 'starter'|'implemented'|'planned';
+  effect?: TechId;
+  conflictOnly?: boolean;
 }
 
 export interface SimEvent {
@@ -260,6 +358,7 @@ export interface Expedition {
   id:string;
   kind:'adventurer'|'settler';
   homeId:string;
+  playerOwned?:boolean;
   people:number;
   pos:HexCoord;
   nextPos?:HexCoord;

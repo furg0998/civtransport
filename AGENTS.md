@@ -7,6 +7,10 @@
 - Keep mechanics, balance, and art changes scoped to the requested feature. Check the current branch and parallel work before editing shared files (especially world generation/engine). Do not merge or deploy without the owner's instruction.
 - Preserve the independently developing civilisation, visible transport journeys, fog-of-war boundaries, native pixel art, mobile controls, seeded determinism and save compatibility. Do not expose undiscovered simulation state in UI queries. Avoid new per-frame whole-map work; large-map overview should target 30 FPS.
 
+## Adding technology
+
+Read [the technology extension guide](docs/adding-technology.md) before adding a technology. Never enable a planned node without its implemented effect, eligibility and tests. All towns share one national research state.
+
 ## Adding cargo
 
 **Read [docs/adding-cargo.md](docs/adding-cargo.md) before implementing any new cargo.** It is the end-to-end checklist, including simulation, UI, artwork, save data and tests.

@@ -27,7 +27,10 @@ export function orderFixture(surface:'trail'|'dirt'|'cobble'='dirt',options:Simu
   s.getTile(FARM)!.stockpile.food=80;s.getTile(FARM)!.productionRate.food=12;
   s.getTile(WOOD)!.stockpile.wood=80;s.getTile(WOOD)!.productionRate.wood=11;
   if(surface==='cobble'){
+    s.state.metrics.totalUnitsDelivered.wood=100; // historical researched-route fixture
+    s.state.playerTechsUnlocked.push('timber_bridges','surveying','warehousing');
     if(!s.researchPlayerTech('pack_saddles').ok||!s.researchPlayerTech('cobblestone_roads').ok)throw Error('tech');
+    s.state.playerTechsUnlocked.push('handcarts');
   }
   // Two independent feeder routes, plus the city-to-city connection and relay.
   for(const [a,b] of [[FARM,A],[WOOD,B],[A,MID],[MID,B],[A,HOUSE],[FARM,RELAY],[A,ADJACENT_STATION]]){

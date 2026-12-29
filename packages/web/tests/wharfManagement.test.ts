@@ -1,10 +1,10 @@
 import {describe,it,expect} from 'vitest';
-import {GameSimulation,recordWharfTransfer,type ResourceKind,type HexTile} from '@civtransport/sim';
+import {emptyCargoStock,GameSimulation,recordWharfTransfer,type ResourceKind,type HexTile} from '@civtransport/sim';
 import {wharfCargoPiles,drawWharf} from '../src/renderer/waterArt.js';
 import {wharfDetailsHtml} from '../src/ui/wharfDetails.js';
 import {terrainCacheKey} from '../src/renderer/terrainCache.js';
 
-const stock=(food=0,wood=0,stone=0,mail=0)=>({food,wood,stone,mail});
+const stock=(food=0,wood=0,stone=0,mail=0)=>emptyCargoStock({food,wood,stone,mail});
 describe('dynamic wharf art and details',()=>{
   it('draws more stacks for accumulated cargo and each occupied type; never beyond twelve',()=>{
     expect(wharfCargoPiles(stock())).toEqual([]);

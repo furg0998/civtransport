@@ -39,6 +39,7 @@ describe('06d operating ledger',()=>{
     expect(a.totalEarned).toBe(0);
     order(s,b,RELAY,A,'food');until(s,()=>b.state==='idle');
     expect(a.operating.distance.assessed).toBe(1);expect(b.operating.distance.assessed).toBe(2);
+    s.state.metrics.totalUnitsDelivered.wood=12; // historical delivery experience, no revenue credited in this fixture
     expect(s.researchPlayerTech('pack_saddles').ok).toBe(true);expect(s.sponsorCivTech().ok).toBe(true);
     const f=companyFinancials(s.state);
     expect(a.totalEarned).toBeGreaterThan(0);expect(b.totalEarned).toBeGreaterThan(0);
