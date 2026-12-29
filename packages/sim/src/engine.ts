@@ -1845,7 +1845,8 @@ export class GameSimulation {
       }
 
       const damagedHouses=this.state.conflict?city.tiles.reduce((n,p)=>{const t=this.getTile(p);return n+(t?.building==='house'?1-buildingIntegrity(t)/100:0);},0):0;
-      const housing=damagedHouses?Math.max(SIM_CONFIG.MIN_CITY_POPULATION,city.housingCapacity-damagedHouses*(this.hasCivTech('urban_planning')?SIM_CONFIG.URBAN_PLANNING_HOUSE_CAPACITY:SIM_CONFIG.HOUSE_HOUSING_CAPACITY)):city.housingCapacity;
+      const lostHousing=this.state.conflict?city.tiles.reduce((n,p)=>{const t=this.getTile(p);return n+(t?.building==='house'?(1-buildingIntegrity(t)/100)*((this.hasCivTech('urban_planning')?SIM_CONFIG.URBAN_PLANNING_HOUSE_CAPACITY:SIM_CONFIG.HOUSE_HOUSING_CAPACITY)+(t.houseLevel===2?12:0)):0);},0):0;
+      const housing=Math.max(SIM_CONFIG.MIN_CITY_POPULATION,city.housingCapacity-lostHousing);
       city.foodResilienceCap = resilienceCap;
       city.foodLocalProduction =
         (SIM_CONFIG.FOOD_BASE_PRODUCTION +
@@ -1931,6 +1932,10 @@ export class GameSimulation {
       // Decide next project independently
       const needsHousing =
         city.population >= city.housingCapacity - SIM_CONFIG.HOUSING_SHORTAGE_MARGIN;
+      if(needsHousing&&this.hasCivTech('permanent_housing')&&city.wealth>=70){
+        const site=city.tiles.map(c=>this.getTile(c)).find(t=>t?.building==='house'&&t.cityId===city.id&&t.houseLevel!==2&&buildingIntegrity(t)===100&&!this.isReservedByCityProject(t));
+        if(site){city.wealth-=70;city.activeProject={id:`proj-${this.nextProjectId++}`,kind:'house_upgrade',targetCoord:{q:site.q,r:site.r},totalMonths:8,progressMonths:0,quota:{planks:12,stone_blocks:8,...(this.hasCivTech('metalworking')?{tools:4}:{})},delivered:{}};return;}
+      }
       // Pre-check a farm site so a city that can't place one still falls through
       // to public roads instead of stalling on an unbuildable farm.
       const farmSite =
@@ -2007,6 +2012,10 @@ export class GameSimulation {
           return;
         }
         if (city.wealth < SIM_CONFIG.PUBLIC_ROAD_MIN_WEALTH) return;
+        if(this.hasCivTech('public_works')&&city.wealth>=50){
+          const site=[...hexDisk(city.center,SIM_CONFIG.TERRITORY_RADIUS)].map(p=>this.getTile(p)).find(t=>t&&t.roadOwner==='public'&&t.roadMask&&t.roadSurface==='dirt'&&isRoadSurfaceAllowedOnTerrain(t.terrain,'cobble')&&!this.isForeignTerritory(t,city)&&!this.isReservedByCityProject(t)&&!(t.damageIds?.length));
+          if(site){city.wealth-=50;city.activeProject={id:`proj-${this.nextProjectId++}`,kind:'public_cobble',targetCoord:{q:site.q,r:site.r},totalMonths:6,progressMonths:0,quota:{stone_blocks:10,stone:5},delivered:{}};return;}
+        }
         const roadSite = this.findPublicRoadStep(city);
         if (roadSite) {
           city.wealth -= SIM_CONFIG.PUBLIC_ROAD_WEALTH_COST;
@@ -2093,7 +2102,17 @@ export class GameSimulation {
       return;
     }
 
-    if(industryDefinition(proj.kind)){
+    if(proj.kind==='house_upgrade'){
+      if(tile.building==='house'&&tile.cityId===city.id&&tile.houseLevel!==2&&buildingIntegrity(tile)===100){
+        tile.houseLevel=2;city.housingCapacity+=12;
+        this.pushEvent('construction',`${city.name} improved a house (+12 housing)`,tile,undefined,undefined,city);
+      }
+    }else if(proj.kind==='public_cobble'){
+      if(tile.roadOwner==='public'&&tile.roadMask&&tile.roadSurface==='dirt'&&isRoadSurfaceAllowedOnTerrain(tile.terrain,'cobble')&&!(tile.damageIds?.length)){
+        tile.roadSurface='cobble';this.repathBlockedVehicles();
+        this.pushEvent('construction',`${city.name} upgraded a public street`,tile,undefined,undefined,city);
+      }
+    }else if(industryDefinition(proj.kind)){
       const kind=proj.kind as IndustryKind;
       if(this.industrySiteValid(city,tile,kind,proj.id))this.commissionIndustry(city,tile,kind);
     } else if (proj.kind === 'house') {

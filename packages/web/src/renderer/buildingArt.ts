@@ -3,7 +3,8 @@ import manifest from '../../../../artwork/00b/building_manifest.json';
 import { hexEdgeMidpoint, hexToWorld, type Point2D } from './geometry.js';
 import type { TileRenderPlan } from './tileSystem.js';
 
-type OccupiedBuilding = Exclude<BuildingKind, 'none'|'wharf'>;
+type OccupiedBuilding = Exclude<BuildingKind, 'none'|'wharf'>|'house_level2'|'warehouse';
+function artKind(tile:HexTile):OccupiedBuilding {return tile.building==='house'&&tile.houseLevel===2?'house_level2':tile.building==='station'&&tile.warehouse?'warehouse':tile.building as OccupiedBuilding;}
 type Rect = [number, number, number, number];
 type Pixel = [number, number];
 interface Variant { rect: Rect; bounds: Rect }
@@ -43,7 +44,7 @@ function segmentDistance(p: Point2D, a: Point2D, b: Point2D, rx: number, ry: num
  * pass in front of or behind a projected roof; occupancy remains tile-based. */
 export function buildingOffset(tile: HexTile, plan: TileRenderPlan): Point2D {
   if ((tile.building === 'none' || tile.building==='wharf') || tile.roadMask === 0) return { x: 0, y: 0 };
-  const [rx, ry] = catalog.kinds[tile.building].footprint;
+  const [rx, ry] = catalog.kinds[artKind(tile)].footprint;
   const x = 25-rx, y = 21-ry;
   const candidates = [
     {x:0,y:-y}, {x:x,y:-y*.85}, {x:-x,y:-y*.85},
@@ -67,7 +68,7 @@ export function buildingOffset(tile: HexTile, plan: TileRenderPlan): Point2D {
 export function buildingPlacement(tile: HexTile, plan: TileRenderPlan): BuildingPlacement | null {
   if (tile.building === 'none'||tile.building==='wharf') return null;
   const center=hexToWorld(tile.q,tile.r,tile.elevation), offset=buildingOffset(tile,plan);
-  return {kind:tile.building,variant:buildingVariant(tile.building,tile),
+  return {kind:artKind(tile),variant:buildingVariant(artKind(tile),tile),
     position:{x:center.x+offset.x,y:center.y+offset.y}};
 }
 
@@ -85,7 +86,7 @@ export class BuildingAtlas {
   public get ready(): boolean { return this.state === 'ready' && this.image !== null; }
   public placement(tile: HexTile, plan: TileRenderPlan): BuildingPlacement | null {
     if(tile.building==='none'||tile.building==='wharf') return null;
-    const key=[tile.building,tile.q,tile.r,tile.elevation,tile.decorSeed,tile.roadMask].join(':');
+    const key=[artKind(tile),tile.q,tile.r,tile.elevation,tile.decorSeed,tile.roadMask].join(':');
     const cached=this.placements.get(tile);
     if(cached?.plan===plan && cached.key===key) return cached.placement;
     const placement=buildingPlacement(tile,plan)!;

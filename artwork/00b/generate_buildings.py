@@ -246,6 +246,18 @@ def luxury_gatherer(s,v):
     s.shadow(0,4,31,14);s.cottage(2,0,14,6,6,5,RED,PLASTER,False)
     s.crate(-9,5);s.crate(8,7);s.rect(-11,0,4,2,"#b35fa6");s.rect(8,2,4,2,"#e0a15e")
 
+def permanent_houses(s,v):
+    s.shadow(0,2,31,13)
+    s.cottage(-1,-1,19,7,13,7,RED if not v else BLUE,STONE,True)
+    s.window(-10,-13,'#f4d387');s.window(-4,-15,'#f4d387')
+    s.cottage(11,7,10,5,7,5,GOLD,STONE,False)
+    s.line([(-8,7),(5,7)],STONE[2])
+
+def warehouse(s,v):
+    s.shadow(0,3,34,14)
+    s.cottage(4,5,24,9,11,7,BLUE if not v else GOLD,TIMBER,False)
+    s.crate(-12,7);s.crate(-5,8);s.crate(11,10)
+
 # Footprint is the ground site, not the taller projected silhouette. Used
 # only by the visual placement scorer; the simulation still owns occupancy.
 BUILDINGS = {
@@ -262,6 +274,8 @@ BUILDINGS = {
     'metalworks': (metalworks,(17,8)),
     'fishery': (fishery,(16,8)),
     'luxury_gatherer': (luxury_gatherer,(16,8)),
+    'house_level2': (permanent_houses,(15,8)),
+    'warehouse': (warehouse,(18,9)),
 }
 
 def generate():

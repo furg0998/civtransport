@@ -46,6 +46,7 @@ export interface HexTile {
   roadIntegrity?:Partial<Record<number,number>>;
   water?: WaterGeometry;
   dockEdge?: number;
+  houseLevel?:2;
   saplingMonths?:number;
   warehouse?:boolean;
   bridgeGrade?: 'foot'|'legacy'|'reinforced';
@@ -67,7 +68,7 @@ export interface HexTile {
 
 export interface ConstructionProject {
   id: string;
-  kind: 'house' | 'workshop' | 'public_road' | 'farm' | 'lumber_camp' | 'quarry' | 'sawmill' | 'stone_cutter' | 'copper_mine' | 'metalworks' | 'fishery' | 'luxury_gatherer';
+  kind: 'house' | 'house_upgrade' | 'public_cobble' | 'workshop' | 'public_road' | 'farm' | 'lumber_camp' | 'quarry' | 'sawmill' | 'stone_cutter' | 'copper_mine' | 'metalworks' | 'fishery' | 'luxury_gatherer';
   targetCoord: HexCoord;
   roadFromCoord?: HexCoord;
   totalMonths: number;
