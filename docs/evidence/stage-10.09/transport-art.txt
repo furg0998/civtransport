@@ -1,0 +1,7 @@
+runner 16 distinct images in 48 slots; opaque pixels 20 - 24 bounds [-3, -6, 4, 1]
+donkey 48 distinct images in 48 slots; opaque pixels 19 - 22 bounds [-3, -5, 4, 1]
+horse 48 distinct images in 48 slots; opaque pixels 30 - 35 bounds [-4, -7, 5, 1]
+horse_cart 48 distinct images in 48 slots; opaque pixels 53 - 61 bounds [-6, -8, 7, 2]
+ox_cart 48 distinct images in 48 slots; opaque pixels 63 - 72 bounds [-6, -8, 7, 2]
+handcart 48 distinct images in 48 slots; opaque pixels 37 - 45 bounds [-6, -8, 7, 2]
+PASS: 288 native RGBA slots (256 unique images); exact source match, alpha, bounds, all six directions, four phases and load states.

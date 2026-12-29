@@ -37,3 +37,41 @@ describe('Ancient civil and maritime improvements',()=>{
     expect(waterSpeedMultiplier(a,b,'barge')).toBeNull();expect(waterSpeedMultiplier(a,b,'sailboat')).toBe(1);
   });
 });
+
+it('reaches Ancient in a fresh regional game using real food deliveries and cash, not debug unlocks',()=>{
+  const s=new GameSimulation(42,15,{mode:'peaceful'});
+  const path=[A,{q:-1,r:0},{q:-2,r:1},{q:-3,r:1}];
+  for(let i=1;i<path.length;i++)expect(s.connectHexes(path[i-1],path[i]).ok).toBe(true);
+  const v=s.buyVehicle('donkey',path.at(-1)!).vehicle!;
+  expect(s.assignOrder(v.id,{origin:path.at(-1)!,destination:A,cargo:'food',repeat:true}).ok).toBe(true);
+  expect(s.researchSummary('player').age).toBe(1);
+  for(let month=0;month<24&&s.researchSummary('player').age===1;month++){
+    s.simulateMonths(1);
+    for(const id of ['timber_bridges','surveying','warehousing'] as const)if(s.previewPlayerResearch(id).ok){
+      const cash=s.state.playerMoney,cargo=s.researchSummary('player').lifetimeCargo,quote=s.previewPlayerResearch(id);
+      expect(s.researchPlayerTech(id).ok).toBe(true);
+      expect(s.state.playerMoney).toBe(cash-quote.cost!);expect(s.researchSummary('player').lifetimeCargo).toBe(cargo);
+    }
+  }
+  expect(s.researchSummary('player').age).toBe(2);
+  expect(s.researchSummary('player').lifetimeCargo).toBeGreaterThanOrEqual(25);
+  expect(s.state.metrics.totalResearchSpent).toBe(355);
+  expect(s.state.cargoHistory.length).toBeGreaterThan(0);
+  expect(s.researchPlayerTech('improved_hulls').ok).toBe(false);
+  console.log('fresh-seed-42',JSON.stringify({month:s.state.monthIndex,cargo:s.researchSummary('player').lifetimeCargo,cash:s.state.playerMoney,company:s.researchSummary('player').unlocked,nation:s.researchSummary('civ').unlocked}));
+});
+
+it('grandfathers existing bridge access and requires paid reinforcement for a new foot bridge',()=>{
+  const s=new GameSimulation(42,15,{discovery:'all'});s.state.playerMoney=10000;
+  const t=[...s.state.tiles.values()].find(t=>t.water?.kind==='river'&&t.water.mask===9)!;
+  const a={q:t.q+1,r:t.r-1},b={q:t.q-1,r:t.r+1};
+  for(const c of [a,b]){const tile=s.getTile(c)!;tile.water=undefined;tile.terrain='plains';tile.elevation=1;}
+  const q=s.previewRoadRoute([a,t,b],'dirt');expect(q.ok).toBe(true);
+  expect(s.buildRoadRoute([a,t,b],'dirt',q.cost).ok).toBe(true);expect(t.bridgeGrade).toBe('foot');
+  expect(s.previewRoute(a,b,'donkey')).not.toBeNull();expect(s.previewRoute(a,b,'horse_cart')).toBeNull();
+  const cash=s.state.playerMoney;expect(s.reinforceBridge(t).ok).toBe(false);expect(s.state.playerMoney).toBe(cash);
+  delete t.bridgeGrade;expect(s.previewRoute(a,b,'horse_cart')).not.toBeNull();
+  t.bridgeGrade='foot';s.state.playerTechsUnlocked.push('structural_carpentry');expect(s.reinforceBridge(t).ok).toBe(true);
+  expect(s.state.playerMoney).toBe(cash-55);expect(s.previewRoute(a,b,'horse_cart')).not.toBeNull();
+  expect(s.reinforceBridge(t).ok).toBe(false);
+});

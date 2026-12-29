@@ -236,18 +236,16 @@ export function ageProgress(state:ResearchState,track:TechTrack,age:TechAge) {
   const branches=TECH_BRANCHES[track].map(branch=>({branch,...branchProgress(state,track,age,branch)}));
   return {branches,complete:branches.filter(b=>b.complete).length};
 }
-/** Derived, never copied to towns or separately stored in saves. Not enforced until 10.03. */
+/** Derived, never copied to towns or separately stored in saves. */
 export function researchAge(state:ResearchState,track:TechTrack):TechAge {
   let age:TechAge=1;
   while(age<6&&ageProgress(state,track,age).complete>=2)age=(age+1) as TechAge;
   return age;
 }
 
-/** The company age gate becomes live when all I core features ship (.06).
- * National I core is already real, so national research respects ages now. */
-export const COMPANY_AGE_GATE_LIVE=true;
+/** Both owners now enforce the same derived age rule. */
 export function techAgeEligible(state:ResearchState,t:TechDefinition):boolean {
-  return (t.track==='player'&&!COMPANY_AGE_GATE_LIVE)||t.age<=researchAge(state,t.track);
+  return t.age<=researchAge(state,t.track);
 }
 export function eligibleNationalResearch(state:ResearchState):TechDefinition[] {
   return CIV_TECHS.filter(t=>!isTechUnlocked(state,t.id)&&techAgeEligible(state,t)&&unmetTechPrerequisites(state,t).length===0);

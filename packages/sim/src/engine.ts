@@ -711,6 +711,7 @@ export class GameSimulation {
     const city=this.getKnownCityAt(home),tile=this.getKnownTile(target);
     if(!city||!hexEquals(city.center,home)||!tile||!expeditionRestTile(tile)||campReserved(this.state,target))return fail('Select a known town and frontier');
     if(!hexNeighbors(target).some(n=>this.getTile(n)&&!this.isDiscovered(n)))return fail('Select a known frontier bordering fog');
+    if(hexDistance(home,target)*.8>SIM_CONFIG.ADVENTURER_ENDURANCE)return fail('Frontier beyond round-trip endurance');
     const route=expeditionRoutes(this.state.tiles,home,this.isDiscovered).get(hexKey(target));
     if(!route||route.cost*2>SIM_CONFIG.ADVENTURER_ENDURANCE||route.path.length<2)return fail('Frontier beyond round-trip endurance');
     return this.state.playerMoney>=cost?{ok:true,cost}:fail('Insufficient money');
@@ -719,7 +720,7 @@ export class GameSimulation {
   public dispatchPlayerExplorer(home:HexCoord,target:HexCoord):ActionResult {
     const q=this.previewPlayerExplorer(home,target);if(!q.ok)return q;
     const city=this.getKnownCityAt(home)!;
-    const g=this.newExpedition(city,'adventurer');g.playerOwned=true;g.people=0;g.target={...target};
+    const g=this.newExpedition(city,'adventurer');g.playerOwned=true;g.people=0;g.target={q:target.q,r:target.r};
     g.path=expeditionRoutes(this.state.tiles,home,this.isDiscovered).get(hexKey(target))!.path.slice(1);
     this.state.expeditions.push(g);this.state.playerMoney-=q.cost!;this.state.metrics.totalInfrastructureSpent+=q.cost!;
     this.expeditionEvent(g,'depart');return q;

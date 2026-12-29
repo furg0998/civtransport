@@ -25,3 +25,19 @@ describe('company enterprise',()=>{
     expect(s.fundEnterprise(t,'warehouse').ok).toBe(true);expect(t.warehouse).toBe(true);expect(t.stockpile).toEqual(before);expect(s.fundEnterprise(t,'warehouse').ok).toBe(false);
   });
 });
+
+it('survey moves from a chosen city to a known frontier without charging residents',()=>{
+  const s=new GameSimulation(42,15,{mode:'peaceful'});s.state.playerTechsUnlocked.push('surveying');
+  const home=s.state.cities[0],origin=home.center,pop=home.population;
+  const target=[...s.state.tiles.values()].find(t=>s.isDiscovered(t)&&hexNeighbors(t).some(n=>s.getTile(n)&&!s.isDiscovered(n))&&s.previewPlayerExplorer(origin,t).ok)!;
+  expect(target).toBeDefined();
+  const cash=s.state.playerMoney,seen=Object.keys(s.state.discovered).length;
+  expect(s.dispatchPlayerExplorer(origin,target).ok).toBe(true);
+  expect(home.population).toBe(pop);expect(s.state.playerMoney).toBe(cash-75);
+  expect(Object.keys(s.state.discovered).length).toBe(seen);
+  const g=s.state.expeditions.find(g=>g.playerOwned)!;expect(g.people).toBe(0);
+  const r=GameSimulation.fromSnapshot(s.snapshot());expect(r.state.expeditions.find(g=>g.playerOwned)?.target).toEqual({q:target.q,r:target.r});
+  for(let i=0;i<2400&&r.state.expeditions.some(g=>g.playerOwned);i++)r.step(.025);
+  expect(Object.keys(r.state.discovered).length).toBeGreaterThan(seen);
+  expect(r.state.expeditions.some(g=>g.playerOwned)).toBe(false);
+});

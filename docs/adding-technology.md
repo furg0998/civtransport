@@ -4,9 +4,7 @@ Technology is registered in `packages/sim/src/technology.ts`. The company
 and the single nation each have three branches. Ages/branch completion are
 derived from the persistent player/national unlock arrays, never duplicated
 on city objects. Each core branch has a fixed, nonempty set; optional nodes
-don't count. Planned core nodes cannot be treated as completed. The initial
-registry and UI deliberately preserve historical research eligibility until
-10.03 activates the cargo and age gates.
+don't count. Planned core nodes cannot be treated as completed. Company and national age gates are now live. For both owners, two completed nonempty core branches open the next age while unfinished earlier technologies remain available. All later age cards remain planned, even if the derived age advances.
 
 1. Choose a stable typed ID (see `types.ts`), owner, age, branch, core/optional
    status, asset icon, requirements, cost and description. National knowledge
@@ -28,3 +26,37 @@ registry and UI deliberately preserve historical research eligibility until
    shared national effects across old and newly founded towns, and UI states.
    Run `npm run verify` and the regression suite. See Section 10 for planned
    nodes, and [adding cargo](adding-cargo.md) for transport-related work.
+
+
+## Adding an Ancient-age mechanic
+
+- Cargo and processors: follow [adding cargo](adding-cargo.md). Register the
+  recipe, terrain, national prerequisite, finite input/output capacity and
+  rate in `industry.ts`; use `processorInputCapacity` for delivery acceptance,
+  not a second payment path. Only terminal acceptance increments lifetime
+  deliveries. Register new cargo icons, native piles and save defaults.
+- Buildings and upgrades: use typed optional tile metadata rather than new
+  duplicate ownership. `houseLevel`, `warehouse`, `wharfUpgraded` and
+  `dockType` default to legacy v1 behavior. Keep scalar capacity and lot
+  history; timed city projects carry quotas and reservations. Regenerate
+  `artwork/00b/generate_buildings.py`; update placement/cache keys for visual
+  variants. City-funded redevelopment is independent of company research.
+- Player enterprise: put the read-only quote and authoritative mutation in
+  `engine.ts` (see `previewEnterprise`, `fundEnterprise` and explorer
+  dispatch). Enforce discovery, geometry, reservations, knowledge and cash
+  on the server-side simulation; the UI merely previews. Funding creates
+  jobs for haulers and never produces direct company income.
+- Land transport: define the kind, speed/weight/capacity/stamina/cost and
+  sprite directions in `types.ts`, `config.ts`, `transport_art` and the
+  atlas generator. Update exhaustive UI/renderer records. A bridge with
+  absent grade is legacy; new foot bridges need reinforcement for carts.
+  Never reinterpret existing road masks as an unlock.
+- Water transport: use `isWaterVehicle`, `WaterRouter.find` with the actual
+  vessel kind, reciprocal discovered channel edges and `dockWater(coord,kind)`.
+  Never add sea routing to freshwater barges. Reuse the existing mixed hold,
+  multistop load policies and station cargo lots; ports/wharves are relay
+  points, not terminal paydays. Run `artwork/07/validate_waterways.py` after
+  changing the authored atlas.
+- Add tests for rejected commands preserving the full snapshot, old-save
+  compatibility, one cash charge, one final payment, actual movement and
+  capacity. Confirm browser layout and performance separately from sim tests.

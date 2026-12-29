@@ -1,0 +1,19 @@
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> @civtransport/sim@0.1.0 test
+> vitest run --testTimeout=20000 tests/ancientProgression.test.ts tests/enterprise.test.ts
+
+
+ RUN  v3.2.7 /workspace/scratch/bd2d97986b56/civtransport/packages/sim
+
+ ✓ tests/enterprise.test.ts (4 tests) 179ms
+stdout | tests/ancientProgression.test.ts > reaches Ancient in a fresh regional game using real food deliveries and cash, not debug unlocks
+fresh-seed-42 {"month":7,"cargo":40,"cash":9,"company":["timber_bridges","surveying","warehousing"],"nation":[]}
+
+ ✓ tests/ancientProgression.test.ts (4 tests) 280ms
+
+ Test Files  2 passed (2)
+      Tests  8 passed (8)
+   Start at  17:16:39
+   Duration  1.17s (transform 469ms, setup 0ms, collect 1.06s, tests 459ms, environment 0ms, prepare 189ms)
+
