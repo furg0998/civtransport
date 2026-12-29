@@ -31,18 +31,19 @@ describe('technology registry and national ownership',()=>{
   it('preserves legacy ten unlock IDs and persistent delivered cargo on reload, without duplicating effects',()=>{
     const s=new GameSimulation(42,15,{mode:'conflict'});
     s.state.playerMoney=10000;s.state.metrics.totalUnitsDelivered.wood=100;
-    for(const t of TECH_REGISTRY.filter(t=>t.track==='player'&&t.availability==='implemented')){
-      expect(s.researchPlayerTech(t.id as never).ok).toBe(true);
-    }
-    // Use the existing real sponsorship / national completion path, not a duplicate city pool.
+    // National dependencies and Early Settlement branch unlocks precede Ancient company research.
     while(s.state.civActiveResearch)expect(s.sponsorCivTech().ok).toBe(true);
+    s.state.metrics.totalUnitsDelivered.wood=1000;
+    const pending=TECH_REGISTRY.filter(t=>t.track==='player'&&t.availability==='implemented');
+    for(let pass=0;pass<3;pass++)for(const t of pending)if(s.previewPlayerResearch(t.id as never).ok)expect(s.researchPlayerTech(t.id as never).ok).toBe(true);
+    for(const t of pending)expect(s.hasPlayerTech(t.id as never)).toBe(true);
     s.state.metrics.totalUnitsDelivered.food=135;
     s.state.metrics.totalUnitsDelivered.wood=65;
     const before=s.snapshot(),restored=GameSimulation.fromSnapshot(before);
     expect(restored.snapshot()).toEqual(before);
     expect(lifetimeCargoDelivered(restored.state)).toBe(200);
     expect(restored.researchSummary('civ').unlocked).toEqual(expect.arrayContaining(['granaries','forestry','masonry','urban_planning','metallurgy','writing']));
-    expect(restored.researchSummary('player').unlocked).toHaveLength(5);
+    expect(restored.researchSummary('player').unlocked).toEqual(expect.arrayContaining(['pack_saddles','timber_bridges','cobblestone_roads','reinforced_axles','waystation_network']));
     expect(restored.state.cities[0].housingCapacity).toBe(s.state.cities[0].housingCapacity);
     expect(restored.researchPlayerTech('pack_saddles').ok).toBe(false);
     expect(restored.snapshot()).toEqual(before);

@@ -103,18 +103,18 @@ const additions: TechDefinition[] = [
   { id: "cargo_baskets", track: "player", age: 1, branch: "transport", name: "Cargo Baskets", description: "+2 capacity for light runner cargo.", prerequisites: [], cost: 95, minCargo: 16, core: true, availability: "implemented", effect: "cargo_baskets", icon: "pack" },
   { id: "animal_husbandry", track: "player", age: 1, branch: "transport", name: "Animal Husbandry", description: "25% less loaded fatigue on pack horses.", prerequisites: [], cost: 125, minCargo: 30, core: true, availability: "implemented", effect: "animal_husbandry", icon: "pack" },
   { id: "road_grading", track: "player", age: 1, branch: "infrastructure", name: "Road Grading", description: "Existing dirt roads.", prerequisites: [], cost: 0, minCargo: 0, core: false, availability: "starter", icon: "stone" },
-  { id: "surveying", track: "player", age: 1, branch: "enterprise", name: "Surveying", description: "Paid player exploration.", prerequisites: [], cost: 0, minCargo: 0, core: true, availability: "planned", icon: "mail" },
-  { id: "forest_planting", track: "player", age: 1, branch: "enterprise", name: "Forest Planting", description: "Plant and grow forests.", prerequisites: [], cost: 0, minCargo: 0, core: false, availability: "planned", icon: "wood" },
-  { id: "warehousing", track: "player", age: 1, branch: "enterprise", name: "Warehousing", description: "Expand station storage.", prerequisites: [], cost: 0, minCargo: 0, core: true, availability: "planned", icon: "house" },
+  { id: "surveying", track: "player", age: 1, branch: "enterprise", name: "Surveying", description: "Paid player exploration.", prerequisites: [], cost: 100, minCargo: 15, core: true, availability: "implemented", effect: "surveying", icon: "mail" },
+  { id: "forest_planting", track: "player", age: 1, branch: "enterprise", name: "Forest Planting", description: "Plant and grow forests.", prerequisites: [], cost: 85, minCargo: 25, core: false, availability: "implemented", effect: "forest_planting", icon: "wood" },
+  { id: "warehousing", track: "player", age: 1, branch: "enterprise", name: "Warehousing", description: "Expand station storage.", prerequisites: [], cost: 115, minCargo: 25, core: true, availability: "implemented", effect: "warehousing", icon: "house" },
   { id: "handcarts", track: "player", age: 2, branch: "transport", name: "Handcarts", description: "Affordable human-powered handcart.", prerequisites: ["wheelmaking"], cost: 140, minCargo: 50, core: true, availability: "implemented", effect: "handcarts", icon: "cart" },
   { id: "sailmaking", track: "player", age: 2, branch: "transport", name: "Sailmaking", description: "Coastal cargo sailboat.", prerequisites: ["shipcraft"], cost: 0, minCargo: 0, core: false, availability: "planned", icon: "wood" },
   { id: "structural_carpentry", track: "player", age: 2, branch: "infrastructure", name: "Structural Carpentry", description: "Reinforce foot bridges for cart traffic.", prerequisites: ["timber_bridges", "timber_processing"], cost: 190, minCargo: 85, core: true, availability: "implemented", effect: "structural_carpentry", icon: "wood" },
   { id: "wharf_construction", track: "player", age: 2, branch: "infrastructure", name: "Wharf Construction", description: "Larger freshwater wharves.", prerequisites: ["timber_bridges"], cost: 0, minCargo: 0, core: false, availability: "planned", icon: "wood" },
   { id: "coastal_ports", track: "player", age: 2, branch: "infrastructure", name: "Coastal Ports", description: "Saltwater docks.", prerequisites: ["wharf_construction", "shipcraft"], cost: 0, minCargo: 0, core: false, availability: "planned", icon: "wood" },
-  { id: "industrial_enterprise", track: "player", age: 2, branch: "enterprise", name: "Industrial Enterprise", description: "Fund sawmills.", prerequisites: ["warehousing", "timber_processing"], cost: 0, minCargo: 0, core: true, availability: "planned", icon: "house" },
-  { id: "prospecting", track: "player", age: 2, branch: "enterprise", name: "Prospecting", description: "Survey known copper deposits.", prerequisites: ["surveying"], cost: 0, minCargo: 0, core: false, availability: "planned", icon: "stone" },
-  { id: "commercial_farming", track: "player", age: 2, branch: "enterprise", name: "Commercial Farming", description: "Fund farms.", prerequisites: ["industrial_enterprise"], cost: 0, minCargo: 0, core: false, availability: "planned", icon: "food" },
-  { id: "quarrying_rights", track: "player", age: 2, branch: "enterprise", name: "Quarrying Rights", description: "Fund quarries.", prerequisites: ["industrial_enterprise"], cost: 0, minCargo: 0, core: false, availability: "planned", icon: "stone" },
+  { id: "industrial_enterprise", track: "player", age: 2, branch: "enterprise", name: "Industrial Enterprise", description: "Fund sawmills.", prerequisites: ["warehousing", "timber_processing"], cost: 190, minCargo: 80, core: true, availability: "implemented", effect: "industrial_enterprise", icon: "house" },
+  { id: "prospecting", track: "player", age: 2, branch: "enterprise", name: "Prospecting", description: "Survey known copper deposits.", prerequisites: ["surveying"], cost: 120, minCargo: 60, core: false, availability: "implemented", effect: "prospecting", icon: "stone" },
+  { id: "commercial_farming", track: "player", age: 2, branch: "enterprise", name: "Commercial Farming", description: "Fund farms.", prerequisites: ["industrial_enterprise"], cost: 150, minCargo: 90, core: false, availability: "implemented", effect: "commercial_farming", icon: "food" },
+  { id: "quarrying_rights", track: "player", age: 2, branch: "enterprise", name: "Quarrying Rights", description: "Fund quarries.", prerequisites: ["industrial_enterprise"], cost: 160, minCargo: 95, core: false, availability: "implemented", effect: "quarrying_rights", icon: "stone" },
   { id: "cultivation", track: "civ", age: 1, branch: "agriculture", name: "Cultivation", description: "Existing farms.", prerequisites: [], cost: 0, minCargo: 0, core: false, availability: "starter", icon: "food" },
   { id: "woodcutting", track: "civ", age: 1, branch: "agriculture", name: "Woodcutting", description: "Existing lumber camps.", prerequisites: [], cost: 0, minCargo: 0, core: false, availability: "starter", icon: "wood" },
   { id: "stone_extraction", track: "civ", age: 1, branch: "agriculture", name: "Stone Extraction", description: "Existing quarries.", prerequisites: [], cost: 0, minCargo: 0, core: false, availability: "starter", icon: "stone" },
@@ -186,7 +186,7 @@ export const PLAYER_TECHS = TECH_REGISTRY.filter(t => t.track === 'player' && t.
 const byId = new Map(TECH_REGISTRY.map(t=>[t.id,t] as const));
 export function getTechDef(id: TechId): TechDefinition | undefined { return byId.get(id); }
 
-const supportedEffects = new Set<string>([...CIV_LEGACY,...PLAYER_LEGACY].map(t=>t.id).concat('writing','fishing','irrigation','mineral_extraction','luxury_gathering','timber_processing','stone_cutting','metalworking','markets','cargo_baskets','animal_husbandry','handcarts','structural_carpentry'));
+const supportedEffects = new Set<string>([...CIV_LEGACY,...PLAYER_LEGACY].map(t=>t.id).concat('writing','fishing','irrigation','mineral_extraction','luxury_gathering','timber_processing','stone_cutting','metalworking','markets','cargo_baskets','animal_husbandry','handcarts','structural_carpentry','surveying','forest_planting','warehousing','industrial_enterprise','prospecting','commercial_farming','quarrying_rights'));
 /** Reject malformed catalogues before they ever become game data. */
 export function validateTechRegistry(registry: readonly TechDefinition[]): void {
   const ids=new Map<TechId, TechDefinition>();
@@ -245,7 +245,7 @@ export function researchAge(state:ResearchState,track:TechTrack):TechAge {
 
 /** The company age gate becomes live when all I core features ship (.06).
  * National I core is already real, so national research respects ages now. */
-export const COMPANY_AGE_GATE_LIVE=false;
+export const COMPANY_AGE_GATE_LIVE=true;
 export function techAgeEligible(state:ResearchState,t:TechDefinition):boolean {
   return (t.track==='player'&&!COMPANY_AGE_GATE_LIVE)||t.age<=researchAge(state,t.track);
 }

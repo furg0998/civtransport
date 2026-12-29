@@ -669,6 +669,62 @@ export class GameSimulation {
     return { ok: true, cost: plan.cost };
   }
 
+  public previewEnterprise(coord:HexCoord,action:'plant'|'warehouse'|'sawmill'|'farm'|'quarry'):ActionResult {
+    const specs={plant:['forest_planting',25],warehouse:['warehousing',85],sawmill:['industrial_enterprise',180],farm:['commercial_farming',120],quarry:['quarrying_rights',140]} as const;
+    const [tech,cost]=specs[action];
+    const fail=(reason:string):ActionResult=>({ok:false,reason,cost});
+    const tile=this.getKnownTile(coord);
+    if(!tile)return fail('Explore this site first');
+    if(!this.hasPlayerTech(tech))return fail('Research required');
+    if(this.isReservedByCityProject(coord))return fail('Site unavailable');
+    if(action==='warehouse'){
+      if(tile.building!=='station'||tile.warehouse||buildingIntegrity(tile)<100)return fail('Select an intact ordinary station');
+    }else{
+      if(tile.building!=='none'||tile.cityId||tile.saplingMonths||tile.water?.kind==='river'||tile.water?.kind==='lake'||tile.water?.kind==='sea')return fail('Select empty dry terrain');
+      if(action==='plant'){
+        if(tile.terrain!=='plains'||tile.roadMask||tile.water)return fail('Plant on dry road-free plains');
+      }else{
+        const city=this.territoryOwnerAt(coord);
+        if(!city||!this.isDiscovered(city.center)||this.isForeignTerritory(coord,city))return fail('Known city jurisdiction required');
+        if(action==='sawmill'&&(!this.hasCivTech('timber_processing')||!this.industrySiteValid(city,tile,'sawmill')))return fail('National Timber Processing and eligible site required');
+        if(action==='farm'&&tile.terrain!=='plains')return fail('Farm requires plains');
+        if(action==='quarry'&&!this.materialTerrainMatches(tile,'quarry'))return fail('Quarry requires hill or mountain');
+      }
+    }
+    return this.state.playerMoney>=cost?{ok:true,cost}:fail('Insufficient money');
+  }
+
+  public fundEnterprise(coord:HexCoord,action:'plant'|'warehouse'|'sawmill'|'farm'|'quarry'):ActionResult {
+    const q=this.previewEnterprise(coord,action);if(!q.ok)return q;
+    const t=this.getTile(coord)!;
+    if(action==='plant')t.saplingMonths=6;
+    else if(action==='warehouse')t.warehouse=true;
+    else if(action==='sawmill')this.commissionIndustry(this.territoryOwnerAt(coord)!,t,'sawmill');
+    else {t.building=action;t.productionRate=action==='farm'?{food:SIM_CONFIG.FARM_PRODUCTION_RATE}:{stone:SIM_CONFIG.QUARRY_PRODUCTION_RATE};}
+    this.state.playerMoney-=q.cost!;this.state.metrics.totalInfrastructureSpent+=q.cost!;
+    this.pushEvent('info','Funded '+action,coord);return q;
+  }
+
+  public previewPlayerExplorer(home:HexCoord,target:HexCoord):ActionResult {
+    const cost=75,fail=(reason:string):ActionResult=>({ok:false,reason,cost});
+    if(!this.hasPlayerTech('surveying'))return fail('Research Surveying');
+    const city=this.getKnownCityAt(home),tile=this.getKnownTile(target);
+    if(!city||!hexEquals(city.center,home)||!tile||!expeditionRestTile(tile)||campReserved(this.state,target))return fail('Select a known town and frontier');
+    if(!hexNeighbors(target).some(n=>this.getTile(n)&&!this.isDiscovered(n)))return fail('Select a known frontier bordering fog');
+    const route=expeditionRoutes(this.state.tiles,home,this.isDiscovered).get(hexKey(target));
+    if(!route||route.cost*2>SIM_CONFIG.ADVENTURER_ENDURANCE||route.path.length<2)return fail('Frontier beyond round-trip endurance');
+    return this.state.playerMoney>=cost?{ok:true,cost}:fail('Insufficient money');
+  }
+
+  public dispatchPlayerExplorer(home:HexCoord,target:HexCoord):ActionResult {
+    const q=this.previewPlayerExplorer(home,target);if(!q.ok)return q;
+    const city=this.getKnownCityAt(home)!;
+    const g=this.newExpedition(city,'adventurer');g.playerOwned=true;g.people=0;g.target={...target};
+    g.path=expeditionRoutes(this.state.tiles,home,this.isDiscovered).get(hexKey(target))!.path.slice(1);
+    this.state.expeditions.push(g);this.state.playerMoney-=q.cost!;this.state.metrics.totalInfrastructureSpent+=q.cost!;
+    this.expeditionEvent(g,'depart');return q;
+  }
+
   public previewBridgeReinforcement(coord:HexCoord):ActionResult{
     if(!this.isDiscovered(coord))return {ok:false,reason:'Undiscovered terrain'};
     const t=this.getTile(coord),cost=55;
@@ -1597,7 +1653,7 @@ export class GameSimulation {
     if (!destCity && !processor && destTile) {
       const freeSpace = Math.max(
         0,
-        Math.floor(destTile.building==='wharf' ? Math.floor(SIM_CONFIG.WHARF_STORAGE*buildingIntegrity(destTile)/100) - Object.values(destTile.stockpile).reduce((a,b)=>a+b,0) : Math.floor(SIM_CONFIG.MAX_TILE_STOCKPILE*buildingIntegrity(destTile)/100) - destTile.stockpile[cargo])
+        Math.floor(destTile.building==='wharf' ? Math.floor(SIM_CONFIG.WHARF_STORAGE*buildingIntegrity(destTile)/100) - Object.values(destTile.stockpile).reduce((a,b)=>a+b,0) : Math.floor(SIM_CONFIG.MAX_TILE_STOCKPILE*(destTile.warehouse?2:1)*buildingIntegrity(destTile)/100) - destTile.stockpile[cargo])
       );
       units = Math.min(vehicle.cargoAmount, freeSpace);
       if (units <= 0) return false;
@@ -1728,6 +1784,10 @@ export class GameSimulation {
   private stepMonth(): void {
     rolloverWharfFlows(this.state);
     this.state.monthIndex += 1;
+    for(const t of this.state.tiles.values())if(t.saplingMonths){
+      if(t.building!=='none'||t.roadMask||t.water||this.isReservedByCityProject(t)){delete t.saplingMonths;continue;}
+      if(--t.saplingMonths<=0){delete t.saplingMonths;t.terrain='forest';this.state.discoveryRevision++;}
+    }
     this.state.year = Math.floor(this.state.monthIndex / SIM_CONFIG.MONTHS_PER_YEAR) + 1;
     this.state.monthOfYear = (this.state.monthIndex % SIM_CONFIG.MONTHS_PER_YEAR) + 1;
     if(this.state.conflict){generateCamps(this.state);if(stepCivicRepairs(this.state)){this.waterRouter.invalidate();this.repathBlockedVehicles();}}
@@ -2000,7 +2060,7 @@ export class GameSimulation {
 
   private industrySiteValid(city:City,tile:HexTile,kind:IndustryKind,ignore?:string):boolean {
     const d=industryDefinition(kind)!;
-    return tile.building==='none'&&!tile.cityId&&hexDistance(city.center,tile)<=SIM_CONFIG.TERRITORY_RADIUS+2&&
+    return tile.building==='none'&&!tile.cityId&&!tile.saplingMonths&&hexDistance(city.center,tile)<=SIM_CONFIG.TERRITORY_RADIUS+2&&
       !this.isForeignTerritory(tile,city)&&!this.isReservedByCityProject(tile,undefined,ignore)&&!campReserved(this.state,tile)&&
       tile.terrain!=='river'&&d.terrain.includes(tile.terrain)&&(!d.deposit||(d.deposit==='copper'?tile.deposit==='copper':!!tile.deposit&&tile.deposit!=='copper'))&&
       (!d.water||nearFreshwater(this.state.tiles,tile));
@@ -2235,7 +2295,7 @@ export class GameSimulation {
     const C=SIM_CONFIG;
     if(city.population-C.ADVENTURER_PEOPLE<C.ADVENTURER_MIN_REMAINING||city.wealth<C.ADVENTURER_MIN_WEALTH||
       city.foodResilienceMonths<C.ADVENTURER_MIN_RESILIENCE||city.foodLastSurplus+C.ADVENTURER_PEOPLE*C.FOOD_PER_POP<0||
-      this.state.expeditions.filter(g=>g.homeId===city.id&&g.kind==='adventurer').length>=C.MAX_ADVENTURERS_PER_CITY||
+      this.state.expeditions.filter(g=>g.homeId===city.id&&g.kind==='adventurer'&&!g.playerOwned).length>=C.MAX_ADVENTURERS_PER_CITY||
       this.state.monthIndex-(this.lastAdventureMonth[city.id]??-C.ADVENTURER_COOLDOWN_MONTHS)<C.ADVENTURER_COOLDOWN_MONTHS)return;
     if(this.options.discovery==='all'||Object.keys(this.state.discovered).length===this.state.tiles.size)return;
     const g=this.newExpedition(city,'adventurer');
@@ -2359,7 +2419,7 @@ export class GameSimulation {
       }
       // Recompute only at tile boundaries, and use physical entry port on passes.
       if(g.status==='outbound'&&g.kind==='adventurer'&&!g.path.length){
-        const trail=chooseFrontier(tiles,g,home.center,this.isDiscovered);
+        const trail=g.playerOwned?undefined:chooseFrontier(tiles,g,home.center,this.isDiscovered);
         if(trail){g.path=trail.path.slice(1);g.target=trail.path.at(-1);}
         else this.returnExpedition(g);
       }

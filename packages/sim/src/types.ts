@@ -46,6 +46,8 @@ export interface HexTile {
   roadIntegrity?:Partial<Record<number,number>>;
   water?: WaterGeometry;
   dockEdge?: number;
+  saplingMonths?:number;
+  warehouse?:boolean;
   bridgeGrade?: 'foot'|'legacy'|'reinforced';
   deposit?: 'copper'|'amber'|'spice'|'shells';
   industryInputs?: Partial<Record<ResourceKind,number>>;
@@ -353,6 +355,7 @@ export interface Expedition {
   id:string;
   kind:'adventurer'|'settler';
   homeId:string;
+  playerOwned?:boolean;
   people:number;
   pos:HexCoord;
   nextPos?:HexCoord;

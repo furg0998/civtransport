@@ -66,7 +66,7 @@ export function technologyTreeHtml(sim:GameSimulation,track:TechTrack,selected:T
     <div class="tech-tabs"><button class="hud-btn ${track==='player'?'active':''}" data-tech-track="player" aria-pressed="${track==='player'}">Company</button><button class="hud-btn ${track==='civ'?'active':''}" data-tech-track="civ" aria-pressed="${track==='civ'}">Nation</button><span>Current age: ${TECH_AGES[summary.age-1]} · two branches to advance</span></div>
     ${details}
     <div class="tech-tree-scroll" tabindex="0" aria-label="Scrollable technology tree"><div class="tech-tree-grid"><div class="tech-age-head">Branch / Age</div>${heads}${lanes}<svg class="tech-links" aria-hidden="true"></svg></div></div>
-    <small class="tech-legend">Select any node to inspect requirements. Planned features cannot be researched. Company research requires cumulative delivered freight and cash; national research is shared. Company age gate activates when the Early Settlement core is implemented.</small>
+    <small class="tech-legend">Select any node to inspect requirements. Planned features cannot be researched. Company research requires cumulative delivered freight and cash; national research is shared. Complete any two core branches to enter the next age.</small>
   </div>`;
 }
 

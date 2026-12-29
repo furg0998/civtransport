@@ -14,7 +14,7 @@ import {
   canAddRoadEdge,
   CITY_COLORS,
   directionBetween,
-  hexNeighbor,
+  hexNeighbor, hexNeighbors,
   GameSimulation,
   isRoadSurfaceAllowedOnTerrain,
   ROAD_DEFS,
@@ -573,7 +573,7 @@ export class AppController {
       title=unit.role==='scout'?'Rebel scout':unit.role==='city'?'City infantry':'Rebel infantry';
       chip('♥',Math.ceil(unit.health)+' HP');chip('⏱️',labelize(unit.status));hints.push('Autonomous · inspect only');
     }else if(group){
-      title=group.kind==='adventurer'?'Adventurers':'Settlers';
+      title=group.playerOwned?'Company explorer':group.kind==='adventurer'?'Adventurers':'Settlers';
       chip('👥',String(group.people));chip('🏡',this.sim.knownCities.find(c=>c.id===group.homeId)?.name??'');
       chip('⏱️',labelize(group.status));
       if(group.kind==='adventurer')chip('⚡',group.endurance.toFixed(1)+' endurance');
@@ -962,7 +962,7 @@ export class AppController {
       }
       const g=this.sim.knownExpeditions.find(x=>x.id===this.selectedVehicleId);
       if(g){
-        const title=g.kind==='adventurer'?'Adventurers':'Settlers';
+        const title=g.playerOwned?'Company explorer':g.kind==='adventurer'?'Adventurers':'Settlers';
         const home=this.sim.knownCities.find(c=>c.id===g.homeId);
         const t=this.sim.getKnownTile(g.pos)!;const p=hexToWorld(t.q,t.r,t.elevation);
         const screen=this.renderer.worldToScreen(p.x,p.y);
@@ -1031,7 +1031,7 @@ export class AppController {
           ${defence?'<div class="stat-row"><span>Defence</span><strong>'+(defence.alert?'Alert':'Standby')+' · '+defence.ready+' ready / '+defence.training+' training</strong></div><div class="stat-row"><span>Wood in store / needed</span><strong>'+defence.wood+' / '+defence.woodNeed+'</strong></div><div class="stat-row"><span>Stone in store / needed</span><strong>'+defence.stone+' / '+defence.stoneNeed+'</strong></div>':''}
           ${repair&&(repair.wood||repair.stone)?'<div class="stat-row"><span>Public repairs needed</span><strong>'+repair.wood+' wood / '+repair.stone+' stone</strong></div>':''}
           <div class="stat-row"><span>Population</span><strong>${Math.round(city.population)} / ${city.housingCapacity}</strong></div>
-          ${this.sim.knownExpeditions.filter(g=>g.homeId===city.id).map(g=>`<div class="stat-row"><span>${g.kind==='adventurer'?'Adventurers':'Settlers'}</span><strong>${g.people} · ${g.status}</strong></div>`).join('')}
+          ${this.sim.knownExpeditions.filter(g=>g.homeId===city.id).map(g=>`<div class="stat-row"><span>${g.playerOwned?'Company explorer':g.kind==='adventurer'?'Adventurers':'Settlers'}</span><strong>${g.people} · ${g.status}</strong></div>`).join('')}
           <div class="stat-row"><span>Food Balance</span><strong>${city.foodLastSurplus >= 0 ? '+' : ''}${city.foodLastSurplus.toFixed(1)}/mo</strong></div>
           <div class="stat-row"><span>Food Resilience</span><strong>${city.foodResilienceMonths.toFixed(1)} / ${city.foodResilienceCap} mo</strong></div>
           <div class="stat-row"><span>City Wealth</span><strong>${Math.round(city.wealth)}</strong></div>
@@ -1074,6 +1074,7 @@ export class AppController {
     const damage=this.sim.knownDamage.filter(d=>d.pos.q===tile.q&&d.pos.r===tile.r||d.other?.q===tile.q&&d.other?.r===tile.r);
     if(damage.length)statsHtml+=damage.map(d=>'<div class="stat-row"><span>'+ (d.type==='road'?'Road':'Building')+' integrity</span><strong>'+d.integrity+'%'+(d.playerOwned?'':' · city repair')+'</strong></div>').join('');
     if(tile.building==='station')statsHtml+=stationDetailsHtml(tile);
+    if(tile.saplingMonths)statsHtml+=`<div class="stat-row"><span>Saplings mature in</span><strong>${tile.saplingMonths} months</strong></div>`;
 
     if(tile.roadSurface==='bridge')statsHtml+=`<div class="stat-row"><span>Bridge grade</span><strong>${tile.bridgeGrade??'legacy'}${tile.bridgeGrade==='foot'?' · pack/foot only':' · cart capable'}</strong></div>`;
     if (tile.roadMask > 0) {
@@ -1095,6 +1096,8 @@ export class AppController {
 
     const dockEdges=this.sim.wharfDockEdges(tile);
     const recruitment=this.sim.mode==='conflict'&&tile.building==='city_hall'&&city?this.sim.previewInfantryRecruitment(tile):undefined;
+    const enterpriseActions=(['plant','warehouse','sawmill','farm','quarry'] as const).filter(a=>a==='warehouse'?tile.building==='station':tile.building==='none');
+    const surveyHomes=this.sim.hasPlayerTech('surveying')&&hexNeighbors(tile).some(n=>!this.sim.isDiscovered(n))?this.sim.knownCities.filter(c=>this.sim.previewPlayerExplorer(c.center,tile).ok):[];
     let bodyHtml = '';
     if (this.menuSubtab === 'buy_vehicle') {
       const cards = (Object.keys(VEHICLE_DEFS) as VehicleKind[]).filter(k=>(k!=='barge'||tile.building==='wharf')&&(k!=='handcart'||this.sim.hasPlayerTech('handcarts')))
@@ -1121,6 +1124,8 @@ export class AppController {
     } else {
       bodyHtml = `
         <div class="context-actions">
+          ${enterpriseActions.map(a=>{const q=this.sim.previewEnterprise(tile,a);return q.ok?`<button class="action-btn" data-enterprise="${a}"><span>${({plant:'Plant Forest',warehouse:'Upgrade Warehouse',sawmill:'Fund Sawmill',farm:'Fund Farm',quarry:'Fund Quarry'})[a]}</span><strong>$${q.cost}</strong></button>`:'';}).join('')}
+          ${surveyHomes.map(c=>`<button class="action-btn" data-survey-home="${c.id}"><span>Survey from ${c.name}</span><strong>$75</strong></button>`).join('')}
           ${tile.bridgeGrade==='foot'?(()=>{const q=this.sim.previewBridgeReinforcement(tile);return `<button class="action-btn" data-ctx="reinforce_bridge" ${q.ok?'':'disabled'} title="${q.reason??'Upgrade cart compatibility'}"><span>Reinforce Bridge</span><span class="action-cost">$${q.cost??55}</span></button>`;})():''}
           ${tile.building==='city_hall'?'<button class="action-btn" data-ctx="national_tech"><span>National Technology</span><span class="action-cost">View tree</span></button>':''}
           ${recruitment?`<button class="action-btn" data-ctx="build_infantry" ${recruitment.ok?'':'disabled'} title="${recruitment.reason??'Fund equipment and training for an autonomous city defender'}"><span>Build Infantry</span><span class="action-cost">$${recruitment.cost??0}</span></button>${!recruitment.ok?`<div class="tile-menu-sub">${recruitment.reason}</div>`:''}`:''}
@@ -1221,6 +1226,8 @@ export class AppController {
     this.menuEl.querySelectorAll<HTMLElement>('[data-repair-id]').forEach(btn=>btn.addEventListener('click',()=>{
       const res=this.sim.repairInfrastructure(btn.dataset.repairId!);this.showToast(res.ok?'Infrastructure repaired':res.reason??'Repair unavailable');this.refreshUI();
     }));
+    this.menuEl.querySelectorAll<HTMLButtonElement>('[data-enterprise]').forEach(btn=>btn.addEventListener('click',()=>{const r=this.sim.fundEnterprise(this.selectedHex!,btn.dataset.enterprise as 'plant'|'warehouse'|'sawmill'|'farm'|'quarry');this.showToast(r.ok?'Investment made':r.reason??'Unavailable');this.refreshUI();}));
+    this.menuEl.querySelectorAll<HTMLButtonElement>('[data-survey-home]').forEach(btn=>btn.addEventListener('click',()=>{const city=this.sim.knownCities.find(c=>c.id===btn.dataset.surveyHome);if(!city)return;const r=this.sim.dispatchPlayerExplorer(city.center,this.selectedHex!);this.showToast(r.ok?'Explorer dispatched':r.reason??'Unavailable');this.refreshUI();}));
     this.menuEl.querySelector('[data-ctx="reinforce_bridge"]')?.addEventListener('click',()=>{const r=this.sim.reinforceBridge(this.selectedHex!);this.showToast(r.ok?'Bridge reinforced':r.reason??'Unavailable');this.refreshUI();});
     this.menuEl.querySelector('[data-ctx="national_tech"]')?.addEventListener('click',()=>{this.releaseInput();this.setTechTrack('civ');this.showTechDrawer=true;this.renderHud();this.renderTechDrawer();});
     this.menuEl.querySelector('[data-ctx="build_infantry"]')?.addEventListener('click',()=>{
