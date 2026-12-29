@@ -1032,3 +1032,46 @@ body,
 /* Conflict action appears only for a known current civic warning. */
 .hud-btn[data-action="defence-alert"] { color: #ffd4a6; border-color: #b66c4c; }
 .hud-btn[data-action="defence-alert"][hidden] { display: none; }
+
+/* Section 10: independent age columns and exactly three research lanes. */
+.tech-tree-modal {width:min(1040px,calc(100vw - 24px));background:#20262d;display:flex;flex-direction:column;gap:9px}
+.tech-tabs{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.tech-tabs>span{color:var(--text-muted);font-size:12px;margin-left:auto}
+.tech-tabs .hud-btn{min-width:94px}
+.tech-detail{border:1px solid var(--border-warm);border-radius:9px;background:#2a3239;padding:10px;font-size:13px;line-height:1.4}
+.tech-detail-main{display:flex;align-items:center;gap:9px}
+.tech-detail-main p{margin:3px 0;color:var(--text-muted)}
+.tech-detail-facts,.tech-prerequisites{display:flex;gap:10px;flex-wrap:wrap;font-size:12px;margin:6px 0}
+.tech-detail-facts>span{color:#e7cf91}
+.tech-status,.tech-legend{color:var(--text-muted);font-size:11px}
+.tech-national-active{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.tech-tree-scroll{overflow:auto;overscroll-behavior:contain;touch-action:pan-x pan-y;max-height:min(59dvh,620px);min-height:175px;border:1px solid #53616c;border-radius:8px}
+.tech-tree-grid{position:relative;display:grid;grid-template-columns:115px repeat(6,185px);width:max-content;gap:9px 18px;padding:8px;background:#171e24;align-items:stretch}
+.tech-age-head{position:relative;z-index:2;background:#303d46;padding:9px 7px;border-radius:5px;color:var(--accent-gold);font-size:13px}
+.tech-age-head small{display:block;color:#c2c9c9;margin-top:4px;font-size:10px}
+.tech-lane-name{color:#c9d6df;font-size:13px;font-weight:700;padding:8px;border-right:1px solid #4a5965;position:relative;z-index:2}
+.tech-lane-cell{position:relative;padding:4px 3px 6px;background:#25303a99;border-radius:5px}
+.tech-core-progress{position:relative;color:#a6b5c2;font-size:11px;padding:3px 5px;display:block;z-index:2}
+.tech-node{position:relative;z-index:2;display:block;width:100%;text-align:left;border:1px solid #526470;border-radius:7px;background:#303d47;color:#f3efe5;padding:6px;margin:4px 0;font:inherit;cursor:pointer}
+.tech-node-title{display:flex;align-items:center;gap:5px;min-height:32px;font-size:12px}
+.tech-native-icon{display:inline-block;flex-shrink:0;image-rendering:pixelated;background-repeat:no-repeat}
+.tech-node small{display:block;color:#bbc7cc;font-size:10px;line-height:1.25;margin-top:3px}
+.tech-node.researched,.tech-node.starting-knowledge{border-color:#62a57c;background:#203d30}
+.tech-node.available{border-color:#d8b65c;background:#444023}
+.tech-node.researching{border-color:#63b9da;background:#234451}
+.tech-node.planned{border-style:dashed;background:#222a31;color:#aebac1}
+.tech-node.selected{outline:2px solid var(--accent-gold);outline-offset:1px}
+.tech-node:focus-visible{outline:2px solid var(--accent-blue)}
+.tech-node .tech-node-deps,.tech-prerequisites .unmet{color:#e0b68a}
+.tech-prerequisites .met{color:var(--accent-green)}
+.tech-links{position:absolute;top:0;left:0;pointer-events:none;z-index:1;overflow:visible}
+.tech-links path{stroke:#8396a6;stroke-width:1.5;fill:none;opacity:.85}
+.tech-links path.met{stroke:#78c993}
+.tech-links path.unmet{stroke-dasharray:4 3}
+@media(max-width:760px){
+  .tech-tree-modal{width:calc(100vw - 24px);gap:7px;padding:9px}
+  .tech-tabs>span{margin-left:0;width:100%;font-size:11px}
+  .tech-detail{padding:7px;font-size:12px}
+  .tech-tree-scroll{max-height:38dvh;min-height:150px}
+  .tech-tree-grid{grid-template-columns:90px repeat(6,168px);gap:8px 16px}
+}

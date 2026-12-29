@@ -12,12 +12,10 @@ import {
   mountainTopology,
   canAddRoadEdge,
   CITY_COLORS,
-  CIV_TECHS,
   directionBetween,
   hexNeighbor,
   GameSimulation,
   isRoadSurfaceAllowedOnTerrain,
-  PLAYER_TECHS,
   ROAD_DEFS,
   SIM_CONFIG,
   TERRAIN_DEFS,
@@ -27,10 +25,13 @@ import {
   type BuildableRoadSurface,
   type HexCoord,
   type PlayerTechId,
+  type TechTrack,
+  type TechId,
   type ResourceKind,
   type Vehicle,
   type VehicleKind,
 } from '@civtransport/sim';
+import { technologyTreeHtml, drawTechnologyLinks } from './technologyTree.js';
 import { hexToWorld } from '../renderer/geometry.js';
 import {
   DEFAULT_ZOOM,
@@ -108,6 +109,10 @@ export class AppController {
   private sellConfirmId:string|null=null;
   private menuSubtab: 'main' | 'buy_vehicle' = 'main';
   private showTechDrawer = false;
+  private techTrack:TechTrack='player';
+  private techSelection:Record<TechTrack,TechId>={player:'pack_saddles',civ:'granaries'};
+  private techSignature='';
+  private techScroll:Record<TechTrack,{left:number;top:number}>={player:{left:0,top:0},civ:{left:0,top:0}};
 
   private readonly roadPlanner: RoadPlanner;
   private roadBannerSignature = '';
@@ -221,7 +226,7 @@ export class AppController {
       if (!this.economics.open && (this.selectedHex || this.selectedVehicleId) && this.uiPointers.size === 0 && !this.menuEl.contains(activeEl)) {
         this.renderContextMenu();
       }
-      if (this.showTechDrawer && !this.paused && this.uiPointers.size === 0 && !this.techEl.contains(activeEl)) {
+      if (this.showTechDrawer && !this.paused && this.uiPointers.size === 0) {
         this.renderTechDrawer();
       }
     }
@@ -279,6 +284,10 @@ export class AppController {
           this.closeSpriteViewer();
         }
         return;
+      }
+      if(this.showTechDrawer&&this.techEl.contains(e.target as Node)){
+        if(k==='escape'){this.showTechDrawer=false;this.renderHud();this.renderTechDrawer();}
+        return; // keyboard scrolling and selection are handled inside the tree
       }
       this.keysPressed.add(k);
       if (k === 'escape') {
@@ -763,6 +772,7 @@ export class AppController {
       });
       this.hudEl.querySelector('[data-action="tech"]')?.addEventListener('click', () => {
         this.setMoreOpen(false);
+        this.releaseInput();
         this.showTechDrawer = !this.showTechDrawer;
         this.renderHud();
         this.renderTechDrawer();
@@ -1105,6 +1115,7 @@ export class AppController {
     } else {
       bodyHtml = `
         <div class="context-actions">
+          ${tile.building==='city_hall'?'<button class="action-btn" data-ctx="national_tech"><span>National Technology</span><span class="action-cost">View tree</span></button>':''}
           ${recruitment?`<button class="action-btn" data-ctx="build_infantry" ${recruitment.ok?'':'disabled'} title="${recruitment.reason??'Fund equipment and training for an autonomous city defender'}"><span>Build Infantry</span><span class="action-cost">$${recruitment.cost??0}</span></button>${!recruitment.ok?`<div class="tile-menu-sub">${recruitment.reason}</div>`:''}`:''}
           ${damage.filter(d=>d.playerOwned).map(d=>'<button class="action-btn" data-repair-id="'+d.id+'"><span>Repair '+d.type+'</span><span class="action-cost">$'+Math.max(1,Math.ceil(d.cost*(100-d.integrity)/100))+'</span></button>').join('')}
           <button class="action-btn" data-ctx="build_road">
@@ -1203,6 +1214,7 @@ export class AppController {
     this.menuEl.querySelectorAll<HTMLElement>('[data-repair-id]').forEach(btn=>btn.addEventListener('click',()=>{
       const res=this.sim.repairInfrastructure(btn.dataset.repairId!);this.showToast(res.ok?'Infrastructure repaired':res.reason??'Repair unavailable');this.refreshUI();
     }));
+    this.menuEl.querySelector('[data-ctx="national_tech"]')?.addEventListener('click',()=>{this.releaseInput();this.setTechTrack('civ');this.showTechDrawer=true;this.renderHud();this.renderTechDrawer();});
     this.menuEl.querySelector('[data-ctx="build_infantry"]')?.addEventListener('click',()=>{
       if(!this.selectedHex)return;
       const res=this.sim.buildInfantry(this.selectedHex);
@@ -1531,100 +1543,56 @@ export class AppController {
     this.focusCoord(coord);this.refreshUI();
   }
 
+  private setTechTrack(track:TechTrack):void {
+    const scroll=this.techEl.querySelector('.tech-tree-scroll');
+    if(scroll)this.techScroll[this.techTrack]={left:scroll.scrollLeft,top:scroll.scrollTop};
+    this.techTrack=track;
+    this.techSignature='';
+  }
+
   private renderTechDrawer(): void {
-    if (!this.showTechDrawer) {
-      this.techEl.innerHTML = '';
-      return;
+    if(!this.showTechDrawer){
+      const scroll=this.techEl.querySelector('.tech-tree-scroll');
+      if(scroll)this.techScroll[this.techTrack]={left:scroll.scrollLeft,top:scroll.scrollTop};
+      this.techEl.innerHTML='';this.techSignature='';return;
     }
-
-    const prevScrollTop = this.techEl.querySelector('.tech-drawer')?.scrollTop ?? 0;
-
-    const s = this.sim.state;
-    const activeCiv = CIV_TECHS.find((t) => t.id === s.civActiveResearch);
-    const activeCivPct = activeCiv
-      ? Math.min(100, Math.round((s.civResearchPoints / activeCiv.cost) * 100))
-      : 100;
-
-    const playerCards = PLAYER_TECHS.map((t) => {
-      const unlocked = s.playerTechsUnlocked.includes(t.id as PlayerTechId);
-      const prereqsMet = t.prerequisites.every((p) =>
-        s.playerTechsUnlocked.includes(p as PlayerTechId)
-      );
-      const canBuy = !unlocked && prereqsMet && s.playerMoney >= t.cost;
-      return `
-        <div class="tech-card ${unlocked ? 'unlocked' : ''}">
-          <div class="tech-card-head">
-            <span>${t.name}</span>
-            ${
-              unlocked
-                ? `<span style="color:var(--accent-green);font-size:11px">Unlocked</span>`
-                : `<button class="hud-btn" data-ptech="${t.id}" ${canBuy ? '' : 'disabled'}>$${t.cost}</button>`
-            }
-          </div>
-          <div class="tech-card-desc">${t.description}</div>
-        </div>
-      `;
-    }).join('');
-
-    const civCards = CIV_TECHS.map((t) => {
-      const unlocked = s.civTechsUnlocked.includes(t.id as any);
-      const isCurrent = s.civActiveResearch === t.id;
-      return `
-        <div class="tech-card ${unlocked ? 'unlocked' : ''}">
-          <div class="tech-card-head">
-            <span>${t.name}</span>
-            <span style="font-size:11px;color:${unlocked ? 'var(--accent-green)' : isCurrent ? 'var(--accent-gold)' : 'var(--text-muted)'}">
-              ${unlocked ? 'Discovered' : isCurrent ? `${activeCivPct}%` : `${t.cost} pts`}
-            </span>
-          </div>
-          <div class="tech-card-desc">${t.description}</div>
-          ${isCurrent ? `<div class="progress-bar"><div class="progress-fill" style="width:${activeCivPct}%"></div></div>` : ''}
-        </div>
-      `;
-    }).join('');
-
-    this.techEl.innerHTML = `
-      <div class="tech-drawer">
-        <div class="tile-menu-header">
-          <div class="tile-menu-title">Technology Trees</div>
-          <button class="close-btn" data-tech-close>✕</button>
-        </div>
-        <div class="tech-section-title">Player Transport Tech (Company Investment)</div>
-        ${playerCards}
-        <div class="tech-section-title" style="display:flex;justify-content:space-between;align-items:center">
-          <span>Civilisation Tech (AI Researched)</span>
-          ${
-            activeCiv
-              ? `<button class="hud-btn" data-sponsor ${s.playerMoney < SIM_CONFIG.SPONSOR_CIV_TECH_COST ? 'disabled' : ''}>Sponsor ($${SIM_CONFIG.SPONSOR_CIV_TECH_COST})</button>`
-              : ''
-          }
-        </div>
-        ${civCards}
-      </div>
-    `;
-
-    const drawerEl = this.techEl.querySelector('.tech-drawer');
-    if (drawerEl && prevScrollTop > 0) {
-      drawerEl.scrollTop = prevScrollTop;
-    }
-
-    this.techEl.querySelector('[data-tech-close]')?.addEventListener('click', () => {
-      this.showTechDrawer = false;
-      this.renderHud();
-      this.renderTechDrawer();
+    const track=this.techTrack;
+    const html=technologyTreeHtml(this.sim,track,this.techSelection[track]);
+    if(html===this.techSignature)return;
+    // Preserve the horizontal tree viewport and selected node even when the
+    // national research amount changes. Only regenerate when content changes.
+    const oldGrid=this.techEl.querySelector('.tech-tree-scroll');
+    if(oldGrid&&this.techSignature)this.techScroll[track]={left:oldGrid.scrollLeft,top:oldGrid.scrollTop};
+    const panelTop=this.techEl.querySelector('.tech-drawer')?.scrollTop??0;
+    const focusedEl=document.activeElement as HTMLElement|null;
+    const focusSelector=focusedEl&&this.techEl.contains(focusedEl)
+      ?focusedEl.dataset.techNode?`[data-tech-node="${focusedEl.dataset.techNode}"]`
+      :focusedEl.dataset.techTrack?`[data-tech-track="${focusedEl.dataset.techTrack}"]`
+      :focusedEl.matches('.tech-tree-scroll')?'.tech-tree-scroll'
+      :focusedEl.matches('[data-ptech]')?'[data-ptech]'
+      :focusedEl.matches('[data-sponsor]')?'[data-sponsor]':null:null;
+    this.techSignature=html;this.techEl.innerHTML=html;
+    const grid=this.techEl.querySelector('.tech-tree-scroll');
+    grid?.scrollTo(this.techScroll[track].left,this.techScroll[track].top);
+    this.techEl.querySelector('.tech-drawer')?.scrollTo(0,panelTop);
+    drawTechnologyLinks(this.techEl,this.sim,track);
+    if(focusSelector)this.techEl.querySelector<HTMLElement>(focusSelector)?.focus({preventScroll:true});
+    this.techEl.querySelector('[data-tech-close]')?.addEventListener('click',()=>{
+      this.showTechDrawer=false;this.renderHud();this.renderTechDrawer();
     });
-    this.techEl.querySelectorAll('[data-ptech]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const id = (btn as HTMLElement).dataset.ptech as PlayerTechId;
-        const res = this.sim.researchPlayerTech(id);
-        this.showToast(res.ok ? `Researched ${id.replace('_', ' ')}!` : res.reason ?? 'Failed');
-        this.refreshUI();
-      });
+    this.techEl.querySelectorAll<HTMLElement>('[data-tech-track]').forEach(btn=>btn.addEventListener('click',()=>{
+      this.setTechTrack(btn.dataset.techTrack as TechTrack);this.renderTechDrawer();
+    }));
+    this.techEl.querySelectorAll<HTMLElement>('[data-tech-node]').forEach(btn=>btn.addEventListener('click',()=>{
+      this.techSelection[track]=btn.dataset.techNode as TechId;this.renderTechDrawer();
+    }));
+    this.techEl.querySelector('[data-ptech]')?.addEventListener('click',()=>{
+      const id=this.techSelection[track] as PlayerTechId;
+      const res=this.sim.researchPlayerTech(id);
+      this.showToast(res.ok?'Technology researched!':res.reason??'Failed');this.refreshUI();
     });
-    this.techEl.querySelector('[data-sponsor]')?.addEventListener('click', () => {
-      const res = this.sim.sponsorCivTech();
-      this.showToast(res.ok ? 'Sponsored civilisation research!' : res.reason ?? 'Failed');
-      this.refreshUI();
+    this.techEl.querySelector('[data-sponsor]')?.addEventListener('click',()=>{
+      const res=this.sim.sponsorCivTech();this.showToast(res.ok?'Sponsored national research!':res.reason??'Failed');this.refreshUI();
     });
   }
 }
