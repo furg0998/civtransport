@@ -4,6 +4,7 @@ import {FullMapPreview} from './fullMapPreview.js';
 import {createSavedGame, parseGameSeed, randomGameSeed, restoreSavedGame, type SavedView} from './gameSave.js';
 import {NamedGameStore, normalizeGameName, storageError, type GameMetadata} from './namedGameStore.js';
 import {downloadFile,makePortableFile,readPortableFile,recoveryFile} from './portableSave.js';
+import {browserStorage,getStorageHealth,requestSaveProtection,storageHealthLabel} from './storageHealth.js';
 import {SaveScheduler} from './saveScheduler.js';
 import {DEFAULT_ZOOM} from '../renderer/canvasRenderer.js';
 
@@ -100,7 +101,11 @@ export class GameSession {
           </form>
           </div>
           <p class="start-status" role="status" aria-live="polite"></p>
-          <p class="save-footnote">Games are saved on this browser and website only. Starting a new game never replaces another.</p>
+          <section class="save-storage-health" aria-labelledby="storage-title">
+            <div class="save-heading"><h2 id="storage-title">Local storage</h2><button class="start-button secondary" data-protect type="button">Protect local saves</button></div>
+            <p data-storage-health role="status">Checking browser storage…</p>
+            <p class="save-footnote">Estimates cover this entire website. Saves stay in this browser profile, website and device. Clearing site data, private browsing, or browser removal can erase progress even with persistence. Export copies to keep elsewhere. Each game keeps up to three earlier successful saves.</p>
+          </section>
         </section>
       </main>`;
     const screen=this.root.querySelector<HTMLElement>('.start-screen')!;
@@ -149,9 +154,16 @@ export class GameSession {
       const content=document.createElement('div');content.className='save-card-content';content.append(title,details,saved);
       wrapper.append(thumbnail,content,actions);return wrapper;
     };
+    const storageLabel=screen.querySelector<HTMLElement>('[data-storage-health]')!;
+    const protect=screen.querySelector<HTMLButtonElement>('[data-protect]')!;
+    const updateHealth=async()=>{const h=await getStorageHealth(browserStorage());if(!valid())return;storageLabel.textContent=storageHealthLabel(h);protect.hidden=h.persistence==='granted'||typeof browserStorage()?.persist!=='function';};
+    protect.addEventListener('click',()=>{void run(async()=>{
+      const result=await requestSaveProtection(browserStorage());await updateHealth();if(!valid())return;
+      status.textContent=result==='granted'?'The browser granted persistence. Keep exported copies for recovery.':result==='not-granted'?'The browser did not grant persistence. Saving still works if storage is available.':'Browser persistence is unavailable. Export copies for recovery.';
+    },'Requesting storage protection…');});
     const refresh=async()=>{
       if(!valid())return;const version=++refreshVersion;
-      info.textContent='Checking browser saves…';
+      info.textContent='Checking browser saves…';void updateHealth();
       try{
         const migration=await this.store.initialize();const games=await this.store.list();if(!valid()||version!==refreshVersion)return;
         this.clearThumbnails();list.replaceChildren(...games.map(card));
@@ -233,7 +245,7 @@ export class GameSession {
       </div>
       <p class="session-save-info" data-session-save></p>
       <p class="session-status" role="status" aria-live="polite"></p>
-      <p class="save-footnote">Saved on this browser and website only. Other named saves are not replaced.</p>`;
+      <p class="save-footnote">Saved on this browser and website only. Export a recovery copy if storage fails. Other named saves are not replaced.</p>`;
     this.dialog=dialog;this.root.append(dialog);dialog.showModal();
     const status=dialog.querySelector<HTMLElement>('.session-status')!,info=dialog.querySelector<HTMLElement>('[data-session-save]')!;
     const load=dialog.querySelector<HTMLButtonElement>('[data-session="load"]')!;

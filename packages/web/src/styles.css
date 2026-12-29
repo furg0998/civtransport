@@ -1102,3 +1102,7 @@ body,
 .save-thumbnail{aspect-ratio:8/5;background:#101c24;border:1px solid #586b73;border-radius:6px;overflow:hidden;display:grid;place-items:center;text-align:center;color:var(--text-muted);font-size:10px}
 .save-thumbnail img{width:100%;height:100%;object-fit:contain;display:block}
 .local-save-indicator{position:absolute;bottom:8px;left:8px;z-index:4;max-width:min(60vw,330px);pointer-events:none;background:#13242de8;border:1px solid #596664;padding:5px 8px;border-radius:6px;font-size:11px;color:#d6cbb1;overflow-wrap:anywhere}
+.save-storage-health{margin-top:12px;padding:12px 0 0;border-top:1px solid #53646a}
+.save-storage-health [data-storage-health]{color:var(--text-muted);font-size:12px;line-height:1.45;margin:0 0 6px}
+.saved-games .save-heading:last-child{margin:12px 0 0;flex-wrap:wrap;justify-content:flex-start}
+.save-heading [hidden]{display:none}
