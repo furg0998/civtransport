@@ -32,7 +32,7 @@ describe('named slots schema upgrade and transactions',()=>{
     const x=await a.create('Same',game(42,1)),y=await a.create('Same',game(42,2));
     expect(x.id).not.toBe(y.id);expect((await a.list()).map(m=>m.id)).toEqual([y.id,x.id]);
     await b.rename(x.id,'世界 <test>');
-    const newX=await a.save(x.id,x.revision,game(42,3));
+    const changed=game(42,3);changed.view.camera.x=3;const newX=await a.save(x.id,x.revision,changed);
     expect(newX.name).toBe('世界 <test>');
     await expect(b.save(x.id,x.revision,game(1,4))).rejects.toMatchObject({code:'stale'});
     const dup=await b.duplicate(x.id,'Same',newX.revision);expect((await b.read(dup.id)).game).toStrictEqual((await a.read(x.id)).game);
@@ -56,5 +56,57 @@ describe('named slots schema upgrade and transactions',()=>{
     const f=factory(),old=new BrowserGameStore(f);await old.write(game());
     const db=await open(f,1),a=new NamedGameStore(f);await expect(a.initialize()).rejects.toMatchObject({code:'blocked'});
     db.close();expect((await a.initialize()).status).toBe('migrated');expect(await a.list()).toHaveLength(1);
+  });
+});
+describe('rolling revisions',()=>{
+  it('retains latest plus three distinct successful revisions; restores as a new revision',async()=>{
+    const f=factory(),a=new NamedGameStore(f),b=new NamedGameStore(f),x=await a.create('A',game(1,1)),y=await a.create('B',game(2,1));
+    let m=x;
+    // Use a changing view to make genuinely different snapshots of the same world.
+    for(let i=2;i<=6;i++){const g=game(1,i);g.view.camera.x=i;m=await a.save(x.id,m.revision,g);}
+    expect(m.revision).toBe(6);
+    expect((await a.listRevisions(x.id)).map(r=>r.revision)).toEqual([5,4,3]);
+    expect(await a.listRevisions(y.id)).toEqual([]);
+    const unchanged=game(1,999);unchanged.view.camera.x=6;
+    expect(await a.save(x.id,m.revision,unchanged)).toStrictEqual(m);
+    await expect(b.restoreRevision(x.id,5,4)).rejects.toMatchObject({code:'stale'});
+    const restored=await a.restoreRevision(x.id,m.revision,4);
+    expect(restored.revision).toBe(7);expect((await a.read(x.id)).game.view.camera.x).toBe(4);
+    expect((await a.listRevisions(x.id)).map(r=>r.revision)).toEqual([6,5,4]);
+    await expect(b.delete(x.id,m.revision)).rejects.toMatchObject({code:'stale'});
+    await a.delete(x.id,restored.revision);expect(await a.list()).toHaveLength(1);
+  });
+  it('can recover from corrupt latest without archiving corruption; bad backup leaves current intact',async()=>{
+    const f=factory(),store=new NamedGameStore(f),x=await store.create('A',game(1,1));
+    const g=game(1,2);g.view.camera.x=2;const m=await store.save(x.id,x.revision,g);
+    await write(f,SAVE_STORES.latest,{gameId:x.id,game:{version:999}});
+    const restored=await store.restoreRevision(x.id,m.revision,1);expect(restored.revision).toBe(3);
+    expect((await store.read(x.id)).game.view.camera.x).toBe(0);
+    await write(f,SAVE_STORES.revisions,{gameId:x.id,revision:1,savedAt:1,game:{version:999}});
+    await expect(store.restoreRevision(x.id,restored.revision,1)).rejects.toMatchObject({code:'unsupported'});
+    expect((await store.read(x.id)).metadata.revision).toBe(3);
+  });
+  it('quota/abort after backup put rolls back all records',async()=>{
+    const f=factory(),store=new NamedGameStore(f),x=await store.create('A',game(1,1));
+    // Inject a transaction abort on the final metadata update, after latest
+    // and backup writes. Uses fake-indexeddb transaction semantics.
+    const original=f.open.bind(f);let abort=false;
+    f.open=((...args:Parameters<IDBFactory['open']>)=>{
+      const r=original(...args);
+      r.addEventListener('success',()=>{
+        const db=r.result,transaction=db.transaction.bind(db);
+        db.transaction=((...a:Parameters<IDBDatabase['transaction']>)=>{
+          const tx=transaction(...a),objectStore=tx.objectStore.bind(tx);
+          tx.objectStore=((name:string)=>{
+            const s=objectStore(name);if(abort&&name===SAVE_STORES.metadata&&tx.mode==='readwrite'){
+              const put=s.put.bind(s);s.put=((...p:Parameters<IDBObjectStore['put']>)=>{const req=put(...p);tx.abort();return req;}) as IDBObjectStore['put'];
+            }return s;
+          }) as IDBTransaction['objectStore'];return tx;
+        }) as IDBDatabase['transaction'];
+      });return r;
+    }) as IDBFactory['open'];
+    abort=true;const g=game(1,2);g.view.camera.x=2;
+    await expect(store.save(x.id,x.revision,g)).rejects.toBeTruthy();abort=false;
+    expect((await store.read(x.id)).metadata.revision).toBe(1);expect(await store.listRevisions(x.id)).toEqual([]);
   });
 });

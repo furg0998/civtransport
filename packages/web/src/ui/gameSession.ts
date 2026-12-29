@@ -3,6 +3,7 @@ import {AppController} from './appController.js';
 import {FullMapPreview} from './fullMapPreview.js';
 import {createSavedGame, parseGameSeed, randomGameSeed, restoreSavedGame, type SavedView} from './gameSave.js';
 import {NamedGameStore, normalizeGameName, storageError, type GameMetadata} from './namedGameStore.js';
+import {SaveScheduler} from './saveScheduler.js';
 import {DEFAULT_ZOOM} from '../renderer/canvasRenderer.js';
 
 const artwork=new URL('../../../../docs/evidence/stage-08-feedback/new-settlement.jpg',import.meta.url).href;
@@ -29,27 +30,35 @@ export class GameSession {
   private generation=0;
   private busy=false;
   private active:GameMetadata|null=null;
+  private scheduler:SaveScheduler<GameMetadata>|null=null;
+  private saveStatus='';
   private gameName='';
   private refreshTitle:(()=>Promise<void>)|null=null;
   private thumbnailUrls:string[]=[];
   private clearThumbnails(){for(const url of this.thumbnailUrls)URL.revokeObjectURL(url);this.thumbnailUrls=[];}
   constructor(private readonly root:HTMLElement,private readonly store:NamedGameStore=new NamedGameStore(),private readonly coastal=false){
     window.addEventListener('focus',()=>{if(!this.busy)void this.refreshTitle?.();});
+    document.addEventListener('visibilitychange',()=>{if(document.hidden&&this.active)this.scheduler?.hidden();});
+    for(const event of ['pointerup','keydown','change'])this.root.addEventListener(event,()=>{if(this.controller&&!this.dialog)this.scheduler?.markDirty();},true);
     this.showTitle();
   }
   tick(time:number,dt:number):void {
     if(this.controller&&!this.dialog&&!this.busy)this.controller.tick(time,dt);
+    this.scheduler?.tick(time,!!this.active&&!!this.controller?.simulationRunning&&!this.dialog&&!this.busy&&!document.hidden);
   }
 
   private launch(sim:GameSimulation,view:SavedView,active:GameMetadata|null,name:string):void {
-    this.generation++;this.refreshTitle=null;this.clearThumbnails();this.mapPreview?.dispose();this.mapPreview=null;this.dialog?.remove();this.dialog=null;
+    this.generation++;this.scheduler?.dispose();this.refreshTitle=null;this.clearThumbnails();this.mapPreview?.dispose();this.mapPreview=null;this.dialog?.remove();this.dialog=null;
     this.controller?.dispose();this.sim=sim;this.active=active;this.gameName=name;
     this.controller=new AppController(this.root,sim,()=>this.openGameMenu(),view);
-    this.busy=false;
+    const indicator=document.createElement('div');indicator.className='local-save-indicator';indicator.dataset.localSaveStatus='';indicator.setAttribute('role','status');this.root.append(indicator);
+    this.saveStatus='';const generation=this.generation;
+    this.scheduler=new SaveScheduler(copy=>this.commitActive(copy),error=>{if(this.generation===generation){this.saveStatus=errorMessage(error);this.updateSaveInfo();}},()=>{if(this.generation===generation){this.saveStatus='Game saved in this browser.';this.updateSaveInfo();}});
+    this.busy=false;this.updateSaveInfo();
   }
 
   private showTitle():void {
-    this.generation++;this.clearThumbnails();const generation=this.generation;
+    this.generation++;this.scheduler?.dispose();this.scheduler=null;this.clearThumbnails();const generation=this.generation;
     this.mapPreview?.dispose();this.mapPreview=null;this.dialog?.remove();this.dialog=null;
     this.controller?.dispose();this.controller=null;this.sim=null;this.active=null;this.busy=false;
     this.root.removeAttribute('data-map-mode');
@@ -125,6 +134,7 @@ export class GameSession {
       actions.append(open,
         button('Rename',async()=>{const n=window.prompt('Rename this game',m.name);if(n===null)return;await run(async()=>{await this.store.rename(m.id,n);await refresh();if(valid())status.textContent='Game renamed.';},'Renaming…');}),
         button('Duplicate',async()=>{const n=window.prompt('Name for the copy',Array.from(m.name+' copy').slice(0,80).join(''));if(n===null)return;await run(async()=>{await this.store.duplicate(m.id,n,m.revision);await refresh();if(valid())status.textContent='Game duplicated.';},'Duplicating…');}),
+        button('Backups',()=>run(async()=>{await this.backupDialog(m);await refresh();},'Opening backups…')),
         button('Delete',async()=>{if(!window.confirm('Delete “'+m.name+'” and its backups? This cannot be undone.'))return;await run(async()=>{await this.store.delete(m.id,m.revision);await refresh();if(valid())status.textContent='Game deleted.';},'Deleting…');}));
       const thumbnail=document.createElement('div');thumbnail.className='save-thumbnail';thumbnail.textContent='Map preview unavailable';
       if(m.thumbnail instanceof Blob){
@@ -174,18 +184,19 @@ export class GameSession {
     void refresh();
   }
 
-  private async saveActive(copyName?:string):Promise<GameMetadata>{
+  private async commitActive(copyName?:string):Promise<GameMetadata>{
     if(!this.sim||!this.controller)throw new Error('No active game.');
-    const generation=this.generation,game=createSavedGame(this.sim,this.controller.saveView());
-    const m=copyName!==undefined||!this.active?await this.store.create(copyName??this.gameName,game):
+    const generation=this.generation;this.saveStatus='Saving…';this.updateSaveInfo();
+    const game=createSavedGame(this.sim,this.controller.saveView());
+    try{const m=copyName!==undefined||!this.active?await this.store.create(copyName??this.gameName,game):
       await this.store.save(this.active.id,this.active.revision,game);
     if(generation===this.generation){this.active=m;this.gameName=m.name;}
-    return m;
+    return m;}catch(e){if(generation===this.generation){this.saveStatus=errorMessage(e);this.updateSaveInfo();}throw e;}
   }
   private openGameMenu():void {
     if(!this.controller||!this.sim||this.dialog)return;
     const sim=this.sim,controller=this.controller,generation=this.generation;
-    controller.releaseInput();
+    controller.releaseInput();this.scheduler?.tick(performance.now()/1000,false);
     const dialog=document.createElement('dialog');
     dialog.className='game-session-dialog';dialog.setAttribute('aria-labelledby','session-title');
     dialog.innerHTML=`
@@ -198,6 +209,7 @@ export class GameSession {
         <button class="start-button secondary" data-session="save">Save game</button>
         <button class="start-button secondary" data-session="save-title">Save and return to title</button>
         <button class="start-button secondary" data-session="save-copy">Save as new game</button>
+        <button class="start-button secondary" data-session="backups">Restore earlier backup</button>
         <button class="start-button secondary" data-session="load">Reload this game's save</button>
         <button class="start-button secondary" data-session="title">Return to title without saving</button>
       </div>
@@ -207,7 +219,7 @@ export class GameSession {
     this.dialog=dialog;this.root.append(dialog);dialog.showModal();
     const status=dialog.querySelector<HTMLElement>('.session-status')!,info=dialog.querySelector<HTMLElement>('[data-session-save]')!;
     const load=dialog.querySelector<HTMLButtonElement>('[data-session="load"]')!;
-    const refreshInfo=()=>{dialog.querySelector('[data-game-name]')!.textContent=this.gameName;info.textContent=this.active?'Last saved '+date(this.active.savedAt):'Temporary game — no durable save.';load.disabled=this.busy||!this.active;};
+    const refreshInfo=()=>{this.updateSaveInfo();load.disabled=this.busy||!this.active;dialog.querySelector<HTMLButtonElement>('[data-session=backups]')!.disabled=this.busy||!this.active;};
     const setBusy=(value:boolean)=>{this.busy=value;dialog.querySelectorAll<HTMLButtonElement>('button').forEach(b=>b.disabled=value);refreshInfo();};
     const close=()=>{
       if(this.busy)return;dialog.close();dialog.remove();this.dialog=null;controller.releaseInput();
@@ -219,24 +231,62 @@ export class GameSession {
       const action=btn.dataset.session;
       if(action==='resume'){close();return;}
       if(action==='full-map'){this.openFullMapPreview(dialog);return;}
-      if(action==='title'){if(window.confirm('Return to title? Changes since the last successful save will be lost.'))this.showTitle();return;}
+      if(action==='title'){if(this.scheduler?.saving){status.textContent='A save is in progress. Please wait before leaving.';return;}if(window.confirm('Return to title? Changes since the last successful save will be lost.'))this.showTitle();return;}
       if(action==='load'&&!window.confirm('Reload this saved game? Unsaved changes will be lost.'))return;
       let copy:string|undefined;
       if(action==='save-copy'){const n=window.prompt('Name for the new save',Array.from(this.gameName+' copy').slice(0,80).join(''));if(n===null)return;copy=n;}
       setBusy(true);
       try{
+        if(action==='backups'){
+          if(!this.active)return;
+          if(!window.confirm('Restore an earlier save? Any unsaved progress will be lost.'))return;
+          if(this.scheduler?.saving){status.textContent='Wait for the current save to finish.';return;}
+          const m=await this.backupDialog(this.active);
+          if(m&&generation===this.generation){const row=await this.store.read(m.id);if(generation!==this.generation)return;const restored=restoreSavedGame(row.game);this.launch(restored.sim,restored.view,row.metadata,row.metadata.name);}
+          return;
+        }
         if(action==='load'){
+          if(this.scheduler?.saving){status.textContent='Wait for the current save to finish.';return;}
           if(!this.active)throw new Error('No durable save for this game.');
           status.textContent='Loading…';const row=await this.store.read(this.active.id);if(generation!==this.generation)return;
           const restored=restoreSavedGame(row.game);this.launch(restored.sim,restored.view,row.metadata,row.metadata.name);return;
         }
-        status.textContent='Saving…';await this.saveActive(copy);if(generation!==this.generation)return;
+        status.textContent='Saving…';await this.scheduler?.request(true,copy);if(generation!==this.generation)return;
         refreshInfo();status.textContent='Game saved in this browser.';
         if(action==='save-title')this.showTitle();
       }catch(e){if(generation===this.generation)status.textContent=errorMessage(e);}
       finally{if(this.dialog===dialog)setBusy(false);}
     }));
-    refreshInfo();
+    refreshInfo();if(this.saveStatus)status.textContent=this.saveStatus;
+  }
+  private updateSaveInfo():void {
+    const indicator=this.root.querySelector<HTMLElement>('[data-local-save-status]');
+    if(indicator){indicator.textContent=this.active?(this.saveStatus||'Saved '+date(this.active.savedAt)):'Temporary game — not saved';indicator.title=this.active?'Last saved '+date(this.active.savedAt):'Save manually to create a durable game';}
+    const info=this.dialog?.querySelector<HTMLElement>('[data-session-save]');if(!info)return;
+    this.dialog?.querySelector('[data-game-name]')?.replaceChildren(this.gameName);
+    info.textContent=this.active?'Last saved '+date(this.active.savedAt):'Temporary game — no durable save.';
+    if(this.saveStatus)info.textContent+=' · '+this.saveStatus;
+  }
+  private async backupDialog(m:GameMetadata):Promise<GameMetadata|null>{
+    const backups=await this.store.listRevisions(m.id);
+    const dialog=document.createElement('dialog');dialog.className='game-session-dialog';dialog.setAttribute('aria-label','Saved game backups');
+    const heading=document.createElement('h2');heading.textContent='Backups · '+m.name;
+    const body=document.createElement('div');body.className='session-actions';
+    const status=document.createElement('p');status.className='session-status';status.setAttribute('role','status');
+    if(!backups.length)status.textContent='No earlier successful saves yet.';
+    dialog.append(heading,body,status);this.root.append(dialog);
+    return new Promise(resolve=>{
+      let working=false;
+      const close=(value:GameMetadata|null)=>{dialog.close();dialog.remove();resolve(value);};
+      for(const rev of backups)body.append(button('Restore '+date(rev.savedAt)+' (revision '+rev.revision+')',async()=>{
+        if(working||!window.confirm('Restore this backup as the current saved game?'))return;
+        working=true;body.querySelectorAll('button').forEach(b=>b.disabled=true);status.textContent='Restoring…';
+        try{close(await this.store.restoreRevision(m.id,m.revision,rev.revision));}
+        catch(e){status.textContent=errorMessage(e);working=false;body.querySelectorAll('button').forEach(b=>b.disabled=false);}
+      }));
+      body.append(button('Cancel',()=>{if(!working)close(null);},true));
+      dialog.addEventListener('cancel',e=>{e.preventDefault();if(!working)close(null);});dialog.showModal();
+    });
   }
 
   private openFullMapPreview(previous:HTMLDialogElement):void {

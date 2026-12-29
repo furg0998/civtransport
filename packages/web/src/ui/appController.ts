@@ -190,6 +190,8 @@ export class AppController {
     if(this.spriteViewer)this.closeSpriteViewer();
   }
 
+  public get simulationRunning():boolean {return !this.paused&&!this.spriteViewer;}
+
   public saveView():SavedView {
     return {camera:{...this.renderer.camera},speed:this.speed,paused:this.paused,
       tooltipsEnabled:this.tooltipsEnabled,showTransportBars:this.showTransportBars};

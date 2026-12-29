@@ -21,10 +21,12 @@ export function storageError(error:unknown):SaveStorageError {
   return new SaveStorageError('unavailable',error instanceof Error?error.message:'Browser storage is unavailable.');
 }
 export interface GameMetadata extends NonNullable<ReturnType<typeof savedGameMetadata>> {
-  id:string;name:string;createdAt:number;updatedAt:number;revision:number;knownCities:number;age?:number;thumbnail?:Blob;
+  id:string;name:string;createdAt:number;updatedAt:number;revision:number;knownCities:number;age?:number;thumbnail?:Blob;backups?:RevisionSummary[];
 }
 export interface GameRecord {metadata:GameMetadata;game:SavedGame;thumbnail?:Blob}
 interface LatestRecord {gameId:string;game:SavedGame;thumbnail?:Blob}
+export interface RevisionSummary {revision:number;savedAt:number}
+export const MAX_PREVIOUS_REVISIONS=3;
 export interface GameRevision extends LatestRecord {revision:number;savedAt:number}
 export type MigrationResult={status:'none'|'migrated'|'already'}|{status:'invalid';error:SaveStorageError};
 interface Marker {status:'none'|'migrated';id?:string;legacySavedAt?:number;seed?:number}
@@ -45,6 +47,19 @@ function checked(m:GameMetadata|undefined,id:string,expected?:number):GameMetada
   return m;
 }
 function record(gameId:string,game:SavedGame,thumbnail?:Blob):LatestRecord{return {gameId,game,thumbnail};}
+/** Compare simulation and view exactly, not wall-clock save timestamp.
+ * Short-circuit on the clock before comparing large arrays. */
+export function sameSavedContent(a:SavedGame,b:SavedGame):boolean {
+  if(a.simulation.state.elapsedSeconds!==b.simulation.state.elapsedSeconds)return false;
+  function equal(x:unknown,y:unknown):boolean {
+    if(Object.is(x,y))return true;
+    if(!x||!y||typeof x!=='object'||typeof y!=='object'||Array.isArray(x)!==Array.isArray(y))return false;
+    if(Array.isArray(x)&&Array.isArray(y)){if(x.length!==y.length)return false;for(let i=0;i<x.length;i++)if(!equal(x[i],y[i]))return false;return true;}
+    const a=x as Record<string,unknown>,b=y as Record<string,unknown>,keys=Object.keys(a);
+    return keys.length===Object.keys(b).length&&keys.every(k=>Object.hasOwn(b,k)&&equal(a[k],b[k]));
+  }
+  return equal(a.view,b.view)&&equal(a.simulation,b.simulation);
+}
 export class NamedGameStore {
   constructor(private readonly factory?:IDBFactory,private readonly database=SAVE_DATABASE,private readonly uuid=()=>crypto.randomUUID()){}
   private open():Promise<IDBDatabase>{
@@ -122,12 +137,45 @@ export class NamedGameStore {
       await request(tx.objectStore(S.metadata).add(m));await request(tx.objectStore(S.latest).add(record(id,game,thumbnail)));return m;
     });
   }
+  private async rotate(tx:IDBTransaction,old:GameMetadata,row:LatestRecord|undefined,game:SavedGame,thumbnail?:Blob,archive=true):Promise<GameMetadata>{
+    const revisions=tx.objectStore(S.revisions);
+    if(row&&archive)await request(revisions.add({...row,revision:old.revision,savedAt:row.game.savedAt}));
+    const keys=await request<IDBValidKey[]>(revisions.index('gameId').getAllKeys(old.id));
+    keys.sort((a,b)=>Number((b as IDBValidKey[])[1])-Number((a as IDBValidKey[])[1]));
+    const keep=keys.slice(0,MAX_PREVIOUS_REVISIONS);
+    for(const key of keys.slice(MAX_PREVIOUS_REVISIONS))await request(revisions.delete(key));
+    const summaries=(old.backups??[]).concat(row&&archive?[{revision:old.revision,savedAt:row.game.savedAt}]:[]);
+    const backups=keep.map(k=>summaries.find(x=>x.revision===(k as IDBValidKey[])[1])).filter((v):v is RevisionSummary=>!!v);
+    const m={...metadata(old.id,old.name,game,old.revision+1,old.createdAt,thumbnail),backups};
+    await request(tx.objectStore(S.latest).put(record(old.id,game,thumbnail)));
+    await request(tx.objectStore(S.metadata).put(m));
+    return m;
+  }
   async save(id:string,expected:number,game:SavedGame,thumbnail?:Blob):Promise<GameMetadata>{
     thumbnail=boundedThumbnail(thumbnail??renderSaveThumbnail(game));
-    return this.tx([S.metadata,S.latest],'readwrite',async tx=>{
+    return this.tx([S.metadata,S.latest,S.revisions],'readwrite',async tx=>{
       const old=checked(await request(tx.objectStore(S.metadata).get(id)),id,expected);
-      const m=metadata(id,old.name,game,old.revision+1,old.createdAt,thumbnail);
-      await request(tx.objectStore(S.latest).put(record(id,game,thumbnail)));await request(tx.objectStore(S.metadata).put(m));return m;
+      const incoming=savedGameMetadata(game);if(!incoming||incoming.seed!==old.seed||incoming.radius!==old.radius||incoming.mode!==old.mode)throw new SaveStorageError('corrupt','A different world cannot replace this named game. Save as a new game instead.');
+      const row=await request<LatestRecord|undefined>(tx.objectStore(S.latest).get(id));
+      if(!row)throw new SaveStorageError('corrupt','The saved snapshot is missing. Restore a backup or save as a new game.');
+      if(sameSavedContent(row.game,game))return old;
+      return this.rotate(tx,old,row,game,thumbnail);
+    });
+  }
+  async listRevisions(id:string):Promise<RevisionSummary[]>{
+    return this.tx([S.metadata],'readonly',async tx=>(checked(await request(tx.objectStore(S.metadata).get(id)),id).backups??[]).slice());
+  }
+  async restoreRevision(id:string,expected:number,revision:number):Promise<GameMetadata>{
+    return this.tx([S.metadata,S.latest,S.revisions],'readwrite',async tx=>{
+      const old=checked(await request(tx.objectStore(S.metadata).get(id)),id,expected);
+      const backup=await request<GameRevision|undefined>(tx.objectStore(S.revisions).get([id,revision]));
+      if(!backup)throw new SaveStorageError('missing','That backup has already been rotated out.');
+      const restored=restoreSavedGame(backup.game);
+      const game=createSavedGame(restored.sim,restored.view),thumbnail=boundedThumbnail(backup.thumbnail??renderSaveThumbnail(game));
+      const current=await request<LatestRecord|undefined>(tx.objectStore(S.latest).get(id));
+      let archive=!!current;
+      if(current){try{restoreSavedGame(current.game);}catch{archive=false;}}
+      return this.rotate(tx,old,current,game,thumbnail,archive);
     });
   }
   async rename(id:string,name:string):Promise<GameMetadata>{
