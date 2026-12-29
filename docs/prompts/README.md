@@ -85,7 +85,7 @@ A green build is necessary but not sufficient. A visually convincing screenshot 
 | 09g | [Runner-based art, integration, balance and extension guide](09g-conflict-integration-art-and-unit-guide.md) | After 09f accepted and owner authorises start. |
 | 10.01 | [Technology foundation and migration](10.01-technology-foundation.md) | After 09 accepted and owner authorises Section 10 implementation. |
 | 10.02 | [Dual technology tree interface](10.02-technology-tree-interface.md) | After 10.01 accepted. |
-| 10.03 | [Research economy and independent city progression](10.03-research-and-progression.md) | After 10.02 accepted. |
+| 10.03 | [Research economy and shared national progression](10.03-research-and-progression.md) | After 10.02 accepted. |
 | 10.04 | [Cargo catalogue, deposits and production chains](10.04-cargo-and-industry.md) | After 10.03 accepted. |
 | 10.05 | [Ancient land transport and independent bridges](10.05-ancient-land-transport.md) | After 10.04 accepted. |
 | 10.06 | [Player exploration, forestry and industry funding](10.06-player-enterprise.md) | After 10.05 accepted. |
@@ -101,4 +101,4 @@ The [waterways and exploration extension](../../outlines/06_waterways_and_explor
 
 [Section 10 technology and early progression](../../outlines/10_technology_and_early_progression.md) defines the two age-based three-branch trees, catalogue and early gameplay slice. Prompts 10.01–10.09 are QUEUED for approval; later industry, maritime, redevelopment and advanced infrastructure remain gated extensions. No implementation is authorised by this planning change.
 
-Owner clarification: player research requires cumulative terminal cargo delivered plus cash investment, not spendable experience; next age opens after two of three branches in the current age are complete. Industry funding earns no passive income; old bridges retain compatibility. City research ownership/inheritance remains open. See Section 10 for details; tracker remains QUEUED.
+Owner clarification: player research requires cumulative terminal cargo delivered plus cash investment, not spendable experience; next age opens after two of three branches in the current age are complete. Industry funding earns no passive income; old bridges retain compatibility. All towns share the one national research tree; new settlements automatically inherit every completed national tech. Future nations and competing AI transport companies are deferred. See Section 10 for details; tracker remains QUEUED.

@@ -61,7 +61,7 @@ Single source of truth for sequential, **one-prompt-per-session** development an
 | 32 | `09g` | [Runner-based art, integration, balance and extension guide](./09g-conflict-integration-art-and-unit-guide.md) | `DONE` | `feature/prompt-09-conflict` / [PR #25](https://github.com/furg0998/civtransport/pull/25) | [`ba9e330`](https://github.com/furg0998/civtransport/commit/ba9e330f6e0b9951eaf1dd93767f933b11e6c84c380238fcd15115d543d50456) | `docs/evidence/stage-09g-report.md` | Owner accepted and authorised merge 2026-12-29; latest gameplay head: 264 full tests, typecheck/build reported pass; see final review log for outstanding visual/performance and experimental balance caveats. |
 | 33 | `10.01` | [Technology foundation and migration](./10.01-technology-foundation.md) | `QUEUED` | — | — | `docs/evidence/stage-10.01-report.md` | 09 accepted; planning approval only, owner must authorise start. |
 | 34 | `10.02` | [Dual technology tree interface](./10.02-technology-tree-interface.md) | `QUEUED` | — | — | `docs/evidence/stage-10.02-report.md` | After 10.01 accepted and owner authorises start. |
-| 35 | `10.03` | [Research economy and independent city progression](./10.03-research-and-progression.md) | `QUEUED` | — | — | `docs/evidence/stage-10.03-report.md` | After 10.02 accepted and owner authorises start. |
+| 35 | `10.03` | [Research economy and shared national progression](./10.03-research-and-progression.md) | `QUEUED` | — | — | `docs/evidence/stage-10.03-report.md` | After 10.02 accepted and owner authorises start. |
 | 36 | `10.04` | [Cargo catalogue, deposits and production chains](./10.04-cargo-and-industry.md) | `QUEUED` | — | — | `docs/evidence/stage-10.04-report.md` | After 10.03 accepted and owner authorises start. |
 | 37 | `10.05` | [Ancient land transport and independent bridges](./10.05-ancient-land-transport.md) | `QUEUED` | — | — | `docs/evidence/stage-10.05-report.md` | After 10.04 accepted and owner authorises start. |
 | 38 | `10.06` | [Player exploration, forestry and industry funding](./10.06-player-enterprise.md) | `QUEUED` | — | — | `docs/evidence/stage-10.06-report.md` | After 10.05 accepted and owner authorises start. |
@@ -220,3 +220,7 @@ Owner requested [technology and early progression design](../../outlines/10_tech
 ### Section 10 owner design clarifications
 
 Owner confirmed cumulative cargo delivered plus cash investment for player research, no passive income from funded industry, existing cart-capable bridges retained, and completing any two of three current-age branches opens the next age. City research governance and new-city inheritance remain to be clarified, along with thresholds and optional/core mapping. Planning-only update; all 10.01–10.09 remain QUEUED; no NEXT or gameplay implementation/merge authorised.
+
+### Section 10 national research clarification
+
+Owner confirmed that all towns are in one nation and share all technologies, including new settlements. Retain the existing global civilisation research pool as national research; no per-city tech migration or local research state. Local city construction and budgets remain independent. Other nations and competing AI transport companies are future possibilities only. Earlier city research/inheritance open question is superseded. Planning-only; all nine prompts remain QUEUED, no gameplay/merge authorised.
