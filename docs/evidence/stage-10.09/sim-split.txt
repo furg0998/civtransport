@@ -1,0 +1,62 @@
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> @civtransport/sim@0.1.0 test
+> vitest run --exclude tests/regionalGeography.test.ts --testTimeout=20000
+
+
+ RUN  v3.2.7 /workspace/scratch/bd2d97986b56/civtransport/packages/sim
+
+ ✓ tests/technology.test.ts (7 tests) 759ms
+ ✓ tests/civilisation.test.ts (14 tests) 862ms
+   ✓ 05 established civilisation rules > independent development is deterministic, and does not debit or require the player  343ms
+ ✓ tests/expeditions.test.ts (9 tests) 1056ms
+   ✓ 08d protects all three bridge-free starter trails across 20 hydrology seeds, preserving freshwater, lakes and branches  459ms
+ ✓ tests/cityLimit.test.ts (2 tests) 1609ms
+   ✓ map-size settlement limits > has the requested caps, 50 distinct names and still starts with one capital  1077ms
+   ✓ map-size settlement limits > counts pending reservations and permits progress beyond the old five-city cap  529ms
+ ✓ tests/cargoCatalog.test.ts (10 tests) 472ms
+ ✓ tests/discovery.test.ts (8 tests) 462ms
+ ✓ tests/materialProducers.test.ts (3 tests) 810ms
+   ✓ autonomous material producers in regional games > builds lumber_camp on forest, pays with city wealth, survives save/load and produces wood  460ms
+ ✓ tests/scenarios.test.ts (8 tests) 2468ms
+   ✓ Branch 2: Simulation Variables, Economy & Tech Tree Scenarios > Scenario A: Civilisation develops independently without any player input  471ms
+   ✓ Branch 2: Simulation Variables, Economy & Tech Tree Scenarios > Scenario B: Player delivering Food, Wood & Stone accelerates city growth, triggers new settlements, and turns a healthy profit  1388ms
+   ✓ Branch 2: Simulation Variables, Economy & Tech Tree Scenarios > Scenario C: neutral-weight legacy comparison (Runner, Donkey, Horse, Horse & Cart) pays back profitably  426ms
+ ✓ tests/cloneVehicle.test.ts (7 tests) 212ms
+ ✓ tests/waterways.test.ts (22 tests) 3126ms
+   ✓ 07a hydrography > preserves placements and validates 20 seeded inland/coastal graphs  1569ms
+   ✓ 07g loading and economics > preserves new-map freshwater city eligibility over 120 months  376ms
+   ✓ founds actual eligible settlements when growth preconditions are met  865ms
+ ✓ tests/independentOrders.test.ts (22 tests) 393ms
+ ✓ tests/terrainAccess.test.ts (5 tests) 649ms
+   ✓ terrain access is a simulation rule, not an artwork hint > retains possible routes to starter industries across sampled seeds and all fixed resources on seed 42  433ms
+ ✓ tests/fleetManagement.test.ts (8 tests) 359ms
+stdout | tests/ancientProgression.test.ts > reaches Ancient in a fresh regional game using real food deliveries and cash, not debug unlocks
+fresh-seed-42 {"month":7,"cargo":40,"cash":9,"company":["timber_bridges","surveying","warehousing"],"nation":[]}
+
+ ✓ tests/ancientProgression.test.ts (4 tests) 646ms
+   ✓ reaches Ancient in a fresh regional game using real food deliveries and cash, not debug unlocks  368ms
+ ✓ tests/operatingCosts.test.ts (3 tests) 187ms
+ ✓ tests/conflict.test.ts (13 tests) 4144ms
+   ✓ 09a optional camps > leaves peaceful worlds and legacy saves unchanged  2867ms
+   ✓ 09d autonomous infantry > musters once after report; three trained defenders defeat a two-unit wave with a possible casualty  314ms
+   ✓ 09 owner playtest follow-up > alerts on camp exploration before any scout leaves, sends a funded defender, clears the camp and returns  330ms
+ ✓ tests/industry.test.ts (3 tests) 139ms
+ ✓ tests/endurance.test.ts (6 tests) 191ms
+ ✓ tests/cargoLots.test.ts (4 tests) 170ms
+ ✓ tests/enterprise.test.ts (4 tests) 318ms
+ ✓ tests/roadRoute.test.ts (8 tests) 198ms
+ ✓ tests/payments.test.ts (4 tests) 104ms
+ ✓ tests/evidenceFixture.test.ts (1 test) 59ms
+ ✓ tests/profitability.test.ts (6 tests) 36ms
+ ✓ tests/capacity.test.ts (4 tests) 36ms
+ ✓ tests/saveGame.test.ts (4 tests) 7435ms
+   ✓ versioned simulation saves > resumes moving vehicles, parties, cooldowns, clocks, reservations and identifiers exactly  1685ms
+   ✓ bounded new-game world sizes > generates all selected sizes deterministically with viable observed starter industries  4068ms
+   ✓ bounded new-game world sizes > serializes and restores a huge world without changing map or generation seed  1613ms
+
+ Test Files  26 passed (26)
+      Tests  189 passed (189)
+   Start at  17:17:25
+   Duration  8.98s (transform 1.89s, setup 0ms, collect 11.31s, tests 26.90s, environment 8ms, prepare 4.54s)
+

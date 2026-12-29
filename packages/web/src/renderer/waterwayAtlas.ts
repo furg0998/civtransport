@@ -3,14 +3,15 @@ import manifest from '../../../../artwork/07/waterway_manifest.json';
 import type { Point2D } from './geometry.js';
 
 type Rect=[number,number,number,number];
-type Catalog={cell:[number,number];anchor:[number,number];wharves:Rect[];barges:{empty:Rect[];loaded:Rect[];wake:Rect[][];bounds:Rect};cargo:Record<ResourceKind,Rect>};
+type Catalog={cell:[number,number];anchor:[number,number];wharves:Rect[];ports:Rect[];sailboats:{empty:Rect[];loaded:Rect[]};barges:{empty:Rect[];loaded:Rect[];wake:Rect[][];bounds:Rect};cargo:Record<ResourceKind,Rect>};
 // Deliberately exhaustive: a new cargo must have an authored atlas entry.
 const cargoFrames: Record<ResourceKind, number[]> = manifest.cargo;
 const data=manifest as unknown as Catalog;
 const url=new URL('../../../../artwork/07/waterways.png',import.meta.url).href;
 const mod=(x:number,n:number)=>((Math.trunc(x)%n)+n)%n;
 export const bargePixelBounds={halfW:Math.max(-data.barges.bounds[0],data.barges.bounds[2]),top:-data.barges.bounds[1],bottom:data.barges.bounds[3]};
-export const wharfFrame=(dir:number):Rect=>data.wharves[mod(dir,6)];
+export const wharfFrame=(dir:number,sea=false):Rect=>(sea?data.ports:data.wharves)[mod(dir,6)];
+export const sailboatFrame=(dir:number,loaded:boolean):Rect=>data.sailboats[loaded?'loaded':'empty'][mod(dir,6)];
 export const bargeFrame=(dir:number,loaded:boolean):Rect=>data.barges[loaded?'loaded':'empty'][mod(dir,6)];
 export const wakeFrame=(dir:number,phase:number):Rect=>data.barges.wake[mod(dir,6)][mod(phase,4)];
 export const wharfCargoFrame=(kind:ResourceKind):Rect=>cargoFrames[kind] as Rect;

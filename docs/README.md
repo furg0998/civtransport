@@ -13,6 +13,8 @@ Logical documentation for each exploration branch of the initial tech demo, desi
 
 ## Contributor guides
 
+- [Adding technology](adding-technology.md)
+
 - [Adding a cargo type (simulation, UI, sprites and acceptance checklist)](adding-cargo.md)
 - [Adding military units (simulation, original runner art, saves and tests)](adding-military-units.md)
 - [Repository-wide agent instructions](../AGENTS.md)

@@ -1,0 +1,19 @@
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> @civtransport/sim@0.1.0 test
+> vitest run tests/regionalGeography.test.ts -t regional-v2
+
+
+ RUN  v3.2.7 /workspace/scratch/bd2d97986b56/civtransport/packages/sim
+
+ ✓ tests/regionalGeography.test.ts (13 tests | 7 skipped) 27841ms
+   ✓ regional-v2 continental sea geography > generates 2 distinct continents with sea passages on Small  655ms
+   ✓ regional-v2 continental sea geography > generates 3 distinct continents with sea passages on Medium  1682ms
+   ✓ regional-v2 continental sea geography > generates 4 distinct continents with sea passages on Large  7952ms
+   ✓ regional-v2 continental sea geography > generates 5 distinct continents with sea passages on Huge  17215ms
+
+ Test Files  1 passed (1)
+      Tests  6 passed | 7 skipped (13)
+   Start at  17:18:24
+   Duration  29.62s (transform 765ms, setup 0ms, collect 1.11s, tests 27.84s, environment 0ms, prepare 143ms)
+

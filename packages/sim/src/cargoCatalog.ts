@@ -31,6 +31,11 @@ const catalog = {
     basePayPerUnit: 6.0, distancePayPerUnitPerHex: 0.8,
     timeProfile: { grace: 6, halfLife: 12, floor: .05 },
   },
+  planks: { label:'Planks', icon:'🪚', color:'#c79f64', weight:2, basePayPerUnit:3.4, distancePayPerUnitPerHex:.62, timeProfile:{grace:50,halfLife:180,floor:.8} },
+  stone_blocks: { label:'Stone Blocks', icon:'🧱', color:'#a3a8a1', weight:4, basePayPerUnit:4.3, distancePayPerUnitPerHex:.7, timeProfile:{grace:60,halfLife:260,floor:.88} },
+  copper_ore: { label:'Copper Ore', icon:'🔶', color:'#ae673b', weight:4, basePayPerUnit:3.1, distancePayPerUnitPerHex:.6, timeProfile:{grace:60,halfLife:240,floor:.85} },
+  tools: { label:'Tools', icon:'⚒️', color:'#9cacaf', weight:3, basePayPerUnit:5.4, distancePayPerUnitPerHex:.85, timeProfile:{grace:40,halfLife:180,floor:.75} },
+  luxury: { label:'Luxury Goods', icon:'💎', color:'#b35fa6', weight:1, basePayPerUnit:7.0, distancePayPerUnitPerHex:1.15, timeProfile:{grace:45,halfLife:160,floor:.7} },
 } satisfies Record<string, CargoProperties>;
 
 /** These IDs are persisted in saves. Do not rename or remove without migration. */

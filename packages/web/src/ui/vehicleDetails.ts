@@ -1,3 +1,4 @@
+import {isWaterVehicle} from '@civtransport/sim';
 import { CARGO_KINDS, mixedHold, cargoTransitStatus, operatingTotals, vehicleSaleQuote, VEHICLE_DEFS, type GameSimulation, type HexCoord, type Vehicle, type VehicleState } from '@civtransport/sim';
 
 import {cargoWeightLabel} from './cargoLabels.js';
@@ -23,14 +24,14 @@ export function describeOrderLocation(sim: GameSimulation, coord: HexCoord): str
 /** Read-only contextual fields from the selected vehicle, never the global
  * draft. The signature includes repeat, blockage and actual cargo origin. */
 export function vehicleDetails(sim: GameSimulation, v: Vehicle) {
-  const hold=v.kind==='barge'?mixedHold(v.cargoLots):null;
+  const hold=isWaterVehicle(v.kind)?mixedHold(v.cargoLots,v.kind):null;
   const next=v.bargeOrder?.stops[v.bargeStopIndex??0];
   const cargoKind = v.cargoKind ?? v.order?.cargo;
   const cap = cargoKind ? sim.getCargoCapacity(v.kind,cargoKind) : null;
   const t=cargoTransitStatus(v.cargoLots);
   return {
     sale:vehicleSaleQuote(v),paused:v.paused,
-    clone: {cost:VEHICLE_DEFS[v.kind].cost,disabledReason:!(v.kind==='barge'?v.bargeOrder?.stops.length:v.order)
+    clone: {cost:VEHICLE_DEFS[v.kind].cost,disabledReason:!(isWaterVehicle(v.kind)?v.bargeOrder?.stops.length:v.order)
       ?'Assign a route first':sim.state.playerMoney<VEHICLE_DEFS[v.kind].cost?'Not enough money':null},
     transit:v.cargoAmount>0?(t.oldestSeconds===null?'Age unknown':`${Math.floor(t.oldestSeconds)}s / ${Math.round(t.retention!*100)}%`):null,
     id: v.id, name: v.name, state: v.paused?'Paused':stateLabels[v.state], blockedReason: v.blockedReason,

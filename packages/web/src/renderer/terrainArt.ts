@@ -1504,6 +1504,7 @@ function drawFeatureAndBuildingArt(
       break;
     }
 
+    case 'sawmill': case 'stone_cutter': case 'copper_mine': case 'metalworks': case 'fishery': case 'luxury_gatherer':
     case 'workshop': {
       drawHouse(ctx, x, y + 3, 1.08, '#5a6d7e');
       // Chimney

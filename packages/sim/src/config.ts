@@ -1,9 +1,8 @@
+export { CIV_TECHS, PLAYER_TECHS, getTechDef } from './technology.js';
 import type {
   BuildableRoadSurface,
-  CivTechId,
   PlayerTechId,
   RoadSurface,
-  TechDefinition,
   TerrainType,
   VehicleKind,
 } from './types.js';
@@ -394,6 +393,8 @@ export const VEHICLE_DEFS: Record<VehicleKind, VehicleDef> = {
     terrainSpeedMod: { plains: 1.05, hills: 0.75, forest: 0.85 },
     summary: 'Heavy bulk hauler. Needs cobblestone to cross mountains or marsh.',
   },
+  handcart: {kind:'handcart',label:'Handcart',cost:65,speedHexPerSec:.85,capacity:11,upkeepPerMonth:.65,loadTimeSeconds:1.15,needsWideRoadOnRough:true,requiresCobblestone:false,terrainSpeedMod:{hills:.75,forest:.85},summary:'Affordable short-distance human-powered freight on wider roads.'},
+  sailboat:{kind:'sailboat',label:'Coastal Sailboat',cost:750,speedHexPerSec:1.85,capacity:75,upkeepPerMonth:8,loadTimeSeconds:2.8,needsWideRoadOnRough:false,requiresCobblestone:false,terrainSpeedMod:{},summary:'Mixed cargo between coastal ports.'},
   barge: {kind:'barge',label:'River Barge',cost:500,speedHexPerSec:1.4,capacity:60,upkeepPerMonth:5,loadTimeSeconds:2.4,needsWideRoadOnRough:false,requiresCobblestone:false,terrainSpeedMod:{},summary:'Mixed bulk freight on rivers and lakes.'},
   ox_cart: {
     kind: 'ox_cart',
@@ -412,92 +413,6 @@ export const VEHICLE_DEFS: Record<VehicleKind, VehicleDef> = {
 
 export { CARGO_DEFS, CARGO_KINDS, BULK_CARGO_KINDS, CARGO_ICONS, CARGO_WEIGHTS, CARGO_TIME_PROFILES,
   cargoRecord, emptyCargoStock, producedCargoKinds, restoreCargoStock, type CargoDef } from './cargoCatalog.js';
-
-export const CIV_TECHS: TechDefinition[] = [
-  {
-    id: 'granaries',
-    track: 'civ',
-    name: 'Granaries',
-    description: '+6 months food resilience cap & +15% local farm yield.',
-    cost: 55,
-    prerequisites: [],
-  },
-  {
-    id: 'forestry',
-    track: 'civ',
-    name: 'Managed Forestry',
-    description: '+35% wood output from lumber camps.',
-    cost: 70,
-    prerequisites: [],
-  },
-  {
-    id: 'masonry',
-    track: 'civ',
-    name: 'Stone Masonry',
-    description: '+35% stone output from quarries & +25% city build speed.',
-    cost: 95,
-    prerequisites: ['forestry'],
-  },
-  {
-    id: 'urban_planning',
-    track: 'civ',
-    name: 'Urban Planning',
-    description: '+3 housing per house & +40% faster new settlement founding.',
-    cost: 120,
-    prerequisites: ['granaries', 'masonry'],
-  },
-  {
-    id: 'metallurgy',
-    track: 'civ',
-    name: 'Early Metallurgy',
-    description: '+25% city wealth generation & unlocks future industrial era.',
-    cost: 160,
-    prerequisites: ['masonry'],
-  },
-];
-
-export const PLAYER_TECHS: TechDefinition[] = [
-  {
-    id: 'pack_saddles',
-    track: 'player',
-    name: 'Pack Saddles',
-    description: '+30% cargo capacity for Donkeys & Pack Horses.',
-    cost: 120,
-    prerequisites: [],
-  },
-  {
-    id: 'timber_bridges',
-    track: 'player',
-    name: 'Timber Bridges',
-    description: '-40% river bridge cost & +20% speed over bridges.',
-    cost: 140,
-    prerequisites: [],
-  },
-  {
-    id: 'cobblestone_roads',
-    track: 'player',
-    name: 'Cobblestone Roads',
-    description: 'Upgrade dirt roads to cobblestone (+40% speed, carts cross mountains/marsh).',
-    cost: 180,
-    prerequisites: ['pack_saddles'],
-  },
-  {
-    id: 'reinforced_axles',
-    track: 'player',
-    name: 'Reinforced Cart Axles',
-    description: '+35% Horse & Cart capacity & -25% cart upkeep.',
-    cost: 240,
-    prerequisites: ['cobblestone_roads'],
-  },
-  {
-    id: 'waystation_network',
-    track: 'player',
-    name: 'Waystation Network',
-    description: 'Stations grant +20% delivery payout & 40% faster loading.',
-    cost: 260,
-    prerequisites: ['timber_bridges'],
-  },
-];
 
 export const CITY_NAMES = [
   'Alderbrook',
@@ -530,9 +445,6 @@ export const CITY_COLORS = [
   '#7cf7b2',
 ];
 
-export function getTechDef(id: CivTechId | PlayerTechId): TechDefinition | undefined {
-  return [...CIV_TECHS, ...PLAYER_TECHS].find((t) => t.id === id);
-}
 
 /** Experimental biological endurance and independent destination-terrain effort. */
 export const ENDURANCE_PROFILES: Record<VehicleKind,{peak:number;sustainable:number;endurance:number;recoverySeconds:number}> = {
@@ -540,6 +452,8 @@ export const ENDURANCE_PROFILES: Record<VehicleKind,{peak:number;sustainable:num
   donkey:{peak:1,sustainable:1,endurance:0,recoverySeconds:0},
   horse:{peak:1.3,sustainable:.9,endurance:15,recoverySeconds:12},
   horse_cart:{peak:1.15,sustainable:.85,endurance:20,recoverySeconds:15},
+  handcart:{peak:1.2,sustainable:.75,endurance:7,recoverySeconds:8},
+  sailboat:{peak:1,sustainable:1,endurance:0,recoverySeconds:0},
   barge:{peak:1,sustainable:1,endurance:0,recoverySeconds:0},
   ox_cart:{peak:1,sustainable:1,endurance:0,recoverySeconds:0},
 };
@@ -550,10 +464,10 @@ export const TERRAIN_FATIGUE: Record<TerrainType,number> = {
 /** Abstract cargo weight units; independent of stamina and station storage. */
 // Minimum loaded fatigue relative to a full weight budget (experimental).
 export const MIN_LOADED_FATIGUE_MULTIPLIER = .25;
-export const VEHICLE_WEIGHT_LIMITS: Record<VehicleKind,number> = {runner:8,donkey:20,horse:12,horse_cart:84,ox_cart:180,barge:200};
+export const VEHICLE_WEIGHT_LIMITS: Record<VehicleKind,number> = {runner:8,donkey:20,horse:12,horse_cart:84,ox_cart:180,barge:200,handcart:30,sailboat:225};
 
 /** Optional additional expenses; default zero preserves monthly upkeep balance. */
 export const EXTRA_OPERATING_COSTS: Record<VehicleKind,{perHex:number;perSecond:number}> = {
   runner:{perHex:0,perSecond:0},donkey:{perHex:0,perSecond:0},horse:{perHex:0,perSecond:0},
-  horse_cart:{perHex:0,perSecond:0},ox_cart:{perHex:0,perSecond:0},barge:{perHex:0,perSecond:0},
+  horse_cart:{perHex:0,perSecond:0},ox_cart:{perHex:0,perSecond:0},barge:{perHex:0,perSecond:0},sailboat:{perHex:0,perSecond:0},handcart:{perHex:0,perSecond:0},
 };

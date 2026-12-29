@@ -1,8 +1,8 @@
-import { type Vehicle, type VehicleKind } from '@civtransport/sim';
+import { isWaterVehicle, type Vehicle, type VehicleKind } from '@civtransport/sim';
 import catalog from '../../../../artwork/00b/transport_manifest.json';
 import type { Point2D } from './geometry.js';
 import type { VehicleHitBounds } from './sprites.js';
-import { bargeFrame, bargePixelBounds, wakeFrame, getWaterwayAtlas } from './waterwayAtlas.js';
+import { bargeFrame, sailboatFrame, bargePixelBounds, wakeFrame, getWaterwayAtlas } from './waterwayAtlas.js';
 
 type Rect = [number,number,number,number];
 interface DirectionFrames { empty: Rect[]; loaded: Rect[] }
@@ -19,7 +19,7 @@ export const TRANSPORT_WORLD_SCALE=1.5;
 export type TransportAssetState='loading'|'ready'|'legacy'|'error';
 
 export function transportFrameRect(kind:VehicleKind,direction:number,loaded:boolean,phase:number):Rect {
-  if(kind==='barge')return bargeFrame(direction,loaded);
+  if(isWaterVehicle(kind))return kind==='sailboat'?sailboatFrame(direction,loaded):bargeFrame(direction,loaded);
   const directionFrames=data.kinds[kind].directions[mod(Math.trunc(direction),6)];
   return (loaded?directionFrames.loaded:directionFrames.empty)[mod(Math.trunc(phase),data.phaseCount)];
 }
@@ -30,16 +30,17 @@ export function transportFrameRect(kind:VehicleKind,direction:number,loaded:bool
 export function transportMovementPhase(v:Pick<Vehicle,'kind'|'state'|'nextPos'|'routeIndex'|'edgeProgress'>):number {
   if(!v.nextPos||(v.state!=='to_origin'&&v.state!=='to_destination'))return 0;
   const progress=Math.max(0,Math.min(1,v.edgeProgress));
-  return mod(Math.floor((v.routeIndex+progress)*(v.kind==='barge'?1:data.kinds[v.kind].cyclesPerHex)*data.phaseCount),data.phaseCount);
+  return mod(Math.floor((v.routeIndex+progress)*(isWaterVehicle(v.kind)?1:data.kinds[v.kind].cyclesPerHex)*data.phaseCount),data.phaseCount);
 }
 export function transportPreviewPhase(kind:VehicleKind,timeSec:number,moving:boolean):number {
   if(!moving)return 0;
-  const rates:Record<VehicleKind,number>={runner:7,donkey:8,horse:10,horse_cart:8,ox_cart:6,barge:4};
+  const rates:Record<VehicleKind,number>={runner:7,donkey:8,horse:10,horse_cart:8,ox_cart:6,barge:4,handcart:6,sailboat:4};
   return mod(Math.floor(timeSec*rates[kind]),data.phaseCount);
 }
 
 /** Conservative union over frame/direction/load silhouettes, in scaled world pixels. */
 export function transportHitBounds(kind:VehicleKind):VehicleHitBounds {
+  if(kind==='sailboat')return {...bargePixelBounds,top:32};
   if(kind==='barge')return bargePixelBounds;
   const [left,top,right,bottom]=data.kinds[kind].bounds;
   return {halfW:Math.max(-left,right)*TRANSPORT_WORLD_SCALE,top:Math.max(0,-top)*TRANSPORT_WORLD_SCALE,bottom:Math.max(0,bottom)*TRANSPORT_WORLD_SCALE};
@@ -70,12 +71,12 @@ export class TransportAtlas {
   public get ready():boolean{return this.state==='ready'&&this.image!==null;}
   public draw(ctx:CanvasRenderingContext2D,opts:PixelTransportOptions):boolean {
     const {kind,position:p,direction,loaded,phase,selected=false,scale=1}=opts;
-    if(kind==='barge'){
+    if(isWaterVehicle(kind)){
       const atlas=getWaterwayAtlas();
       if(atlas.ready){
         if(selected){ctx.save();ctx.strokeStyle='#ffdf6b';ctx.lineWidth=1;ctx.beginPath();ctx.ellipse(p.x,p.y,18*scale,12*scale,0,0,Math.PI*2);ctx.stroke();ctx.restore();}
         if(opts.moving)atlas.draw(ctx,wakeFrame(direction,phase),p,scale);
-        return atlas.draw(ctx,bargeFrame(direction,loaded),p,scale);
+        return atlas.draw(ctx,kind==='sailboat'?sailboatFrame(direction,loaded):bargeFrame(direction,loaded),p,scale);
       }
       ctx.save();ctx.translate(Math.round(p.x),Math.round(p.y));ctx.scale(scale,scale);ctx.rotate(-direction*Math.PI/3);
       if(selected){ctx.strokeStyle='#ffdf6b';ctx.beginPath();ctx.ellipse(0,0,18,9,0,0,Math.PI*2);ctx.stroke();}
@@ -85,6 +86,7 @@ export class TransportAtlas {
       ctx.fillStyle='#d2a46a';ctx.fillRect(-10,-2,19,4);
       if(loaded){ctx.fillStyle='#685032';ctx.fillRect(-8,-4,6,6);ctx.fillRect(1,-4,6,6);ctx.fillStyle='#bc9566';ctx.fillRect(-7,-3,4,2);ctx.fillRect(2,-3,4,2);}
       ctx.fillStyle='#48382b';ctx.fillRect(8,-7,1,7);ctx.fillStyle='#efcf8a';ctx.fillRect(9,-7,4,3);
+      if(kind==='sailboat'){ctx.fillStyle='#e9dcb6';ctx.beginPath();ctx.moveTo(2,-24);ctx.lineTo(15,-7);ctx.lineTo(2,-7);ctx.fill();ctx.fillStyle='#513b29';ctx.fillRect(0,-25,2,24);}
       ctx.restore();return true;
     }
     if(!this.ready)return false;

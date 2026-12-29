@@ -1,4 +1,5 @@
-import {CARGO_DEFS,CARGO_KINDS,cargoRecord,producedCargoKinds,hexDistance,hexEquals,hexKey,type City,type GameSimulation,type HexCoord,type ResourceKind} from '@civtransport/sim';
+import {isWaterVehicle} from '@civtransport/sim';
+import {CARGO_DEFS,CARGO_KINDS,industryDefinition,processorInputCapacity,cargoRecord,producedCargoKinds,hexDistance,hexEquals,hexKey,type City,type GameSimulation,type HexCoord,type ResourceKind} from '@civtransport/sim';
 
 export interface RecommendedTask {
   id:string; cargo:ResourceKind; city:Pick<City,'id'|'name'|'center'>; origin:HexCoord|null; stock:number;
@@ -31,7 +32,7 @@ export function recommendedTasks(sim:GameSimulation,limit=16):RecommendedTask[] 
   const mailOrigins=new Set<string>();
   for(const v of sim.knownVehicles){
     const o=v.order;
-    if(!o||v.kind==='barge'||v.paused||v.state==='blocked'||v.state==='idle'||
+    if(!o||isWaterVehicle(v.kind)||v.paused||v.state==='blocked'||v.state==='idle'||
       !sim.isDiscovered(o.origin)||!sim.isDiscovered(o.destination))continue;
     const city=sim.getKnownCityAt(o.destination);
     if(!city)continue;
@@ -74,6 +75,21 @@ export function recommendedTasks(sim:GameSimulation,limit=16):RecommendedTask[] 
       if(remaining>0)need(city,cargo,remaining,`${p.kind.replaceAll('_',' ')} project needs ${remaining} ${CARGO_DEFS[cargo].label.toLowerCase()}`,'Growth',50+Math.min(15,remaining));
     }
   }
+  // Processor inputs are independent terminal destinations, not city quotas.
+  for(const t of sim.state.tiles.values()){
+    if(!sim.isDiscovered(t)||t.buildingIntegrity===0)continue;
+    const recipe=industryDefinition(t.building);
+    if(!recipe)continue;
+    const city=sim.knownCities.find(c=>c.id===t.cityId);if(!city)continue;
+    for(const cargo of CARGO_KINDS){
+      const amount=processorInputCapacity(t,cargo);if(!amount)continue;
+      let source:Source|undefined,distance=Infinity;
+      for(const candidate of sources[cargo]){if(hexEquals(candidate.pos,t))continue;const d=hexDistance(candidate.pos,t);if(d<distance){source=candidate;distance=d;}}
+      tasks.push({id:hexKey(t)+':input:'+cargo,cargo,city:{id:city.id,name:t.building.replaceAll('_',' '),center:{q:t.q,r:t.r}},
+        origin:source?.pos??null,stock:source?.stock??0,amount,reason:'Processor needs '+CARGO_DEFS[cargo].label,priority:'Opportunity',activeServices:0,distance:source?distance:null,score:45});
+    }
+  }
+  for(const city of cities){const demand=sim.knownCityCargoDemand(city.id,'luxury');if(demand>0)need(city,'luxury',demand,'Market luxury demand','Opportunity',30);}
   // One new mail opportunity per producing city, to its nearest other city.
   // Do not advertise a duplicate if a working order is already serving it.
   for(const s of sources.mail){

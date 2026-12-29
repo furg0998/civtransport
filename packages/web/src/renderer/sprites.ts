@@ -29,6 +29,8 @@ const VEHICLE_HIT_BOUNDS: Record<VehicleKind, VehicleHitBounds> = {
   horse: { halfW: 17, top: 25, bottom: 5 },
   horse_cart: { halfW: 26, top: 25, bottom: 5 },
   barge: bargePixelBounds,
+  sailboat:{...bargePixelBounds,top:32},
+  handcart:{halfW:18,top:21,bottom:5},
   ox_cart: { halfW: 28, top: 26, bottom: 5 },
 };
 
@@ -170,6 +172,10 @@ export function drawTransporterSprite(
   if (facingLeft) ctx.scale(-1, 1);
 
   switch (kind) {
+    case 'handcart':
+      ctx.fillStyle='#805936';ctx.fillRect(-13,-6,13,7);
+      ctx.fillStyle='#3f3932';ctx.fillRect(-10,0,5,5);
+      drawRunner(ctx,legSwing,idleBreath,isMoving,cargoKind);break;
     case 'runner':
       ctx.translate(0, -bob);
       drawRunner(ctx, legSwing, idleBreath, isMoving, cargoKind);

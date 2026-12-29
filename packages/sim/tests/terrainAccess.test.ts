@@ -40,7 +40,9 @@ describe('terrain access is a simulation rule, not an artwork hint',()=>{
     expect(sim.getTile(se)!.roadMask).toBe(before);
     expect(sim.previewRoute(west,east,'donkey')).not.toBeNull();
     expect(sim.previewRoute(west,east,'horse_cart')).toBeNull();
+    sim.state.metrics.totalUnitsDelivered.wood=100; // prior terminal deliveries for research fixture
     expect(sim.researchPlayerTech('pack_saddles').ok).toBe(true);
+    sim.state.playerTechsUnlocked.push('timber_bridges','surveying','warehousing');
     expect(sim.researchPlayerTech('cobblestone_roads').ok).toBe(true);
     expect(sim.upgradeRoadToCobble(mountain).ok).toBe(true);
     expect(mountain.roadMask).toBe(9);
