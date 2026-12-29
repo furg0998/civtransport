@@ -1,16 +1,16 @@
-# Save version contract (11.01)
+# Save version contract (Section 11)
 
-The existing game is a browser-only, single-slot IndexedDB game. The codec
-does not change the store, the save button, or the rules of the simulation.
+The game remains browser-only. Section 11 migrates the single-slot IndexedDB
+save into a named library without changing simulation rules. See [adding-save-data.md](adding-save-data.md).
 The four version axes must not be coupled:
 
 | Layer | Current/observed | Compatibility rule |
 | --- | --- | --- |
-| IndexedDB `civtransport-local-saves` | schema 1, `games/current` | Unchanged in 11.01. 11.02 introduces the new store layout separately; leave the original record intact. |
+| IndexedDB `civtransport-local-saves` | schema 2, named stores + retained `games/current` | Atomic, idempotent migration from schema 1; original record remains intact. |
 | Web save envelope | 1, `version,savedAt,simulation,view` | Both pre-10 and post-10 actual saves are accepted. Positive integer future versions report unsupported; missing, noninteger or malformed version is invalid. |
 | Simulation snapshot | 1, `version,options,state,runtime` | Actual old and new v1 layouts; existing simulation restore adds new cargo zero fields and deterministic latent deposits when absent. Retain historical technology IDs, active research, cash and clocks. No map generation, replay or repeated application of research effects. |
-| Portable file | Not yet introduced | 11.06 owns magic, a separate format version, streaming bounds and compression; 11.01 provides only a lossless JSON payload codec. |
-| Per-game revision | Not yet introduced | 11.02/11.05 own an independent storage revision and optimistic concurrency. |
+| Portable file | 1, `CivTransportSave` | Plain JSON or gzip; independent version and byte bounds. |
+| Per-game revision | Starts at 1 | Independent of schema, for optimistic concurrency and rolling backups. |
 
 `createSavedGame` captures a detached snapshot; `restoreSavedGame` is the
 validated web entry point. `savedGameMetadata` remains a cheap summary,
@@ -18,8 +18,7 @@ not proof a save can be restored. `GameSimulation.fromSnapshot` retains
 the original lower-level validation and migration. The new codec validates
 plain finite data, references, IDs, cargo, selected numeric fields, options
 and enum values, then delegates simulation migration exclusively to that
-existing path. Do not add migration defaults in two places. Validation is
-not a comprehensive adversarial import sandbox yet.
+existing path. Do not add migration defaults in two places. Portable imports also enforce size limits before parse and reject simulation HTML delimiters. Validation is deliberately not presented as a comprehensive adversarial sandbox.
 
 The payload codec preserves explicit undefined properties (including array
 entries) and negative zero using one reserved scalar tag, `{"$civtransport":"undefined"}`
@@ -28,8 +27,7 @@ cycles, sparse/extended arrays, accessors, non-plain objects, symbol and
 prototype-manipulation keys, nonfinite numbers and unknown/reserved tags
 rather than silently converting them. Coordinates and related objects are
 value data and do not require alias identity. Depth and node-count ceilings
-bound traversal; later import still requires byte/decompression bounds before
-parsing and comprehensive malicious-file validation. Decode then call
+bound traversal; portable input additionally enforces byte/decompression bounds before parsing. Decode then call
 `restoreSavedGame`; decoding alone is not validation.
 
 ## Historical fixtures
@@ -49,4 +47,4 @@ project, and a spawned rebel camp; a QA reveal enables the wharf pair.
 The huge-map round trip is generated in the tests, not stored as a binary.
 To regenerate, build the historical sim in a separate worktree, then invoke
 `node scripts/capture-save-fixture.mjs /path/to/dist/index.js legacy|section10 output.json.gz`.
-Gzip here is for small repository fixtures only, not the portable file spec.
+Gzip fixture encoding predates the portable file wrapper; fixtures are raw codec payloads, not portable save files.

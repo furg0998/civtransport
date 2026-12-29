@@ -1106,3 +1106,14 @@ body,
 .save-storage-health [data-storage-health]{color:var(--text-muted);font-size:12px;line-height:1.45;margin:0 0 6px}
 .saved-games .save-heading:last-child{margin:12px 0 0;flex-wrap:wrap;justify-content:flex-start}
 .save-heading [hidden]{display:none}
+/* Prevent a native input's intrinsic minimum or long game labels from
+   expanding the one-column layout beyond a narrow mobile screen. */
+.new-game-form,.start-columns>*{min-width:0}
+.seed-input-row input{width:0}
+@media(min-width:761px){.save-card-actions .start-button{flex-basis:29%}}
+@media(max-width:760px){
+  .start-columns{grid-template-columns:minmax(0,1fr)}
+  .save-storage-health .save-heading{flex-wrap:wrap;align-items:flex-start}
+  .start-panel:has(.start-columns){min-width:0}
+  .size-option span{padding:12px 10px;overflow-wrap:anywhere}
+}
