@@ -22,7 +22,7 @@ describe('technology registry and national ownership',()=>{
     expect(()=>validateTechRegistry([...TECH_REGISTRY,TECH_REGISTRY[0]])).toThrow(/duplicate/i);
     expect(()=>validateTechRegistry(mutated('pack_saddles',{prerequisites:['not_a_tech' as never]}))).toThrow(/missing/i);
     expect(()=>validateTechRegistry(mutated('pack_saddles',{prerequisites:['pack_saddles']}))).toThrow(/cycle/i);
-    expect(()=>validateTechRegistry(mutated('writing',{prerequisites:['surveying']}).map(t=>t.id==='surveying'?{...t,prerequisites:['writing']}:t))).toThrow(/cycle/i);
+    expect(()=>validateTechRegistry(mutated('masonry',{prerequisites:['pack_saddles']}).map(t=>t.id==='pack_saddles'?{...t,prerequisites:['masonry']}:t))).toThrow(/cycle/i);
     expect(()=>validateTechRegistry(mutated('pack_saddles',{prerequisites:['handcarts']}))).toThrow(/backwards/i);
     expect(()=>validateTechRegistry(mutated('pack_saddles',{branch:'industry'}))).toThrow(/branch/i);
     expect(()=>validateTechRegistry(mutated('pack_saddles',{effect:undefined}))).toThrow(/effect/i);
@@ -30,7 +30,7 @@ describe('technology registry and national ownership',()=>{
   });
   it('preserves legacy ten unlock IDs and persistent delivered cargo on reload, without duplicating effects',()=>{
     const s=new GameSimulation(42,15,{mode:'conflict'});
-    s.state.playerMoney=10000;
+    s.state.playerMoney=10000;s.state.metrics.totalUnitsDelivered.wood=100;
     for(const t of TECH_REGISTRY.filter(t=>t.track==='player'&&t.availability==='implemented')){
       expect(s.researchPlayerTech(t.id as never).ok).toBe(true);
     }
@@ -41,7 +41,7 @@ describe('technology registry and national ownership',()=>{
     const before=s.snapshot(),restored=GameSimulation.fromSnapshot(before);
     expect(restored.snapshot()).toEqual(before);
     expect(lifetimeCargoDelivered(restored.state)).toBe(200);
-    expect(restored.researchSummary('civ').unlocked).toHaveLength(5);
+    expect(restored.researchSummary('civ').unlocked).toHaveLength(6);
     expect(restored.researchSummary('player').unlocked).toHaveLength(5);
     expect(restored.state.cities[0].housingCapacity).toBe(s.state.cities[0].housingCapacity);
     expect(restored.researchPlayerTech('pack_saddles').ok).toBe(false);
@@ -69,7 +69,7 @@ describe('technology registry and national ownership',()=>{
     expect(child.housingCapacity).toBe(SIM_CONFIG.CITY_HALL_HOUSING+child.houseCount*SIM_CONFIG.URBAN_PLANNING_HOUSE_CAPACITY);
     expect(child.foodResilienceCap).toBe(SIM_CONFIG.DEFAULT_RESILIENCE_CAP+SIM_CONFIG.GRANARIES_RESILIENCE_BONUS);
     expect(wood.stockpile.wood).toBeCloseTo(Math.min(SIM_CONFIG.MAX_TILE_STOCKPILE,wood.productionRate.wood!*SIM_CONFIG.FORESTRY_WOOD_MULT));
-    expect(sim.researchSummary('civ').unlocked).toHaveLength(5);
+    expect(sim.researchSummary('civ').unlocked).toHaveLength(6);
   });
   it('keeps a partially funded national research target as one pool across saves',()=>{
     const s=new GameSimulation(42);expect(s.sponsorCivTech().ok).toBe(true);
@@ -78,5 +78,34 @@ describe('technology registry and national ownership',()=>{
     expect(restored.snapshot()).toEqual(before);
     expect(restored.sponsorCivTech().ok).toBe(true);
     expect(restored.hasCivTech('granaries')).toBe(true);
+  });
+});
+
+describe('10.03 cumulative research investment',()=>{
+  it('requires cash and cumulative accepted units and never spends life experience',()=>{
+    const s=new GameSimulation(42);const original=s.snapshot();
+    expect(s.researchPlayerTech('pack_saddles').ok).toBe(false);
+    expect(s.snapshot()).toEqual(original);
+    s.state.metrics.totalUnitsDelivered.food=12;
+    const cash=s.state.playerMoney;s.state.playerMoney=0;
+    const poor=s.snapshot();expect(s.researchPlayerTech('pack_saddles').ok).toBe(false);expect(s.snapshot()).toEqual(poor);
+    s.state.playerMoney=cash;
+    expect(s.researchPlayerTech('pack_saddles').ok).toBe(true);
+    expect(s.state.playerMoney).toBe(cash-120);
+    expect(lifetimeCargoDelivered(s.state)).toBe(12);
+    expect(s.state.metrics.totalResearchSpent).toBe(120);
+    s.state.metrics.totalUnitsDelivered.wood=8;
+    expect(s.researchPlayerTech('timber_bridges').ok).toBe(true);
+    expect(lifetimeCargoDelivered(s.state)).toBe(20);
+    expect(GameSimulation.fromSnapshot(s.snapshot()).researchSummary('player').lifetimeCargo).toBe(20);
+  });
+  it('advances through any two complete national branches, not an overall percentage',()=>{
+    for(const pair of [['granaries','forestry','masonry'],['granaries','forestry','writing'],['masonry','writing']] as const){
+      const s=new GameSimulation(42);s.state.civTechsUnlocked=[...pair];
+      expect(researchAge(s.state,'civ')).toBe(2);
+    }
+    const s=new GameSimulation(42);s.state.civTechsUnlocked=['granaries','masonry'];
+    expect(researchAge(s.state,'civ')).toBe(1);
+    expect(researchAge(s.state,'player')).toBe(1);
   });
 });

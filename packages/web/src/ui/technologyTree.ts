@@ -40,7 +40,7 @@ export function technologyTreeHtml(sim:GameSimulation,track:TechTrack,selected:T
     <div class="tech-detail-main">${frameIcon(t)}<div><strong>${t.name}</strong> <span class="tech-status">${selectedState}</span><p>${t.description}</p></div></div>
     <div class="tech-detail-facts">
       <span>${t.core?'Core technology':'Optional / starter'}</span>
-      ${t.availability==='implemented'?(track==='player'?'<span>Investment $'+t.cost+'</span><span>Lifetime cargo '+Math.floor(summary.lifetimeCargo)+' / '+t.minCargo+' (gate pending)</span>':'<span>Research '+t.cost+' points</span>'):''}
+      ${t.availability==='implemented'?(track==='player'?'<span>Investment $'+t.cost+'</span><span>Lifetime cargo '+Math.floor(summary.lifetimeCargo)+' / '+t.minCargo+'</span>':'<span>Research '+t.cost+' points</span>'):''}
     </div>
     ${t.prerequisites.length?`<div class="tech-prerequisites">Requires: ${t.prerequisites.map(p=>`<span class="${isTechUnlocked(sim.state,p)?'met':'unmet'}">${isTechUnlocked(sim.state,p)?'✓':'○'} ${getTechDef(p)?.name}${getTechDef(p)?.track!==track?' (nation)':''}</span>`).join(' ')}</div>`:''}
     ${t.availability==='implemented'&&track==='player'&&!isTechUnlocked(sim.state,t.id)?`<button class="hud-btn" data-ptech="${t.id}" ${quote?.ok?'':'disabled'}>Research · $${t.cost}</button>${quote?.ok?'':`<span class="tech-status"> ${quote?.reason}</span>`}`:''}
@@ -63,10 +63,10 @@ export function technologyTreeHtml(sim:GameSimulation,track:TechTrack,selected:T
     }).join('')).join('');
   return `<div class="tech-drawer tech-tree-modal">
     <header class="tile-menu-header"><div><div class="tile-menu-title">Technology Trees</div><div class="tile-menu-sub">${track==='civ'?'One shared nation · all towns inherit research':'Company investment · cumulative deliveries'}</div></div><button class="close-btn" data-tech-close aria-label="Close technology trees">✕</button></header>
-    <div class="tech-tabs"><button class="hud-btn ${track==='player'?'active':''}" data-tech-track="player" aria-pressed="${track==='player'}">Company</button><button class="hud-btn ${track==='civ'?'active':''}" data-tech-track="civ" aria-pressed="${track==='civ'}">Nation</button><span>Current age: ${TECH_AGES[summary.age-1]} · gates pending</span></div>
+    <div class="tech-tabs"><button class="hud-btn ${track==='player'?'active':''}" data-tech-track="player" aria-pressed="${track==='player'}">Company</button><button class="hud-btn ${track==='civ'?'active':''}" data-tech-track="civ" aria-pressed="${track==='civ'}">Nation</button><span>Current age: ${TECH_AGES[summary.age-1]} · two branches to advance</span></div>
     ${details}
     <div class="tech-tree-scroll" tabindex="0" aria-label="Scrollable technology tree"><div class="tech-tree-grid"><div class="tech-age-head">Branch / Age</div>${heads}${lanes}<svg class="tech-links" aria-hidden="true"></svg></div></div>
-    <small class="tech-legend">Select any node to inspect requirements. Planned features cannot be researched. Age and delivery gates are preview-only until research progression is activated.</small>
+    <small class="tech-legend">Select any node to inspect requirements. Planned features cannot be researched. Company research requires cumulative delivered freight and cash; national research is shared. Company age gate activates when the Early Settlement core is implemented.</small>
   </div>`;
 }
 

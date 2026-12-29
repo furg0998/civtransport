@@ -37,6 +37,7 @@ with sync_playwright() as p:
         context=b.new_context(viewport={'width':390 if mobile else 1440,'height':844 if mobile else 900},has_touch=mobile,is_mobile=mobile,device_scale_factor=1)
         page=context.new_page()
         errors=setup(page)
+        page.evaluate('__civ.sim.state.metrics.totalUnitsDelivered.food=12') # test fixture with prior terminal deliveries
         open_tree(page,mobile)
         tree=page.locator('.tech-tree-modal')
         mode='mobile' if mobile else 'desktop'

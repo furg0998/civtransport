@@ -214,6 +214,7 @@ describe('current fleet unit economics and access',()=>{
   });
   it('saddles and reinforced axles modify only the intended classes and actual loading uses upgraded capacity',()=>{
     const s=orderFixture();
+    s.state.metrics.totalUnitsDelivered.wood=100; // prior terminal deliveries for research fixture
     expect(s.researchPlayerTech('pack_saddles').ok).toBe(true);
     expect(s.researchPlayerTech('cobblestone_roads').ok).toBe(true);
     expect(s.researchPlayerTech('reinforced_axles').ok).toBe(true);

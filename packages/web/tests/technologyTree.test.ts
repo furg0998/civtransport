@@ -4,7 +4,7 @@ import {technologyTreeHtml,visibleTechnologies,techNodeState} from '../src/ui/te
 
 describe('technology tree view',()=>{
   it('shows three lanes, six ages, core progress, and an actionable existing technology',()=>{
-    const sim=new GameSimulation(42);
+    const sim=new GameSimulation(42);sim.state.metrics.totalUnitsDelivered.food=12;
     const html=technologyTreeHtml(sim,'player','pack_saddles');
     expect(html.match(/class="tech-lane-name"/g)).toHaveLength(3);
     expect(html.match(/class="tech-age-head"/g)).toHaveLength(7);

@@ -27,6 +27,7 @@ export function orderFixture(surface:'trail'|'dirt'|'cobble'='dirt',options:Simu
   s.getTile(FARM)!.stockpile.food=80;s.getTile(FARM)!.productionRate.food=12;
   s.getTile(WOOD)!.stockpile.wood=80;s.getTile(WOOD)!.productionRate.wood=11;
   if(surface==='cobble'){
+    s.state.metrics.totalUnitsDelivered.wood=100; // historical researched-route fixture
     if(!s.researchPlayerTech('pack_saddles').ok||!s.researchPlayerTech('cobblestone_roads').ok)throw Error('tech');
   }
   // Two independent feeder routes, plus the city-to-city connection and relay.

@@ -18,14 +18,13 @@ import {
   emptyCargoStock,
   restoreCargoStock,
   CITY_NAMES,
-  CIV_TECHS,
   isRoadSurfaceAllowedOnTerrain,
   ROAD_DEFS,
   SIM_CONFIG,
   TERRAIN_DEFS,
   VEHICLE_DEFS,
 } from './config.js';
-import { getTechDef, isTechUnlocked, unmetTechPrerequisites, lifetimeCargoDelivered, researchAge, ageProgress } from './technology.js';
+import { getTechDef, isTechUnlocked, unmetTechPrerequisites, lifetimeCargoDelivered, researchAge, ageProgress, techAgeEligible, eligibleNationalResearch } from './technology.js';
 import { isRoadMaskAllowed, isRoadMaskComplete, mountainConnectionReason } from './terrainAccess.js';
 import { canVehicleEnterTile, edgeTraversalCost, findRoadRoute } from './pathfinding.js';
 import type {
@@ -990,6 +989,8 @@ export class GameSimulation {
     if(this.hasPlayerTech(techId))return {ok:false,reason:'Already researched'};
     if(def.availability!=='implemented')return {ok:false,reason:'Planned technology'};
     if(unmetTechPrerequisites(this.state,def).length)return {ok:false,reason:'Prerequisites not met',cost:def.cost};
+    if(!techAgeEligible(this.state,def))return {ok:false,reason:'Complete two current-age branches first',cost:def.cost};
+    if(lifetimeCargoDelivered(this.state)<def.minCargo)return {ok:false,reason:`Deliver ${def.minCargo} lifetime cargo units first`,cost:def.cost};
     if(this.state.playerMoney<def.cost)return {ok:false,reason:`Need $${def.cost}`,cost:def.cost};
     return {ok:true,cost:def.cost};
   }
@@ -1794,10 +1795,14 @@ export class GameSimulation {
     }
 
     // 4. Independent Civ Tech research
+    if (!this.state.civActiveResearch && this.state.civTechsUnlocked.length>=5) {
+      const target=eligibleNationalResearch(this.state)[0];
+      this.state.civActiveResearch=target?target.id as CivTechId:null;
+    }
     if (this.state.civActiveResearch) {
       this.state.civResearchPoints +=
-        totalCivPop * SIM_CONFIG.RESEARCH_PER_POP +
-        totalWorkshops * SIM_CONFIG.RESEARCH_PER_WORKSHOP;
+        (totalCivPop * SIM_CONFIG.RESEARCH_PER_POP +
+        totalWorkshops * SIM_CONFIG.RESEARCH_PER_WORKSHOP)*(this.hasCivTech('writing')?1.15:1);
       this.checkCivTechCompletion();
     }
   }
@@ -2438,11 +2443,7 @@ export class GameSimulation {
       this.pushEvent('tech', `Civilisation discovered ${def.name}`);
 
       // Pick next eligible civ tech
-      const next = CIV_TECHS.find(
-        (t) =>
-          !this.state.civTechsUnlocked.includes(t.id as CivTechId) &&
-          unmetTechPrerequisites(this.state,t).length===0
-      );
+      const next = eligibleNationalResearch(this.state)[0];
       this.state.civActiveResearch = next ? (next.id as CivTechId) : null;
     }
   }

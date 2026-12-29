@@ -55,7 +55,7 @@ const CIV_LEGACY: TechDefinition[] = [
 
 const PLAYER_LEGACY: TechDefinition[] = [
   {
-    id: 'pack_saddles', age: 1, branch: 'transport', minCargo: 0, core: true, availability: 'implemented', effect: 'pack_saddles', icon: 'pack',
+    id: 'pack_saddles', age: 1, branch: 'transport', minCargo: 12, core: true, availability: 'implemented', effect: 'pack_saddles', icon: 'pack',
     track: 'player',
     name: 'Pack Saddles',
     description: '+30% cargo capacity for Donkeys & Pack Horses.',
@@ -63,7 +63,7 @@ const PLAYER_LEGACY: TechDefinition[] = [
     prerequisites: [],
   },
   {
-    id: 'timber_bridges', age: 1, branch: 'infrastructure', minCargo: 0, core: true, availability: 'implemented', effect: 'timber_bridges', icon: 'wood',
+    id: 'timber_bridges', age: 1, branch: 'infrastructure', minCargo: 20, core: true, availability: 'implemented', effect: 'timber_bridges', icon: 'wood',
     track: 'player',
     name: 'Timber Bridges',
     description: '-40% river bridge cost & +20% speed over bridges.',
@@ -71,7 +71,7 @@ const PLAYER_LEGACY: TechDefinition[] = [
     prerequisites: [],
   },
   {
-    id: 'cobblestone_roads', age: 2, branch: 'infrastructure', minCargo: 0, core: true, availability: 'implemented', effect: 'cobblestone_roads', icon: 'stone',
+    id: 'cobblestone_roads', age: 2, branch: 'infrastructure', minCargo: 60, core: true, availability: 'implemented', effect: 'cobblestone_roads', icon: 'stone',
     track: 'player',
     name: 'Cobblestone Roads',
     description: 'Upgrade dirt roads to cobblestone (+40% speed, carts cross mountains/marsh).',
@@ -79,7 +79,7 @@ const PLAYER_LEGACY: TechDefinition[] = [
     prerequisites: ['pack_saddles'],
   },
   {
-    id: 'reinforced_axles', age: 2, branch: 'transport', minCargo: 0, core: true, availability: 'implemented', effect: 'reinforced_axles', icon: 'cart',
+    id: 'reinforced_axles', age: 2, branch: 'transport', minCargo: 100, core: true, availability: 'implemented', effect: 'reinforced_axles', icon: 'cart',
     track: 'player',
     name: 'Reinforced Cart Axles',
     description: '+35% Horse & Cart capacity & -25% cart upkeep.',
@@ -87,7 +87,7 @@ const PLAYER_LEGACY: TechDefinition[] = [
     prerequisites: ['cobblestone_roads'],
   },
   {
-    id: 'waystation_network', age: 2, branch: 'enterprise', minCargo: 0, core: true, availability: 'implemented', effect: 'waystation_network', icon: 'wood',
+    id: 'waystation_network', age: 2, branch: 'enterprise', minCargo: 80, core: true, availability: 'implemented', effect: 'waystation_network', icon: 'wood',
     track: 'player',
     name: 'Waystation Network',
     description: 'Stations grant +20% delivery payout & 40% faster loading.',
@@ -123,7 +123,7 @@ const additions: TechDefinition[] = [
   { id: "settlement_organisation", track: "civ", age: 1, branch: "civilisation", name: "Settlement Organisation", description: "Existing town halls.", prerequisites: [], cost: 0, minCargo: 0, core: false, availability: "starter", icon: "house" },
   { id: "exploration", track: "civ", age: 1, branch: "civilisation", name: "Exploration", description: "Existing city adventurers.", prerequisites: [], cost: 0, minCargo: 0, core: false, availability: "starter", icon: "mail" },
   { id: "settlement_expansion", track: "civ", age: 1, branch: "civilisation", name: "Settlement Expansion", description: "Existing city settlers.", prerequisites: [], cost: 0, minCargo: 0, core: false, availability: "starter", icon: "house" },
-  { id: "writing", track: "civ", age: 1, branch: "civilisation", name: "Writing", description: "National research bonus.", prerequisites: ["settlement_organisation"], cost: 0, minCargo: 0, core: true, availability: "planned", icon: "mail" },
+  { id: "writing", track: "civ", age: 1, branch: "civilisation", name: "Writing", description: "+15% national research rate.", prerequisites: ["settlement_organisation"], cost: 80, minCargo: 0, core: true, availability: "implemented", effect: "writing", icon: "mail" },
   { id: "irrigation", track: "civ", age: 2, branch: "agriculture", name: "Irrigation", description: "Improved farm yield near freshwater.", prerequisites: ["cultivation", "granaries"], cost: 0, minCargo: 0, core: true, availability: "planned", icon: "food" },
   { id: "mineral_extraction", track: "civ", age: 2, branch: "agriculture", name: "Mineral Extraction", description: "Copper mines.", prerequisites: ["stone_extraction"], cost: 0, minCargo: 0, core: true, availability: "planned", icon: "stone" },
   { id: "luxury_gathering", track: "civ", age: 2, branch: "agriculture", name: "Luxury Gathering", description: "Regional luxury producers.", prerequisites: ["cultivation"], cost: 0, minCargo: 0, core: false, availability: "planned", icon: "food" },
@@ -186,7 +186,7 @@ export const PLAYER_TECHS = TECH_REGISTRY.filter(t => t.track === 'player' && t.
 const byId = new Map(TECH_REGISTRY.map(t=>[t.id,t] as const));
 export function getTechDef(id: TechId): TechDefinition | undefined { return byId.get(id); }
 
-const supportedEffects = new Set<string>([...CIV_LEGACY,...PLAYER_LEGACY].map(t=>t.id));
+const supportedEffects = new Set<string>([...CIV_LEGACY,...PLAYER_LEGACY].map(t=>t.id).concat('writing'));
 /** Reject malformed catalogues before they ever become game data. */
 export function validateTechRegistry(registry: readonly TechDefinition[]): void {
   const ids=new Map<TechId, TechDefinition>();
@@ -194,7 +194,7 @@ export function validateTechRegistry(registry: readonly TechDefinition[]): void 
     if(ids.has(t.id))throw Error('Duplicate technology: '+t.id);
     if(!TECH_BRANCHES[t.track]?.some(b=>b===t.branch)||!Number.isInteger(t.age)||t.age<1||t.age>6)throw Error('Invalid branch or age: '+t.id);
     if(!Number.isFinite(t.cost)||t.cost<0||!Number.isFinite(t.minCargo)||t.minCargo<0)throw Error('Invalid cost: '+t.id);
-    if(t.availability==='implemented'&&(!t.effect||!supportedEffects.has(t.effect)))throw Error('Unsupported effect: '+t.id);
+    if(t.availability==='implemented'&&(!t.effect||!supportedEffects.has(t.effect)||t.effect!==t.id))throw Error('Unsupported effect: '+t.id);
     ids.set(t.id,t);
   }
   const visiting=new Set<TechId>(), done=new Set<TechId>();
@@ -241,4 +241,14 @@ export function researchAge(state:ResearchState,track:TechTrack):TechAge {
   let age:TechAge=1;
   while(age<6&&ageProgress(state,track,age).complete>=2)age=(age+1) as TechAge;
   return age;
+}
+
+/** The company age gate becomes live when all I core features ship (.06).
+ * National I core is already real, so national research respects ages now. */
+export const COMPANY_AGE_GATE_LIVE=false;
+export function techAgeEligible(state:ResearchState,t:TechDefinition):boolean {
+  return (t.track==='player'&&!COMPANY_AGE_GATE_LIVE)||t.age<=researchAge(state,t.track);
+}
+export function eligibleNationalResearch(state:ResearchState):TechDefinition[] {
+  return CIV_TECHS.filter(t=>!isTechUnlocked(state,t.id)&&techAgeEligible(state,t)&&unmetTechPrerequisites(state,t).length===0);
 }
