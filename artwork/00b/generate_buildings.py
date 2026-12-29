@@ -217,6 +217,35 @@ def workshop(s,v):
     s.logs(15,7,2)
 
 
+def sawmill(s,v):
+    s.shadow(0,4,33,14);s.cottage(5,2,16,7,7,5,TIMBER,PLASTER,False)
+    s.logs(-10,3,4);s.box(11,5,7,3,3,TIMBER)
+    s.line([(-3,-2),(3,-5),(6,-3)],STONE[3],2)
+
+def stone_cutter(s,v):
+    s.shadow(0,4,33,14);s.cottage(6,2,15,7,7,4,BLUE,STONE,False)
+    for x,y in [(-12,5),(-6,7),(8,8)]:s.box(x,y,5,3,4,STONE)
+    s.line([(-8,-2),(-4,-9),(-2,-2)],TIMBER[0],2)
+
+def copper_mine(s,v):
+    s.shadow(0,4,33,14);s.stone(4,-8,16,12)
+    s.box(-3,5,10,5,8,TIMBER);s.rect(-7,-5,8,7,'#30292c')
+    s.box(9,7,7,4,3,STONE);s.rect(7,2,5,2,'#b96f3d')
+
+def metalworks(s,v):
+    s.shadow(0,4,33,14);s.cottage(5,3,17,8,8,5,RED,STONE,False)
+    s.box(10,-6,5,3,15,STONE);s.rect(-8,-2,7,5,"#d37640")
+    s.box(-10,6,8,3,3,TIMBER);s.rect(-12,3,4,2,"#a6c1c7")
+
+def fishery(s,v):
+    s.shadow(0,4,30,14);s.cottage(1,0,13,6,6,5,BLUE,TIMBER,False)
+    s.box(11,7,8,5,2,TIMBER);s.line([(7,1),(13,7),(16,1)],'#8aa9b9',2)
+    s.crate(-10,6)
+
+def luxury_gatherer(s,v):
+    s.shadow(0,4,31,14);s.cottage(2,0,14,6,6,5,RED,PLASTER,False)
+    s.crate(-9,5);s.crate(8,7);s.rect(-11,0,4,2,"#b35fa6");s.rect(8,2,4,2,"#e0a15e")
+
 # Footprint is the ground site, not the taller projected silhouette. Used
 # only by the visual placement scorer; the simulation still owns occupancy.
 BUILDINGS = {
@@ -227,6 +256,12 @@ BUILDINGS = {
     'quarry': (quarry,(19,10)),
     'station': (station,(17,8)),
     'workshop': (workshop,(17,8)),
+    'sawmill': (sawmill,(17,8)),
+    'stone_cutter': (stone_cutter,(17,8)),
+    'copper_mine': (copper_mine,(17,8)),
+    'metalworks': (metalworks,(17,8)),
+    'fishery': (fishery,(16,8)),
+    'luxury_gatherer': (luxury_gatherer,(16,8)),
 }
 
 def generate():

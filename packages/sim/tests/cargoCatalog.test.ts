@@ -40,6 +40,10 @@ describe('cargo registration contract',()=>{
     until(sim,()=>feeder.tripsCompleted===1||feeder.state==='idle');
     expect(sim.getTile(RELAY)!.stockpile[cargo]).toBeGreaterThan(0);
     expect(sim.state.metrics.totalRevenue).toBe(0);
+    if(['planks','stone_blocks','tools','copper_ore','luxury'].includes(cargo)){
+      const city=sim.state.cities[0];city.activeProject={id:'demand-fixture',kind:'workshop',targetCoord:A,totalMonths:100,progressMonths:0,quota:{[cargo]:80},delivered:{}};
+      if(cargo==='luxury')sim.state.civTechsUnlocked.push('markets');
+    }
     order(sim,final,RELAY,A,cargo);
     until(sim,()=>final.tripsCompleted===1);
     expect(sim.state.metrics.totalUnitsDelivered[cargo]).toBeGreaterThan(0);

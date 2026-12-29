@@ -20,7 +20,7 @@ export type BuildingKind =
   | 'quarry'
   | 'station'
   | 'wharf'
-  | 'workshop';
+  | 'workshop' | 'sawmill' | 'stone_cutter' | 'copper_mine' | 'metalworks' | 'fishery' | 'luxury_gatherer';
 
 export type VehicleKind = 'runner' | 'donkey' | 'horse' | 'horse_cart' | 'ox_cart' | 'barge';
 
@@ -46,6 +46,8 @@ export interface HexTile {
   roadIntegrity?:Partial<Record<number,number>>;
   water?: WaterGeometry;
   dockEdge?: number;
+  deposit?: 'copper'|'amber'|'spice'|'shells';
+  industryInputs?: Partial<Record<ResourceKind,number>>;
   q: number;
   r: number;
   terrain: TerrainType;
@@ -62,7 +64,7 @@ export interface HexTile {
 
 export interface ConstructionProject {
   id: string;
-  kind: 'house' | 'workshop' | 'public_road' | 'farm' | 'lumber_camp' | 'quarry';
+  kind: 'house' | 'workshop' | 'public_road' | 'farm' | 'lumber_camp' | 'quarry' | 'sawmill' | 'stone_cutter' | 'copper_mine' | 'metalworks' | 'fishery' | 'luxury_gatherer';
   targetCoord: HexCoord;
   roadFromCoord?: HexCoord;
   totalMonths: number;
@@ -90,6 +92,7 @@ export interface City {
   activeProject: ConstructionProject | null;
   foundedYear: number;
   totalDeliveriesReceived: number;
+  luxuryReceivedThisMonth?:number;
   settlerProgress: number; // 0..100, founds new city at 100
 }
 

@@ -81,6 +81,16 @@ export function drawCargoPile(ctx:CanvasRenderingContext2D,cargo:ResourceKind,x:
     rect('#8f632e',-3,-2,7,3);rect('#dda653',-3,-4,3,4);rect('#eec47e',1,-3,3,4);rect('#fae29f',-2,-4,1,1);rect('#8d5e32',1,-3,2,1);
   }else if(cargo==='mail'){
     rect('#8c6b52',-3,-2,7,3);rect('#deccaa',-3,-4,7,4);rect('#f2e4c9',-2,-4,5,1);rect('#a14d49',0,-3,1,3);rect('#765744',-2,0,5,1);
+  }else if(cargo==='planks'){
+    for(let y=-6;y<=-2;y+=2){rect('#936339',-4,y,8,2);rect('#d9a46a',-4,y,8,1);}
+  }else if(cargo==='stone_blocks'){
+    rect('#828989',-4,-3,4,4);rect('#c2c5b8',-4,-3,4,1);rect('#8d9da4',1,-3,4,4);rect('#c9d0cb',1,-3,4,1);rect('#9da39d',-2,-6,5,3);
+  }else if(cargo==='copper_ore'){
+    rect('#754b38',-4,-3,8,4);rect('#c9854c',-3,-5,3,4);rect('#e7ad79',1,-4,3,3);rect('#69aa91',0,-1,2,1);
+  }else if(cargo==='tools'){
+    rect('#93603b',-3,-5,2,6);rect('#bdc8c9',-5,-6,6,2);rect('#7d949c',0,-3,5,2);
+  }else if(cargo==='luxury'){
+    rect('#704668',-4,-4,9,5);rect('#edb879',-4,-4,9,1);rect('#d87aa4',-3,-3,2,3);rect('#7fcece',0,-3,2,3);rect('#e6c66f',3,-3,1,3);
   }else{
     // Generic crate fallback while the cargo-specific atlas is loading.
     rect('#765136',-3,-4,7,5);rect(color,-2,-3,5,3);rect('#d9be88',-3,-4,7,1);

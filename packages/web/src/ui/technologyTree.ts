@@ -14,7 +14,7 @@ function frameIcon(t:TechDefinition) {
     transport.kinds[t.icon==='cart'?'horse_cart':'donkey'].directions[0].empty[0];
   const scale=cargo?.5:t.icon==='house'?.6:2;
   const [x,y,w,h]=rect;
-  const [aw,ah]=cargo?[384,448]:t.icon==='house'?[104,364]:[128,480];
+  const [aw,ah]=cargo?[384,504]:t.icon==='house'?[104,676]:[128,480];
   const url=cargo?waterUrl:t.icon==='house'?buildingsUrl:transportUrl;
   return `<span class="tech-native-icon" aria-hidden="true" style="width:${w*scale}px;height:${h*scale}px;background-image:url('${url}');background-size:${aw*scale}px ${ah*scale}px;background-position:-${x*scale}px -${y*scale}px"></span>`;
 }

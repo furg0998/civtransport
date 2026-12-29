@@ -4,6 +4,7 @@ import {
   CARGO_KINDS,
   BULK_CARGO_KINDS,
   producedCargoKinds,
+  industryDefinition, processorInputCapacity,
   cargoTransitStatus,
   wharfThroughput,
   monthlyUpkeep,
@@ -1066,6 +1067,9 @@ export class AppController {
       `;
     }
 
+    const industry=industryDefinition(tile.building);
+    if(industry)statsHtml+=`<div class="tile-stats"><div class="stat-row"><span>Output ${CARGO_DEFS[industry.output].label}</span><strong>${Math.floor(tile.stockpile[industry.output])}/80</strong></div>${Object.entries(industry.inputs).map(([cargo,rate])=>`<div class="stat-row"><span>${CARGO_DEFS[cargo as ResourceKind].label} · ${rate}/batch</span><strong>${tile.industryInputs?.[cargo as ResourceKind]??0} in store · needs ${processorInputCapacity(tile,cargo as ResourceKind)}</strong></div>`).join('')}</div>`;
+    if(tile.deposit)statsHtml+=`<div class="stat-row"><span>Surveyed deposit</span><strong>${tile.deposit}</strong></div>`;
     const damage=this.sim.knownDamage.filter(d=>d.pos.q===tile.q&&d.pos.r===tile.r||d.other?.q===tile.q&&d.other?.r===tile.r);
     if(damage.length)statsHtml+=damage.map(d=>'<div class="stat-row"><span>'+ (d.type==='road'?'Road':'Building')+' integrity</span><strong>'+d.integrity+'%'+(d.playerOwned?'':' · city repair')+'</strong></div>').join('');
     if(tile.building==='station')statsHtml+=stationDetailsHtml(tile);

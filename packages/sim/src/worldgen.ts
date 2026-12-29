@@ -1,3 +1,4 @@
+import {populateDeposits} from './industry.js';
 import {
   addEdge,
   hexDistance,
@@ -367,6 +368,7 @@ export function generateWorld(seed = 42, radius = DEFAULT_MAP_RADIUS, options: W
     generateHydrology(tiles, seed, radius, options.coastal ?? false,
       new Set([...FIXED_PLACEMENTS.map(p=>hexKey(p.coord)), ...hexNeighborsForCapital(),...approaches.map(hexKey)]));
   }
+  populateDeposits(tiles,seed,capital.center);
   return {
     tiles,
     cities: [capital],

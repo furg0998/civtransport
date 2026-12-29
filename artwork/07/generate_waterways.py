@@ -174,6 +174,23 @@ def cargo(kind):
         poly([(-3,-4),(2,-5),(4,-3),(-1,-2)],"#ead5ae")
         poly([(-1,-2),(4,-3),(4,0),(-1,1)],"#c4a782")
         r(1,-3,1,3,"#a44d45");r(-2,-3,1,1,"#f5e8ce")
+    elif kind=="planks":
+        for y in [-1,-3,-5]:
+            poly([(-5,y),(-2,y-2),(5,y-2),(5,y),(-2,y+2),(-5,y+1)],"#975f36")
+            r(-2,y-2,7,1,"#dba66b")
+    elif kind=="stone_blocks":
+        for x,y in [(-4,-2),(1,-2),(-1,-6)]:
+            poly([(x,y),(x+2,y-1),(x+5,y),(x+5,y+3),(x,y+3)],"#75818a")
+            r(x,y,5,1,"#c4c8be");r(x+4,y+1,1,2,"#4f5860")
+    elif kind=="copper_ore":
+        poly([(-5,0),(-4,-3),(-2,-5),(1,-3),(3,-5),(5,-1),(4,1)],"#704337")
+        r(-3,-3,2,2,"#c68c56");r(1,-3,2,2,"#e5a56e");r(0,-1,2,1,"#63ad91")
+    elif kind=="tools":
+        r(-4,-5,2,7,"#8f5736");r(-5,-6,5,2,"#bdc7cc");r(0,-2,5,2,"#6f8791")
+        poly([(0,-1),(3,-5),(5,-5),(3,-1)],"#d0c7a0")
+    elif kind=="luxury":
+        poly([(-5,-3),(0,-5),(5,-3),(5,1),(-5,1)],"#8d537d")
+        r(-4,-3,8,1,"#eebd7f");r(-4,-2,2,3,"#b85c88");r(-1,-2,2,3,"#75b8bf");r(2,-2,2,3,"#d99c51")
     else:
         raise ValueError(f"Add native pixel art for {kind!r} to cargo()")
     return im
@@ -181,7 +198,7 @@ def cargo(kind):
 # Row 0: wharves; 1/2: empty & loaded hulls; 3–6: animated wake;
 # rows 7+: material-specific cargo sprites, six per row.
 # Keep IDs in catalogue order; every kind needs its own cargo() branch.
-cargo_kinds=["food","wood","stone","mail"]
+cargo_kinds=["food","wood","stone","mail","planks","stone_blocks","copper_ore","tools","luxury"]
 atlas=Image.new("RGBA",(W*6,H*(7+math.ceil(len(cargo_kinds)/6))))
 for direction in range(6):
     for row,im in [(0,wharf(direction)),(1,barge(direction,False)),(2,barge(direction,True))]+[(3+i,wake(direction,i)) for i in range(4)]:

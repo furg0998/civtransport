@@ -41,7 +41,7 @@ describe('technology registry and national ownership',()=>{
     const before=s.snapshot(),restored=GameSimulation.fromSnapshot(before);
     expect(restored.snapshot()).toEqual(before);
     expect(lifetimeCargoDelivered(restored.state)).toBe(200);
-    expect(restored.researchSummary('civ').unlocked).toHaveLength(6);
+    expect(restored.researchSummary('civ').unlocked).toEqual(expect.arrayContaining(['granaries','forestry','masonry','urban_planning','metallurgy','writing']));
     expect(restored.researchSummary('player').unlocked).toHaveLength(5);
     expect(restored.state.cities[0].housingCapacity).toBe(s.state.cities[0].housingCapacity);
     expect(restored.researchPlayerTech('pack_saddles').ok).toBe(false);
@@ -69,7 +69,7 @@ describe('technology registry and national ownership',()=>{
     expect(child.housingCapacity).toBe(SIM_CONFIG.CITY_HALL_HOUSING+child.houseCount*SIM_CONFIG.URBAN_PLANNING_HOUSE_CAPACITY);
     expect(child.foodResilienceCap).toBe(SIM_CONFIG.DEFAULT_RESILIENCE_CAP+SIM_CONFIG.GRANARIES_RESILIENCE_BONUS);
     expect(wood.stockpile.wood).toBeCloseTo(Math.min(SIM_CONFIG.MAX_TILE_STOCKPILE,wood.productionRate.wood!*SIM_CONFIG.FORESTRY_WOOD_MULT));
-    expect(sim.researchSummary('civ').unlocked).toHaveLength(6);
+    expect(sim.researchSummary('civ').unlocked).toEqual(expect.arrayContaining(['granaries','forestry','masonry','urban_planning','metallurgy','writing']));
   });
   it('keeps a partially funded national research target as one pool across saves',()=>{
     const s=new GameSimulation(42);expect(s.sponsorCivTech().ok).toBe(true);
