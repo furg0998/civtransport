@@ -38,6 +38,8 @@ class CdpClient {
         this.consoleErrors.push(msg.params.args.map((a) => a.value ?? a.description ?? '').join(' '));
       }
     });
+  }
+  async enablePage() {
     await this.send('Page.enable');
     await this.send('Runtime.enable');
   }
@@ -73,13 +75,23 @@ class CdpClient {
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-async function createTarget() {
-  const res = await fetch(`${CDP_URL}/json/new?${encodeURIComponent(APP_URL)}`, { method: 'PUT' });
-  if (!res.ok) throw new Error(`Failed to open CDP target: ${res.status}`);
-  return res.json();
-}
-async function closeTarget(id) {
-  await fetch(`${CDP_URL}/json/close/${id}`).catch(() => {});
+// Disposable context: the app has one save slot per origin, so never share the profile's IndexedDB.
+async function openIsolatedPage() {
+  const res = await fetch(`${CDP_URL}/json/version`);
+  if (!res.ok) throw new Error(`Failed to reach Chrome CDP: ${res.status}`);
+  const { webSocketDebuggerUrl } = await res.json();
+  const browser = new CdpClient(webSocketDebuggerUrl);
+  await browser.connect();
+  const { browserContextId } = await browser.send('Target.createBrowserContext', { disposeOnDetach: true });
+  try {
+    const { targetId } = await browser.send('Target.createTarget', { url: 'about:blank', browserContextId });
+    const pageUrl = new URL(webSocketDebuggerUrl);
+    pageUrl.pathname = `/devtools/page/${targetId}`;
+    return { browser, browserContextId, pageUrl: pageUrl.href };
+  } catch (error) {
+    browser.close();
+    throw error;
+  }
 }
 
 const results = {
@@ -90,11 +102,12 @@ const results = {
   errors: { console: [], page: [] },
 };
 
-const target = await createTarget();
-const cdp = new CdpClient(target.webSocketDebuggerUrl);
+const { browser, browserContextId, pageUrl } = await openIsolatedPage();
+const cdp = new CdpClient(pageUrl);
 
 try {
   await cdp.connect();
+  await cdp.enablePage();
   await cdp.setViewport(1440, 900, 1, false);
   await cdp.navigate(APP_URL);
   await sleep(1000);
@@ -336,5 +349,5 @@ try {
   console.log(JSON.stringify(results, null, 2));
 } finally {
   cdp.close();
-  await closeTarget(target.id);
+  await browser.send('Target.disposeBrowserContext', { browserContextId }).finally(() => browser.close());
 }
