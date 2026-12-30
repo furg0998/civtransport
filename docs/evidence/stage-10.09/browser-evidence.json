@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-29T18:30:30.414Z",
+  "generatedAt": "2026-12-30T18:30:20.925Z",
   "desktop": {
     "startTitle": "CivTransport",
     "mapSizes": [
@@ -31,37 +31,102 @@
     "techDrawerOpen": true
   },
   "hugeBenchmark": {
+    "workloadBefore": {
+      "seed": 77,
+      "mode": "conflict",
+      "tiles": 24571,
+      "month": 125,
+      "vehicles": 31,
+      "runningVehicles": 28,
+      "cities": 11,
+      "expeditions": 2,
+      "camps": 5,
+      "scouts": 2,
+      "infantry": 7
+    },
     "steadyOverview10s": {
-      "durationMs": 10028,
+      "durationMs": 10025,
+      "frames": 107,
+      "meanMs": 93.69,
+      "p95Ms": 116.7,
+      "maxMs": 133.4,
+      "fps": 10.7,
+      "resolution": "1440x900",
+      "dpr": 1,
+      "workloadAfter": {
+        "seed": 77,
+        "mode": "conflict",
+        "tiles": 24571,
+        "month": 126,
+        "vehicles": 31,
+        "runningVehicles": 28,
+        "cities": 11,
+        "expeditions": 2,
+        "camps": 5,
+        "scouts": 2,
+        "infantry": 7,
+        "camera": {
+          "x": 0,
+          "y": 0,
+          "zoom": 0.45
+        }
+      }
+    },
+    "steadyZoom062_10s": {
+      "durationMs": 10016,
       "frames": 258,
-      "meanMs": 38.87,
-      "p95Ms": 50.1,
+      "meanMs": 38.82,
+      "p95Ms": 66.6,
+      "maxMs": 99.9,
+      "fps": 25.8,
+      "resolution": "1440x900",
+      "dpr": 1,
+      "workloadAfter": {
+        "seed": 77,
+        "mode": "conflict",
+        "tiles": 24571,
+        "month": 126,
+        "vehicles": 31,
+        "runningVehicles": 28,
+        "cities": 11,
+        "expeditions": 2,
+        "camps": 5,
+        "scouts": 2,
+        "infantry": 7,
+        "camera": {
+          "x": 0,
+          "y": 0,
+          "zoom": 0.62
+        }
+      }
+    },
+    "interactivePanZoom10s": {
+      "durationMs": 10024,
+      "frames": 327,
+      "meanMs": 30.65,
+      "p95Ms": 50,
       "maxMs": 66.7,
-      "fps": 25.7,
+      "fps": 32.6,
       "resolution": "1440x900",
-      "dpr": 1
-    },
-    "interactivePanZoom5s": {
-      "durationMs": 5030,
-      "frames": 134,
-      "meanMs": 37.53,
-      "p95Ms": 66.7,
-      "maxMs": 83.4,
-      "fps": 26.6
-    },
-    "active25Stress": {
-      "durationMs": 10029,
-      "frames": 270,
-      "meanMs": 37.14,
-      "p95Ms": 66.7,
-      "maxMs": 116.7,
-      "fps": 26.9,
-      "vehicles": 28,
-      "cities": 1,
-      "tiles": 721,
-      "zoom": 0.62,
-      "resolution": "1440x900",
-      "dpr": 1
+      "dpr": 1,
+      "workloadAfter": {
+        "seed": 77,
+        "mode": "conflict",
+        "tiles": 24571,
+        "month": 126,
+        "vehicles": 31,
+        "runningVehicles": 28,
+        "cities": 11,
+        "expeditions": 2,
+        "camps": 5,
+        "scouts": 2,
+        "infantry": 7,
+        "camera": {
+          "zoom": 0.62,
+          "x": 707.1588709677413,
+          "y": 0
+        }
+      }
     }
   },
   "errors": {

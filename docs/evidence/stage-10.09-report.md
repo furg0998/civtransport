@@ -18,15 +18,16 @@ Node: `v24.22.3` (`npm ci --prefer-offline`).
 | `python3 artwork/07/validate_waterways.py` | `0` | PASS — 6 directions, 12 barge + 12 sailboat frames, 6 freshwater wharves, 6 coastal ports, all cargo piles. |
 | Python Pillow building manifest audit (`artwork/00b/building_manifest.json`) | `0` | PASS — 15 building types, 30 non-empty frames inside 104×780 native atlas. *(Note: legacy `artwork/00b/validate_buildings.py` still hardcodes the original 7 types / 14 rects and fails on the 8 Section 10 building kinds; retained as follow-up.)* |
 | `node scripts/audit-stage10.mjs` | `0` | PASS — 48 twelve-year (120-month) runs across 4 map sizes × 3 seeds × 2 modes × 2 stances + 3 Ancient-path runs + 40 comparative 24-month transport ROI runs. Artifacts: [`multi-seed-120m.json`](stage-10.09/multi-seed-120m.json), [`transport-roi-24m.json`](stage-10.09/transport-roi-24m.json). |
-| `node scripts/browser-stage10-evidence.mjs` | `0` | PASS (UI/save/mobile) / Hardware-limited (FPS) — Real Chrome 156 via CDP against `vite preview` production bundle; 0 console errors, 0 page errors. Artifact: [`browser-evidence.json`](stage-10.09/browser-evidence.json). |
+| `node scripts/browser-stage10-evidence.mjs` | `0` | PASS (UI/save/mobile) / FAIL (FPS target) — Real Chrome 156 via CDP against `vite preview` production bundle; 0 console errors, 0 page errors. Artifact: [`browser-evidence.json`](stage-10.09/browser-evidence.json). |
 
 ## Multi-Seed 120-Month Progression & Economy Audit
 
 Executed via `node scripts/audit-stage10.mjs` on `regional-v2` across all 4 map sizes (`small` r=15, `medium` r=30, `large` r=60, `huge` r=90), 3 fixed seeds (`0, 42, 77`), matched `peaceful` vs `conflict`, and `no_aid` vs `assisted` (**48 runs × 120 months**):
 
+- **Correction (2026-12-31)**: the first version of this audit built supply trails before checking that the chosen vehicle could use them, so some assisted runs paid for roads with no delivery. `scripts/stage10-fixtures.mjs` now checks vehicle/road compatibility and funds before building. The assisted figures below are from the corrected rerun; no-aid, Ancient-path and ROI figures did not change.
 - **Population ledger reconciliation**: `0/48` runs exceeded `1e-9` error (exact conservation across births, deaths, expeditions, city garrisons, and training).
-- **Organic Ancient progression**: `24/24` assisted runs reached Age 2 (Ancient) organically between **months 31–48** without debug unlocks, sea routes, or combat; `10/24` assisted runs completed two Ancient core branches within 120 months (Classical remained planned and unresearchable).
-- **Independent civilisation baseline (`no_aid`)**: `24/24` no-aid runs independently reached National Age 2 (months 66–71) with 1 city (35.9–37.7 pop), while assisted runs expanded to **3–9 cities** (100–277 pop) and net operating profit of **$1,979–$2,935** over 120 months.
+- **Organic Ancient progression**: `24/24` assisted runs reached Age 2 (Ancient) organically between **months 31–48** without debug unlocks, sea routes, or combat; `14/24` assisted runs completed two Ancient core branches within 120 months (Classical remained planned and unresearchable).
+- **Independent civilisation baseline (`no_aid`)**: `24/24` no-aid runs independently reached National Age 2 (months 66–71) with 1 city (35.9–37.7 pop), while assisted runs expanded to **3–9 cities** (100–284 pop) and net operating profit of **$2,115–$3,185** over 120 months.
 - **Multiple paths to Ancient (fresh seed 42, Small, Peaceful, no debug/sea/combat)**:
   - `Infrastructure + Enterprise`: Ancient at **month 17** (116 lifetime cargo, $355 research spent, $0 cash remaining).
   - `Transport + Infrastructure`: Ancient at **month 25** (215 lifetime cargo, $480 research spent, $11 cash remaining).
@@ -65,14 +66,21 @@ All 8 vehicle roles tested on 6-hex corridors (`flat_dirt`, `flat_cobble`, `roug
 Executed in real Chrome 156 (`http://localhost:29229` CDP) against production `vite preview` (`http://localhost:4173`), with **0 console errors** and **0 page errors**:
 
 - **Desktop (1440×900, DPR 1)**: Start menu (`Small`/`Medium`/`Large`/`Huge`, `Peaceful`/`Conflict`, seed `42`), Quickstart deployment, live map rendering, Company & Nation Tech Tree drawer (all 47 tech buttons, live lifetime cargo counter, locked requirements, Classical/Medieval disabled as `Planned`), Save Game → full page reload → `Continue` enabled (`Small · Seed 42 · Y1 Jan · Peaceful`) → resumed live canvas.
-  - Screenshots: [`desktop-start-menu.png`](stage-10.09/desktop-start-menu.png), [`desktop-gameplay-land.png`](stage-10.09/desktop-gameplay-land.png), [`desktop-tech-company.png`](stage-10.09/desktop-tech-company.png), [`desktop-tech-nation.png`](stage-10.09/desktop-tech-nation.png), [`desktop-huge-overview.png`](stage-10.09/desktop-huge-overview.png), [`desktop-28vehicles-zoom062.png`](stage-10.09/desktop-28vehicles-zoom062.png).
+  - Screenshots: [`desktop-start-menu.png`](stage-10.09/desktop-start-menu.png), [`desktop-gameplay-land.png`](stage-10.09/desktop-gameplay-land.png), [`desktop-tech-company.png`](stage-10.09/desktop-tech-company.png), [`desktop-tech-nation.png`](stage-10.09/desktop-tech-nation.png), [`desktop-huge-overview.png`](stage-10.09/desktop-huge-overview.png), [`desktop-huge-zoom062.png`](stage-10.09/desktop-huge-zoom062.png).
 - **Mobile (390×844, DPR 2)**: Clean responsive HUD, `-`/`+`/`Home` touch controls, zero horizontal overflow (`scrollWidth = 390`), scrollable Tech Tree drawer updating live cargo counts.
   - Screenshots: [`mobile-gameplay.png`](stage-10.09/mobile-gameplay.png), [`mobile-tech-tree.png`](stage-10.09/mobile-tech-tree.png).
-- **Huge Overview & Active-Fleet 10s Benchmark (CPU-only VM, no GPU attached)**:
-  - Huge (radius 90, 24,571 tiles, Conflict) 10s steady overview at `1440×900` DPR 1: **25.7 FPS** (`mean 38.87 ms`, `p95 50.10 ms`, `max 66.70 ms`, 258 frames).
-  - Huge 5s interactive pan + zoom (`wheel` + keyboard pan): **26.6 FPS** (`mean 37.53 ms`, `p95 66.70 ms`, 134 frames).
-  - 28 active vehicles at exact `zoom=0.62`, `1440×900` DPR 1: **26.9 FPS** (`mean 37.14 ms`, `p95 66.70 ms`, 270 frames).
-  - **Caveat**: This VM has no GPU (`GPU: none attached`, software Canvas2D), so software-rendered Chrome fell slightly short of the 30 FPS (`mean ≤ 25 ms`, `p95 ≤ 33.3 ms`) target. Representative GPU / target-hardware validation remains required from the owner.
+- **Huge Conflict 10s benchmarks (CPU-only VM, no GPU attached)**: a ten-year assisted Huge Conflict game (seed 77, radius 90, 24,571 tiles) is built by `createHugeConflictFixture` and opened through `Continue`. It holds 11 cities (346 pop), 31 vehicles of which **28 were running orders before and after timing**, 2 expeditions, 5 camps, 2 scouts and 7 infantry. The fleet was topped up with granted cash and cloned vehicles. All runs are `1440×900`, DPR 1, 1x speed.
+
+| Run | Zoom | FPS | Mean | p95 | Max | Frames | Target (30 FPS, mean ≤25 ms, p95 ≤33.3 ms) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Steady overview | 0.45 | **10.7** | 93.69 ms | 116.7 ms | 133.4 ms | 107 | **FAIL** |
+| Steady | 0.62 | **25.8** | 38.82 ms | 66.6 ms | 99.9 ms | 258 | **FAIL** |
+| Interactive wheel zoom + keyboard pan | starts 0.62 | **32.6** | 30.65 ms | 50.0 ms | 66.7 ms | 327 | **FAIL** (mean and p95) |
+
+  - The interactive run pans part of the map off screen, so it draws less than the steady runs and is not directly comparable.
+  - **Correction (2026-12-31)**: the earlier `25.7–26.9 FPS` figures are withdrawn. The "28 active vehicles" run was idle vehicles on a Small 721-tile map, the interactive run left opposite pan keys held, and the "Huge overview" run was a new game without a fleet.
+  - **Caveat**: software Canvas2D only. The cause of the drop at zoom 0.45 was not profiled, and GPU/target-hardware results are **NOT TESTED**. City populations are not near their caps in this fixture.
+  - The script runs in a disposable browser context, so it does not touch saves in the Chrome profile.
 
 ## Acceptance Matrix
 
@@ -83,5 +91,5 @@ Executed in real Chrome 156 (`http://localhost:29229` CDP) against production `v
 | 3 | ≥3 fixed seeds per map size, Peaceful/Conflict, no-aid vs assisted, 120-month audit, multiple paths to Ancient | **PASS** | 48 × 120-month runs in [`multi-seed-120m.json`](stage-10.09/multi-seed-120m.json): 24/24 assisted reached Ancient (months 31–48), 0 population errors, 3/3 fresh Ancient paths on seed 42. |
 | 4 | Real UI playthrough (desktop & mobile), save/reload, locked/legal actions | **PARTIAL** | Real Chrome desktop & mobile playthroughs verified for land progression, Company/Nation tech trees, and Save/Continue reload with 0 errors and screenshots; processor-chain, housing/cobble, forestry/explorer, and intercontinental sea transfers verified by deterministic sim tests (`ancientProgression.test.ts`, `enterprise.test.ts`, `industry.test.ts`) rather than end-to-end manual UI clicks. |
 | 5 | Comparative transport role & net ROI benchmark (all 8 roles) | **PASS** | [`transport-roi-24m.json`](stage-10.09/transport-roi-24m.json) compares runner, donkey, handcart, horse, horse_cart, ox_cart, barge, and sailboat on matched 6-hex corridors and cargo weights after upkeep, with bounded balance notes above. |
-| 6 | Huge overview 10s 30 FPS benchmark + interactive pan/zoom | **FAIL (CPU-only VM)** | Measured 25.7–26.9 FPS (mean 37.1–38.9 ms, p95 50.1–66.7 ms) on GPU-less software-rendered Chrome (`browser-evidence.json`). Representative GPU verification remains open. |
+| 6 | Huge overview 10s 30 FPS benchmark + interactive pan/zoom | **FAIL (CPU-only VM); GPU NOT TESTED** | 28 running vehicles on Huge Conflict: 10.7 FPS at overview zoom 0.45, 25.8 FPS at zoom 0.62, 32.6 FPS interactive with p95 50 ms (`browser-evidence.json`). |
 | 7 | `npm run verify`, `test:regression`, art manifest checks, report & tracker updated | **PASS** | `npm run verify` (exit 0, 298/298), `npm run test:regression` (exit 0, 71/71), transport & waterway validators + Pillow building manifest audit (15 types / 30 frames) pass. |

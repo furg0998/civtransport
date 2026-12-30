@@ -1,10 +1,11 @@
 // Real Chrome CDP browser verification for Stage 10.09:
 // - Desktop (1440x900 DPR 1) & Mobile (390x844 DPR 2) UI playthroughs
 // - Tech tree (Company & Nation), Save/Continue round-trip, zero console/page errors
-// - Representative Huge (radius 90, 24,571 tiles) 10s overview 30 FPS benchmark + interactive pan/zoom
-// Usage: node scripts/browser-stage10-evidence.mjs
+// - Huge Conflict (radius 90, 24,571 tiles) 10s benchmarks with 25+ running vehicles + interactive pan/zoom
+// Usage: npm run build && npx vite preview packages/web --port 4173, then node scripts/browser-stage10-evidence.mjs
 import fs from 'node:fs';
 import path from 'node:path';
+import { createHugeConflictFixture, describeWorkload } from './stage10-fixtures.mjs';
 
 const CDP_URL = 'http://localhost:29229';
 const APP_URL = 'http://localhost:4173';
@@ -92,6 +93,68 @@ async function openIsolatedPage() {
     browser.close();
     throw error;
   }
+}
+
+// Both functions below are serialised and run in the page.
+function withGameStore(mode, use) {
+  return new Promise((resolve, reject) => {
+    const open = indexedDB.open('civtransport-local-saves', 1);
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const tx = open.result.transaction('games', mode);
+      const request = use(tx.objectStore('games'));
+      tx.oncomplete = () => { open.result.close(); resolve(request.result); };
+      tx.onerror = () => { open.result.close(); reject(tx.error); };
+    };
+  });
+}
+function measureFrames(durationMs, interactive) {
+  return new Promise((resolve) => {
+    const canvas = document.querySelector('canvas');
+    const rect = canvas.getBoundingClientRect();
+    const key = (type, value) => window.dispatchEvent(new KeyboardEvent(type, { key: value }));
+    const deltas = [];
+    const start = performance.now();
+    let last = start;
+    let held = null;
+    let tick = 0;
+    function step(now) {
+      deltas.push(now - last);
+      last = now;
+      tick++;
+      if (interactive) {
+        if (tick % 10 === 0) {
+          canvas.dispatchEvent(new WheelEvent('wheel', {
+            deltaY: tick % 20 === 0 ? 120 : -120, clientX: rect.width / 2, clientY: rect.height / 2, bubbles: true, cancelable: true,
+          }));
+        }
+        const next = tick % 60 < 30 ? 'd' : 'a';
+        if (next !== held) {
+          if (held) key('keyup', held);
+          key('keydown', next);
+          held = next;
+        }
+      }
+      if (now - start < durationMs) {
+        requestAnimationFrame(step);
+        return;
+      }
+      if (held) key('keyup', held);
+      const sorted = [...deltas].sort((a, b) => a - b);
+      const mean = deltas.reduce((a, b) => a + b, 0) / deltas.length;
+      resolve({
+        durationMs: Math.round(now - start),
+        frames: deltas.length,
+        meanMs: Number(mean.toFixed(2)),
+        p95Ms: Number(sorted[Math.floor(sorted.length * 0.95)].toFixed(2)),
+        maxMs: Number(sorted[sorted.length - 1].toFixed(2)),
+        fps: Number((1000 / mean).toFixed(1)),
+        resolution: window.innerWidth + 'x' + window.innerHeight,
+        dpr: window.devicePixelRatio,
+      });
+    }
+    requestAnimationFrame(step);
+  });
 }
 
 const results = {
@@ -192,156 +255,47 @@ try {
   results.mobile.techDrawerOpen = await cdp.eval(`Boolean(document.querySelector('#tech-drawer-host')?.innerHTML.trim())`);
   await cdp.screenshot('mobile-tech-tree.png');
 
-  // 3. Representative Huge Overview 10s Benchmark (1440x900, DPR 1, radius 90, Conflict, 25+ active vehicles)
+  // 3. Huge Conflict benchmark: load a prepared save through Continue, so every vehicle order is real.
   await cdp.setViewport(1440, 900, 1, false);
-  await cdp.navigate(APP_URL);
-  await sleep(1000);
-  await cdp.eval(`(() => {
-    const r = document.querySelector('input[name="radius"][value="90"]');
-    if (r) r.checked = true;
-    const m = document.querySelector('input[name="mode"][value="conflict"]');
-    if (m) m.checked = true;
-    const s = document.querySelector('#world-seed');
-    if (s) { s.value = '42'; s.dispatchEvent(new Event('input', { bubbles: true })); }
-    document.querySelector('[data-start]')?.click();
-  })()`);
-  await sleep(3000);
-  // Click quickstart on Huge Conflict map and zoom out to overview (~0.62) using wheel events
-  await cdp.eval(`document.querySelector('[data-action="quickstart"]')?.click()`);
-  await sleep(1000);
-  await cdp.eval(`(() => {
-    const canvas = document.querySelector('canvas');
-    if (!canvas) return;
-    const rect = canvas.getBoundingClientRect();
-    for (let i = 0; i < 6; i++) {
-      canvas.dispatchEvent(new WheelEvent('wheel', { deltaY: 160, clientX: rect.width / 2, clientY: rect.height / 2, bubbles: true, cancelable: true }));
-    }
-  })()`);
-  await sleep(800);
-  await cdp.screenshot('desktop-huge-overview.png');
-
-  // Measure 10s steady Huge overview rAF frame times
-  results.hugeBenchmark.steadyOverview10s = await cdp.eval(`new Promise(resolve => {
-    const deltas = [];
-    let last = performance.now();
-    const start = last;
-    function step(now) {
-      deltas.push(now - last);
-      last = now;
-      if (now - start >= 10000) {
-        const sorted = [...deltas].sort((a, b) => a - b);
-        const mean = deltas.reduce((a, b) => a + b, 0) / deltas.length;
-        const p95 = sorted[Math.floor(sorted.length * 0.95)];
-        const fps = 1000 / mean;
-        resolve({
-          durationMs: Math.round(now - start),
-          frames: deltas.length,
-          meanMs: Number(mean.toFixed(2)),
-          p95Ms: Number(p95.toFixed(2)),
-          maxMs: Number(sorted[sorted.length - 1].toFixed(2)),
-          fps: Number(fps.toFixed(1)),
-          resolution: window.innerWidth + 'x' + window.innerHeight,
-          dpr: window.devicePixelRatio,
-        });
-        return;
-      }
-      requestAnimationFrame(step);
-    }
-    requestAnimationFrame(step);
-  })`);
-
-  // Measure 5s interactive pan & zoom rAF frame times on Huge map
-  results.hugeBenchmark.interactivePanZoom5s = await cdp.eval(`new Promise(resolve => {
-    const canvas = document.querySelector('canvas');
-    const rect = canvas.getBoundingClientRect();
-    const deltas = [];
-    let last = performance.now();
-    const start = last;
-    let tick = 0;
-    function step(now) {
-      deltas.push(now - last);
-      last = now;
-      tick++;
-      if (tick % 10 === 0) {
-        const dir = tick % 20 === 0 ? 120 : -120;
-        canvas.dispatchEvent(new WheelEvent('wheel', { deltaY: dir, clientX: rect.width / 2, clientY: rect.height / 2, bubbles: true, cancelable: true }));
-      }
-      window.dispatchEvent(new KeyboardEvent('keydown', { key: tick % 60 < 30 ? 'd' : 'a' }));
-      if (now - start >= 5000) {
-        window.dispatchEvent(new KeyboardEvent('keyup', { key: 'd' }));
-        window.dispatchEvent(new KeyboardEvent('keyup', { key: 'a' }));
-        const sorted = [...deltas].sort((a, b) => a - b);
-        const mean = deltas.reduce((a, b) => a + b, 0) / deltas.length;
-        const p95 = sorted[Math.floor(sorted.length * 0.95)];
-        resolve({
-          durationMs: Math.round(now - start),
-          frames: deltas.length,
-          meanMs: Number(mean.toFixed(2)),
-          p95Ms: Number(p95.toFixed(2)),
-          maxMs: Number(sorted[sorted.length - 1].toFixed(2)),
-          fps: Number((1000 / mean).toFixed(1)),
-        });
-        return;
-      }
-      requestAnimationFrame(step);
-    }
-    requestAnimationFrame(step);
-  })`);
-
-  // Also test debug=1 representative 25+ vehicle stress overview at exact zoom=0.62
-  await cdp.navigate(`${APP_URL}/?debug=1&conflict=1&discovery=all&geography=regional-v2`);
-  await sleep(1800);
-  results.hugeBenchmark.active25Stress = await cdp.eval(`new Promise(resolve => {
-    const civ = window.__civ;
-    if (!civ) { resolve({ error: 'no __civ' }); return; }
-    const sim = civ.sim;
-    sim.state.playerMoney = 50000;
-    const city = sim.state.cities[0];
-    // Spawn 28 vehicles on starter roads around the capital
-    const roadTiles = [...sim.state.tiles.values()].filter(t => t.roadMask > 0);
-    const farm = [...sim.state.tiles.values()].find(t => t.building === 'farm');
-    if (farm) {
-      const path = [city.center, { q: -1, r: 0 }, { q: -2, r: 1 }, farm];
-      const q = sim.previewRoadRoute(path, 'dirt');
-      if (q.ok) sim.buildRoadRoute(path, 'dirt', q.cost);
-      for (let i = 0; i < 28; i++) {
-        const kinds = ['runner', 'donkey', 'horse', 'horse_cart'];
-        const res = sim.buyVehicle(kinds[i % kinds.length], i % 2 === 0 ? farm : city.center);
-        if (res.ok) sim.assignOrder(res.vehicle.id, { origin: farm, destination: city.center, cargo: 'food', repeat: true });
-      }
-    }
-    civ.renderer.camera = { x: 0, y: 0, zoom: 0.62 };
-    const deltas = [];
-    let last = performance.now();
-    const start = last;
-    function step(now) {
-      deltas.push(now - last);
-      last = now;
-      if (now - start >= 10000) {
-        const sorted = [...deltas].sort((a, b) => a - b);
-        const mean = deltas.reduce((a, b) => a + b, 0) / deltas.length;
-        const p95 = sorted[Math.floor(sorted.length * 0.95)];
-        resolve({
-          durationMs: Math.round(now - start),
-          frames: deltas.length,
-          meanMs: Number(mean.toFixed(2)),
-          p95Ms: Number(p95.toFixed(2)),
-          maxMs: Number(sorted[sorted.length - 1].toFixed(2)),
-          fps: Number((1000 / mean).toFixed(1)),
-          vehicles: sim.state.vehicles.length,
-          cities: sim.state.cities.length,
-          tiles: sim.state.tiles.size,
-          zoom: civ.renderer.camera.zoom,
-          resolution: window.innerWidth + 'x' + window.innerHeight,
-          dpr: window.devicePixelRatio,
-        });
-        return;
-      }
-      requestAnimationFrame(step);
-    }
-    requestAnimationFrame(step);
-  })`);
-  await cdp.screenshot('desktop-28vehicles-zoom062.png');
+  const hugeSim = createHugeConflictFixture();
+  const loadHuge = async (zoom) => {
+    await cdp.navigate(APP_URL);
+    await sleep(1000);
+    const save = {
+      version: 1, savedAt: Date.now(), simulation: hugeSim.snapshot(),
+      view: { camera: { x: 0, y: 0, zoom }, speed: 1, paused: false, tooltipsEnabled: true, showTransportBars: true },
+    };
+    await cdp.eval(`(${withGameStore})('readwrite', (store) => store.put(${JSON.stringify(save)}, 'current'))`);
+    await cdp.navigate(APP_URL);
+    await sleep(1500);
+    await cdp.eval(`document.querySelector('[data-continue]').click()`);
+    await sleep(4000);
+    if (!(await cdp.eval(`Boolean(document.querySelector('canvas'))`))) throw new Error('Huge fixture did not load');
+  };
+  const savedWorkload = async () => {
+    await cdp.eval(`document.querySelector('[data-action="game-menu"]').click()`);
+    await sleep(500);
+    await cdp.eval(`document.querySelector('[data-session="save"]').click()`);
+    await sleep(3000);
+    const { state, view } = await cdp.eval(`(${withGameStore})('readonly', (store) => store.get('current'))
+      .then((save) => ({ state: save.simulation.state, view: save.view }))`);
+    const workload = describeWorkload(state);
+    if (workload.runningVehicles < 25) throw new Error(`Only ${workload.runningVehicles} vehicles running after timing`);
+    return { ...workload, camera: view.camera };
+  };
+  results.hugeBenchmark.workloadBefore = describeWorkload(hugeSim.state);
+  for (const [name, zoom, shot] of [
+    ['steadyOverview10s', 0.45, 'desktop-huge-overview.png'],
+    ['steadyZoom062_10s', 0.62, 'desktop-huge-zoom062.png'],
+  ]) {
+    await loadHuge(zoom);
+    await cdp.screenshot(shot);
+    const timing = await cdp.eval(`(${measureFrames})(10000, false)`);
+    results.hugeBenchmark[name] = { ...timing, workloadAfter: await savedWorkload() };
+  }
+  await loadHuge(0.62);
+  const interactive = await cdp.eval(`(${measureFrames})(10000, true)`);
+  results.hugeBenchmark.interactivePanZoom10s = { ...interactive, workloadAfter: await savedWorkload() };
 
   results.errors.console = cdp.consoleErrors;
   results.errors.page = cdp.pageErrors;

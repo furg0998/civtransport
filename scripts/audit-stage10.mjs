@@ -6,11 +6,10 @@ import {
   GameSimulation,
   MAP_SIZES,
   VEHICLE_DEFS,
-  hexKey,
-  expeditionRoutes,
   lifetimeCargoDelivered,
   researchAge,
 } from '../packages/sim/dist/index.js';
+import { DEFAULT_TECH_ORDER, connectStarterSupplies, tryOrganicResearch } from './stage10-fixtures.mjs';
 
 const OUT_DIR = path.resolve('docs/evidence/stage-10.09');
 fs.mkdirSync(OUT_DIR, { recursive: true });
@@ -18,55 +17,6 @@ fs.mkdirSync(OUT_DIR, { recursive: true });
 const SEEDS = [0, 42, 77];
 const MODES = ['peaceful', 'conflict'];
 const STANCES = ['no_aid', 'assisted'];
-
-function connectStarterSupplies(sim, city, cargos) {
-  let added = 0;
-  for (const cargo of cargos) {
-    if (sim.knownVehicles.some((v) => v.order?.cargo === cargo && hexKey(v.order.destination) === hexKey(city.center) && v.state !== 'blocked')) {
-      continue;
-    }
-    const paths = expeditionRoutes(sim.state.tiles, city.center, sim.isDiscovered);
-    const candidates = [...paths]
-      .filter(([k]) => (sim.state.tiles.get(k)?.productionRate?.[cargo] ?? 0) > 0)
-      .sort((a, b) => a[1].cost - b[1].cost);
-    for (const [key, route] of candidates) {
-      if (route.path.length < 2) continue;
-      const tier = 'trail';
-      const q = sim.previewRoadRoute(route.path, tier);
-      if (!q.ok || !sim.buildRoadRoute(route.path, tier, q.cost).ok) continue;
-      const vType = sim.hasPlayerTech('handcarts') && cargo !== 'stone' ? 'handcart' : 'donkey';
-      const v = sim.buyVehicle(vType, sim.state.tiles.get(key));
-      if (v.ok && sim.assignOrder(v.vehicle.id, { origin: sim.state.tiles.get(key), destination: city.center, cargo, repeat: true }).ok) {
-        added++;
-      }
-      break;
-    }
-  }
-  return added;
-}
-
-function tryOrganicResearch(sim, order) {
-  for (const id of order) {
-    if (sim.previewPlayerResearch(id).ok) {
-      sim.researchPlayerTech(id);
-    }
-  }
-}
-
-const DEFAULT_TECH_ORDER = [
-  'surveying',
-  'timber_bridges',
-  'warehousing',
-  'pack_saddles',
-  'cargo_baskets',
-  'animal_husbandry',
-  'handcarts',
-  'cobblestone_roads',
-  'structural_carpentry',
-  'waystation_network',
-  'industrial_enterprise',
-  'reinforced_axles',
-];
 
 function runScenario(size, seed, mode, stance, months = 120) {
   const t0 = performance.now();
