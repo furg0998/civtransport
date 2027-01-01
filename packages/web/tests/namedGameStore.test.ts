@@ -26,6 +26,17 @@ describe('named slots schema upgrade and transactions',()=>{
     expect(await a.legacyRaw()).toStrictEqual(original);await expect(old.write(original)).rejects.toBeTruthy();
     await a.delete(m.id,m.revision);expect(await b.initialize()).toEqual({status:'already'});expect(await b.list()).toEqual([]);
   });
+  it('migrates a legacy browser slot with no research counter without rewriting its original record',async()=>{
+    const f=factory(),old=new BrowserGameStore(f),original=fixture('pre10');
+    delete (original.simulation.state.metrics as Partial<typeof original.simulation.state.metrics>).totalResearchSpent;
+    await old.write(original);
+    const store=new NamedGameStore(f);
+    expect(await store.initialize()).toMatchObject({status:'migrated'});
+    const [slot]=await store.list();
+    expect((await store.read(slot.id)).game.simulation.state.metrics.totalResearchSpent).toBe(0);
+    expect(await store.legacyRaw()).toStrictEqual(original);
+    expect(await store.initialize()).toEqual({status:'already'});
+  });
   it('separates duplicate names and seeds, preserves rename and guards stale/deleted writes',async()=>{
     const f=factory(),a=new NamedGameStore(f),b=new NamedGameStore(f);
     expect(await a.initialize()).toEqual({status:'none'});

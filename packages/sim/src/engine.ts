@@ -142,6 +142,7 @@ function readSnapshot(input:unknown):SimulationSnapshot {
   if(!restored.state.tiles.some(t=>t.deposit))populateDeposits(new Map(restored.state.tiles.map(t=>[hexKey(t),t])),s.seed,s.cities[0].center);
   for(const tile of restored.state.tiles)if(tile.industryInputs){for(const [cargo,n] of Object.entries(tile.industryInputs))if(!Object.hasOwn(CARGO_DEFS,cargo)||!Number.isFinite(n)||n<0)return bad();}
   restored.state.metrics.totalUnitsDelivered = restoreCargoStock(restored.state.metrics.totalUnitsDelivered);
+  if (!Number.isFinite(restored.state.metrics.totalResearchSpent)) restored.state.metrics.totalResearchSpent = 0;
   for (const flow of Object.values(restored.state.wharfFlows)) {
     for (const period of [flow.current, flow.last]) {
       if (!period) continue;

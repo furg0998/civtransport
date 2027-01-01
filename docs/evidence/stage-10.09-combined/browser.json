@@ -1,0 +1,15 @@
+{
+  "before": {
+    "id": "1f9c5d38-b6aa-49e5-a243-2435914b2f7d",
+    "money": 5000,
+    "research": 0,
+    "originalRetained": true
+  },
+  "after": {
+    "money": 4860,
+    "research": 140,
+    "unlocked": true,
+    "originalRetained": true
+  },
+  "pageErrors": []
+}

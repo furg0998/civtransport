@@ -35,6 +35,33 @@ describe('portable saves',()=>{
     const bad=structuredClone(game);bad.simulation.state.expeditions.find(e=>e.kind==='settler')!.settlementWealthCost=-1;
     await expect(readPortableFile(file(bad))).rejects.toThrow(/expedition|incompatible/i);
   });
+  it('migrates the missing legacy research counter through portable and named saves, preserving source and exact live research',async()=>{
+    const original=fixture('pre10');
+    original.simulation.state.playerMoney=5000;
+    original.simulation.state.metrics.totalUnitsDelivered.food=500;
+    original.simulation.state.playerTechsUnlocked=['pack_saddles'];
+    delete (original.simulation.state.metrics as Partial<typeof original.simulation.state.metrics>).totalResearchSpent;
+    const copy=structuredClone(original);
+    const imported=await readPortableFile(file(original));
+    const store=new NamedGameStore(new IDBFactory() as unknown as globalThis.IDBFactory);
+    const slot=await store.create(imported.name,imported.game);
+    const sim=restoreSavedGame((await store.read(slot.id)).game).sim;
+    expect(sim.state.metrics.totalResearchSpent).toBe(0);
+    expect(sim.state.metrics.totalUnitsDelivered.food).toBe(500);
+    const money=sim.state.playerMoney;
+    expect(sim.researchPlayerTech('timber_bridges').ok).toBe(true);
+    expect(sim.state.metrics.totalResearchSpent).toBe(140);
+    expect(sim.state.playerMoney).toBe(money-140);
+    const current=createSavedGame(sim,original.view);
+    const updated=await store.save(slot.id,slot.revision,current);
+    expect(restoreSavedGame((await store.read(updated.id)).game).sim.snapshot()).toStrictEqual(sim.snapshot());
+    expect(original).toStrictEqual(copy);
+    for(const bad of [-1,null,'0',NaN,Infinity]){
+      const corrupted=structuredClone(original);
+      (corrupted.simulation.state.metrics as unknown as Record<string,unknown>).totalResearchSpent=bad;
+      expect(()=>restoreSavedGame(corrupted)).toThrow(/invalid/i);
+    }
+  });
   it('imports identical names as independent new slots',async()=>{
     const f=new IDBFactory() as unknown as globalThis.IDBFactory,store=new NamedGameStore(f);
     const data=await readPortableFile(file(fixture('section10'),{id:'not-trusted'}));

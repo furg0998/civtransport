@@ -1,0 +1,28 @@
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> @civtransport/web@0.1.0 test
+> vitest run tests/namedGameStore.test.ts tests/portableSave.test.ts tests/saveCodec.test.ts
+
+
+ RUN  v3.2.7 /workspace/scratch/a7441b7b6481/civtransport/packages/web
+
+ ✓ tests/namedGameStore.test.ts (10 tests) 3144ms
+   ✓ named slots schema upgrade and transactions > migrates actual pre10 v1 once across two connections without modifying the source  605ms
+   ✓ named slots schema upgrade and transactions > separates duplicate names and seeds, preserves rename and guards stale/deleted writes  386ms
+   ✓ named slots schema upgrade and transactions > reports blocked upgrade, closes cancelled late connection, successfully retries  415ms
+   ✓ rolling revisions > retains latest plus three distinct successful revisions; restores as a new revision  713ms
+ ✓ tests/portableSave.test.ts (8 tests) 7617ms
+   ✓ portable saves > exports and imports pre10 plain and gzip; deterministic continuation  1852ms
+   ✓ portable saves > exports and imports section10 plain and gzip; deterministic continuation  2649ms
+   ✓ portable saves > preserves the actual escalated settler charge and quota through a portable round trip  2223ms
+   ✓ portable saves > rejects malformed, unsafe, unsupported and invalid game data  425ms
+ ✓ tests/saveCodec.test.ts (5 tests) 11757ms
+   ✓ Section 11.01 versioned codec > reads actual pre-10 v1, preserves map, fog, old unlocks, accounting and source data  1293ms
+   ✓ Section 11.01 versioned codec > round-trips actual Section 10 moving mixed freight and national/company tech, projects and conflict mode  3634ms
+   ✓ Section 11.01 versioned codec > preserves undefined properties, negative zero, fog and huge map state  6402ms
+   ✓ Section 11.01 versioned codec > distinguishes malformed and unsupported versions and rejects invalid references  343ms
+
+ Test Files  3 passed (3)
+      Tests  23 passed (23)
+   Start at  17:12:03
+   Duration  15.14s (transform 1.88s, setup 0ms, collect 5.63s, tests 22.52s, environment 1ms, prepare 942ms)
