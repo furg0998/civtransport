@@ -1,0 +1,21 @@
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> @civtransport/sim@0.1.0 test
+> vitest run tests/regionalGeography.test.ts -t regional-v1 geography.*(Small|Medium|Large|replays|physically|actual first)
+
+
+ RUN  v3.2.7 /workspace/scratch/a7441b7b6481/civtransport/packages/sim
+
+ ✓ tests/regionalGeography.test.ts (13 tests | 7 skipped) 28408ms
+   ✓ regional-v1 geography (new game only) > validates 20 inland and 20 coastal seeds on Small  1576ms
+   ✓ regional-v1 geography (new game only) > validates 20 inland and 20 coastal seeds on Medium  5111ms
+   ✓ regional-v1 geography (new game only) > validates 20 inland and 20 coastal seeds on Large  16523ms
+   ✓ regional-v1 geography (new game only) > replays seeded worlds, changes geography between seeds and round-trips stored old/new maps  808ms
+   ✓ regional-v1 geography (new game only) > can physically found an observed settlement when the existing economy gates are satisfied  575ms
+   ✓ regional-v1 geography (new game only) > makes an actual first delivery with starting money, no bridge, no knowledge cheats  3812ms
+
+ Test Files  1 passed (1)
+      Tests  6 passed | 7 skipped (13)
+   Start at  16:38:13
+   Duration  31.88s (transform 1.44s, setup 0ms, collect 1.66s, tests 28.41s, environment 0ms, prepare 1.17s)
+

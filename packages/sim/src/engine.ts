@@ -54,6 +54,7 @@ import { restEndurance, travelEnduranceSpeed, travelEndurance, arrivalEndurance 
 import { shouldDepart,validLoadingPolicy } from './loadingPolicy.js';
 import { WaterRouter, waterSpeedMultiplier, isWaterVehicle, canNavigate } from './waterRoutes.js';
 import { newWharfFlow,recordWharfTransfer,rolloverWharfFlows } from './wharfThroughput.js';
+import {localSettlementFrontier,settlementRequirements} from './settlementPolicy.js';
 import { chooseFrontier, expeditionEdge, expeditionRoutes, expeditionRestTile, expeditionTurn } from './expeditions.js';
 import type { Expedition, ExpeditionEvent } from './types.js';
 import { nearFreshwater, navigableWater } from './hydrology.js';
@@ -116,6 +117,16 @@ function readSnapshot(input:unknown):SimulationSnapshot {
   for(const [k,v] of Object.entries(s.discovered))if(v!==true||!keys.has(k))return bad();
   for(const c of s.cities)if(!c?.center||!keys.has(hexKey(c.center))||!Number.isFinite(c.population))return bad();
   for(const v of [...s.vehicles,...s.expeditions])if(!v?.pos||!keys.has(hexKey(v.pos))||v.nextPos&&!keys.has(hexKey(v.nextPos)))return bad();
+  // Found events are an existing authoritative history; the rolling national
+  // quota is derived from their chronology rather than introducing a save axis.
+  let previousMonth=-1;
+  for(const event of s.expeditionEvents){
+    if(!event||!Number.isSafeInteger(event.month)||event.month<0||event.month<previousMonth||event.month>s.monthIndex||
+      event.action==='found'&&event.kind!=='settler')return bad();
+    previousMonth=event.month;
+  }
+  for(const g of s.expeditions)if(g.settlementWealthCost!==undefined&&
+    (g.kind!=='settler'||!Number.isSafeInteger(g.settlementWealthCost)||g.settlementWealthCost<0))return bad();
   if(!validateConflict(s.mode,s.conflict,keys,new Set(s.cities.map(c=>c.id)))||
     (save.options.mode??'peaceful')!==(s.mode??'peaceful'))return bad();
   // Preserve the original IDs and the one national research pool. Starter
@@ -131,6 +142,7 @@ function readSnapshot(input:unknown):SimulationSnapshot {
   if(!restored.state.tiles.some(t=>t.deposit))populateDeposits(new Map(restored.state.tiles.map(t=>[hexKey(t),t])),s.seed,s.cities[0].center);
   for(const tile of restored.state.tiles)if(tile.industryInputs){for(const [cargo,n] of Object.entries(tile.industryInputs))if(!Object.hasOwn(CARGO_DEFS,cargo)||!Number.isFinite(n)||n<0)return bad();}
   restored.state.metrics.totalUnitsDelivered = restoreCargoStock(restored.state.metrics.totalUnitsDelivered);
+  if (!Number.isFinite(restored.state.metrics.totalResearchSpent)) restored.state.metrics.totalResearchSpent = 0;
   for (const flow of Object.values(restored.state.wharfFlows)) {
     for (const period of [flow.current, flow.last]) {
       if (!period) continue;
@@ -154,6 +166,8 @@ export class GameSimulation {
   private nextEventId = 1;
   private nextExpeditionId = 1;
   private lastAdventureMonth:Record<string,number>={};
+  // Derived only. Rebuilt after restore or month advance; no saved game field.
+  private settlementWindow={month:-1,cursor:0,count:0};
   private waterRouter: WaterRouter;
 
   constructor(seed = 42, radius = DEFAULT_MAP_RADIUS, public readonly options: SimulationOptions = {}, restored?:SimulationSnapshot) {
@@ -2368,11 +2382,42 @@ export class GameSimulation {
     return true;
   }
 
+  /** Successful physical foundings in the current rolling 12-month window.
+   * Read new events only between month transitions, including while migrated
+   * old over-quota parties wait at their destination. */
+  private recentSettlementFoundings():number{
+    const events=this.state.expeditionEvents,month=this.state.monthIndex;
+    const window=this.settlementWindow;
+    const cutoff=month-SIM_CONFIG.SETTLEMENT_WINDOW_MONTHS+1;
+    if(window.month!==month||window.cursor>events.length){
+      window.month=month;window.count=0;window.cursor=events.length;
+      for(let i=events.length-1;i>=0&&events[i].month>=cutoff;i--)
+        if(events[i].kind==='settler'&&events[i].action==='found')window.count++;
+    }else{
+      for(;window.cursor<events.length;window.cursor++){
+        const e=events[window.cursor];
+        if(e.month>=cutoff&&e.kind==='settler'&&e.action==='found')window.count++;
+      }
+    }
+    return window.count;
+  }
+
+  /** Public national policy summary, no unobserved sites or actor positions. */
+  public settlementStatus(){
+    const pending=Object.keys(this.state.settlementReservations).length;
+    return {recentFoundings:this.recentSettlementFoundings(),pending,limit:SIM_CONFIG.SETTLEMENT_WINDOW_LIMIT,
+      windowMonths:SIM_CONFIG.SETTLEMENT_WINDOW_MONTHS,...settlementRequirements(this.state.cities.length,pending)};
+  }
+
   private stepSettlementFounding(city: City): void {
     const C=SIM_CONFIG;
     const limit=this.options.legacySettlement?C.LEGACY_MAX_CITIES:cityLimitForRadius(this.state.radius);
-    if (this.state.cities.length+Object.keys(this.state.settlementReservations).length >= limit) return;
-    if (city.population < C.FOUNDING_MIN_POP || city.wealth < C.FOUNDING_MIN_WEALTH) return;
+    const pending=Object.keys(this.state.settlementReservations).length;
+    if (this.state.cities.length+pending >= limit) return;
+    const requirements=this.options.legacySettlement?{minimumPopulation:C.FOUNDING_MIN_POP,minimumWealth:C.FOUNDING_MIN_WEALTH,wealthCost:C.SETTLING_WEALTH_COST}:
+      settlementRequirements(this.state.cities.length,pending);
+    if(!this.options.legacySettlement&&this.recentSettlementFoundings()+pending>=C.SETTLEMENT_WINDOW_LIMIT)return;
+    if (city.population < requirements.minimumPopulation || city.wealth < requirements.minimumWealth) return;
     const rate = this.hasCivTech('urban_planning') ? C.URBAN_PLANNING_SETTLER_RATE : C.SETTLER_PROGRESS_RATE;
     city.settlerProgress=Math.min(C.SETTLER_PROGRESS_GOAL,city.settlerProgress+rate);
     if(city.settlerProgress<C.SETTLER_PROGRESS_GOAL)return;
@@ -2385,11 +2430,16 @@ export class GameSimulation {
     if(city.population-C.SETTLER_PEOPLE<C.SETTLER_MIN_REMAINING||
       (city.foodLastSurplus+C.SETTLER_PEOPLE*C.FOOD_PER_POP<0&&city.foodResilienceMonths<C.SETTLER_MIN_RESILIENCE)||
       this.state.expeditions.some(g=>g.homeId===city.id&&g.kind==='settler'))return;
+    // Reject enclosed/interior donors before a potentially whole-known-map
+    // route search. Sites must be local and no other city may be nearer.
+    const candidates=[...hexDisk(city.center,C.SETTLEMENT_MAX_SPACING)]
+      .filter(t=>localSettlementFrontier(city,t,this.state.cities)&&this.validSettlementSite(t))
+      .sort((a,b)=>a.q-b.q||a.r-b.r);
+    if(!candidates.length)return;
     const routes=expeditionRoutes(this.state.tiles,city.center,this.isDiscovered);
     let best:HexCoord|undefined,score=-Infinity;
-    const candidates=[...routes.keys()].map(k=>this.state.tiles.get(k)!).sort((a,b)=>a.q-b.q||a.r-b.r);
     for(const t of candidates){
-      if(!this.validSettlementSite(t))continue;
+      if(!routes.has(hexKey(t)))continue;
       let value=0;
       for(const coord of hexDisk(t,C.SITE_SCORE_RADIUS)){
         const other=this.getTile(coord);
@@ -2405,7 +2455,8 @@ export class GameSimulation {
     if(!best)return;
     const g=this.newExpedition(city,'settler');g.target=best;g.path=routes.get(hexKey(best))!.path.slice(1);
     this.state.settlementReservations[hexKey(best)]=g.id;
-    city.settlerProgress=0;city.wealth-=C.SETTLING_WEALTH_COST;this.state.populationLedger.settlementCharges+=C.SETTLING_WEALTH_COST;
+    g.settlementWealthCost=requirements.wealthCost;
+    city.settlerProgress=0;city.wealth-=requirements.wealthCost;this.state.populationLedger.settlementCharges+=requirements.wealthCost;
     city.population-=g.people;this.state.expeditions.push(g);this.expeditionEvent(g,'depart');
   }
 
@@ -2451,11 +2502,15 @@ export class GameSimulation {
       }
       if(g.status==='returning'&&hexEquals(g.pos,home.center)){
         home.population+=g.people;
-        if(g.kind==='settler'){home.wealth+=C.SETTLING_WEALTH_COST;this.state.populationLedger.settlementRefunds+=C.SETTLING_WEALTH_COST;}
+        if(g.kind==='settler'){const paid=g.settlementWealthCost??C.SETTLING_WEALTH_COST;home.wealth+=paid;this.state.populationLedger.settlementRefunds+=paid;}
         this.expeditionEvent(g,'return');this.state.expeditions=this.state.expeditions.filter(x=>x!==g);continue;
       }
       if(g.status==='outbound'&&g.kind==='settler'&&g.target&&hexEquals(g.pos,g.target)){
         if(this.state.cities.length<cityLimitForRadius(this.state.radius)&&this.validSettlementSite(g.target,g.id)&&this.state.settlementReservations[hexKey(g.target)]===g.id){
+          // Old saves can already have more than two parties in flight.
+          // Keep their residents, charge and reserved site; wait until a
+          // real rolling-year founding slot opens rather than teleport/refund.
+          if(this.recentSettlementFoundings()>=C.SETTLEMENT_WINDOW_LIMIT)continue;
           delete this.state.settlementReservations[hexKey(g.target)];
           const revealed=this.foundCity(g.target,g.people,false);this.expeditionEvent(g,'found',{revealed});
           this.state.expeditions=this.state.expeditions.filter(x=>x!==g);continue;

@@ -1,0 +1,20 @@
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> @civtransport/web@0.1.0 test
+> vitest run tests/gameSave.test.ts tests/saveCodec.test.ts
+
+
+ RUN  v3.2.7 /workspace/scratch/a7441b7b6481/civtransport/packages/web
+
+ ✓ tests/gameSave.test.ts (3 tests) 456ms
+ ✓ tests/saveCodec.test.ts (5 tests) 4757ms
+   ✓ Section 11.01 versioned codec > reads actual pre-10 v1, preserves map, fog, old unlocks, accounting and source data  507ms
+   ✓ Section 11.01 versioned codec > round-trips actual Section 10 moving mixed freight and national/company tech, projects and conflict mode  1092ms
+   ✓ Section 11.01 versioned codec > preserves undefined properties, negative zero, fog and huge map state  2981ms
+
+ Test Files  2 passed (2)
+      Tests  8 passed (8)
+   Start at  00:17:50
+   Duration  6.03s (transform 692ms, setup 0ms, collect 1.59s, tests 5.21s, environment 0ms, prepare 180ms)
+
+FOCUSED_EXIT=0

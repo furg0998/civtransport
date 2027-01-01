@@ -1,0 +1,42 @@
+{
+  "environment": "headless Chromium / Linux container 1440x900 DPR1; controlled fixture, CPU contention possible",
+  "setup": {
+    "mode": "conflict",
+    "radius": 90,
+    "tiles": 24571,
+    "months": 24,
+    "fleet": 12,
+    "orders": 12,
+    "cities": 1,
+    "deliveries": 49,
+    "discovered": 1951
+  },
+  "matchedNoSave": {
+    "fps": 20.178829269167647,
+    "frames": 225,
+    "durationMs": 11150.3,
+    "p95Ms": 66.70000000000073,
+    "maxMs": 166.70000000000073
+  },
+  "matchedManualSave": {
+    "fps": 20.037354706512026,
+    "frames": 221,
+    "durationMs": 11029.399999999812,
+    "p95Ms": 66.70000000000073,
+    "maxMs": 166.6999999999971,
+    "snapshotMs": 66.29999999981374,
+    "thumbnailAndTransactionMs": 577.5,
+    "totalSaveMs": 644.3999999999069
+  },
+  "payload": {
+    "thumbnailMs": 15,
+    "thumbnailBytes": 8442,
+    "encodeMs": 276.29999999981374,
+    "portablePayloadBytes": 7577891,
+    "revision": 3,
+    "backupCount": 2,
+    "originBytes": 1490944
+  },
+  "nativeAutosave": "not run",
+  "pageErrors": []
+}

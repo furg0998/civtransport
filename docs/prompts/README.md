@@ -92,6 +92,14 @@ A green build is necessary but not sufficient. A visually convincing screenshot 
 | 10.07 | [City housing density and public road upgrades](10.07-city-redevelopment.md) | After 10.06 accepted. |
 | 10.08 | [Ancient maritime transport and improved wharves](10.08-ancient-maritime.md) | After 10.07 accepted. |
 | 10.09 | [Integration, era balance and agent extension guide](10.09-integration-and-balance.md) | After 10.08 accepted. |
+| 11.01 | [Save codec, compatibility and versioned fixtures](11.01-save-codec-and-versioning.md) | After 10.09 accepted and owner authorises start. |
+| 11.02 | [Multi-slot IndexedDB repository and legacy migration](11.02-indexeddb-named-slots-and-migration.md) | After 11.01 accepted and owner authorises start. |
+| 11.03 | [Named world selection and session controls](11.03-named-title-and-session-controls.md) | After 11.02 accepted and owner authorises start. |
+| 11.04 | [Fog-safe saved game thumbnails](11.04-discovered-map-thumbnails.md) | After 11.03 accepted and owner authorises start. |
+| 11.05 | [Autosave, rolling snapshots and recovery](11.05-autosave-and-rolling-revisions.md) | After 11.04 accepted and owner authorises start. |
+| 11.06 | [Portable import/export and validation](11.06-portable-save-import-export.md) | After 11.05 accepted and owner authorises start. |
+| 11.07 | [Storage health and persistence controls](11.07-storage-health-and-persistence.md) | After 11.06 accepted and owner authorises start. |
+| 11.08 | [Save integration, performance and contributor guide](11.08-save-management-integration-and-guide.md) | After 11.07 accepted and owner authorises start. |
 | 14a | [Mechanical condition and reliability (gated)](14a-mechanical-condition-and-reliability.md) | Not eligible until milestone 14 and specific mechanical service approved |
 
 Only move to the next prompt after the current increment has been reviewed and accepted. The [endurance and delivery economics extension](../../outlines/05_transport_endurance_and_delivery_economics.md) is authoritative for the new qualitative direction. Its experimental values and candidate policies must be explicitly identified in each report. The tracker is the execution source of truth; do not skip the single NEXT row, and do not automatically advance to a gated/TBD stage.
@@ -102,3 +110,7 @@ The [waterways and exploration extension](../../outlines/06_waterways_and_explor
 [Section 10 technology and early progression](../../outlines/10_technology_and_early_progression.md) defines the two age-based three-branch trees, catalogue and early gameplay slice. Prompts 10.01–10.09 are QUEUED for approval; later industry, maritime, redevelopment and advanced infrastructure remain gated extensions. No implementation is authorised by this planning change.
 
 Owner clarification: player research requires cumulative terminal cargo delivered plus cash investment, not spendable experience; next age opens after two of three branches in the current age are complete. Industry funding earns no passive income; old bridges retain compatibility. All towns share the one national research tree; new settlements automatically inherit every completed national tech. Future nations and competing AI transport companies are deferred. See Section 10 for details; tracker remains QUEUED.
+
+## Section 11 — Local named games and resilient saves
+
+[Section 11 specification and repository audit](../../outlines/11_save_game_management.md) defines the in-place IndexedDB single-slot upgrade, versioning, title screen, thumbnails, autosave, backups, portable files and storage controls. All eight prompts are QUEUED until accepted Section 10 implementation and explicit owner start approval. No gameplay or infrastructure changes, no cloud saves. Previous strategic 11 expansion of industry is deferred as 11b, preserving all other milestone and prompt IDs. Keep existing saves and Section 10 migrations compatible; see the specification for provisional defaults and real-browser acceptance.

@@ -152,10 +152,21 @@ export const SIM_CONFIG = {
   SETTLER_MIN_RESILIENCE: 2,
   // Historical comparison fixture only; playable caps come from MAP_SIZES.
   LEGACY_MAX_CITIES: 5,
+  // Historical instantaneous comparator, not the playable settlement policy.
   FOUNDING_MIN_POP: 48,
   FOUNDING_MIN_WEALTH: 85,
+  SETTLEMENT_WINDOW_MONTHS: 12,
+  SETTLEMENT_WINDOW_LIMIT: 2,
+  SETTLEMENT_BASE_POP: 54,
+  SETTLEMENT_BASE_WEALTH_COST: 100,
+  SETTLEMENT_RETAINED_WEALTH: 40,
+  SETTLEMENT_POP_PER_CITY: 3,
+  SETTLEMENT_WEALTH_PER_CITY: 15,
+  // Cap escalation to keep late-game frontier towns able to expand.
+  SETTLEMENT_ESCALATION_CAP: 12,
   SETTLER_PROGRESS_RATE: 9.5,
   SETTLER_PROGRESS_GOAL: 100,
+  /** Historical comparison and in-flight v1 saves without a recorded charge. */
   SETTLING_WEALTH_COST: 65,
   NEW_CITY_POPULATION: 16,
   NEW_CITY_WEALTH: 30,

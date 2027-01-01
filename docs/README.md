@@ -14,6 +14,8 @@ Logical documentation for each exploration branch of the initial tech demo, desi
 ## Contributor guides
 
 - [Adding technology](adding-technology.md)
+- [Adding persistent game data](adding-save-data.md)
+- [Save version and fixture contract](save-versions.md)
 
 - [Adding a cargo type (simulation, UI, sprites and acceptance checklist)](adding-cargo.md)
 - [Adding military units (simulation, original runner art, saves and tests)](adding-military-units.md)
@@ -25,6 +27,7 @@ Logical documentation for each exploration branch of the initial tech demo, desi
 - [Waterways, exploration and settlement design](../outlines/06_waterways_and_exploration.md)
 - [Optional rebel conflict and civic defence (09a–09g)](../outlines/09_rebel_conflict_and_civic_defence.md)
 - [Section 10 — Technology and early civilisation progression](../outlines/10_technology_and_early_progression.md)
+- [Section 11 — Local named games, migration and resilient saves](../outlines/11_save_game_management.md)
 - [Longer-term development roadmap](../outlines/07_development_roadmap.md)
 - [Incremental Devin prompts and tracker](prompts/README.md)
 

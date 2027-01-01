@@ -1,0 +1,66 @@
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> @civtransport/web@0.1.0 test
+> vitest run
+
+
+ RUN  v3.2.7 /workspace/scratch/a7441b7b6481/civtransport/packages/web
+
+ ✓ tests/roadPlanner.test.ts (8 tests) 546ms
+ ✓ tests/tileSystem.test.ts (8 tests) 1455ms
+   ✓ native 00b tile catalog resolver > renders every plains mask, all 3 variants and all 3 grades; grade upgrades keep the base  573ms
+   ✓ native 00b tile catalog resolver > supports every forest, hills and marsh variant, mask and applicable road grade  451ms
+ ✓ tests/operations.test.ts (13 tests) 1547ms
+   ✓ renders distinct compact cargo icons, with no word or stock number at any amount  414ms
+ ✓ tests/vehiclePose.test.ts (7 tests) 1223ms
+   ✓ Prompt 03 road-following vehicle pose > fallback: actual pose matches shared road positions and reverses correctly across elevation seams  424ms
+   ✓ Prompt 03 road-following vehicle pose > real loaded mountain traversal is continuous across hubs and grades; sampling does not mutate simulation or depend on display cadence  545ms
+ ✓ tests/roadGeometry.test.ts (8 tests) 1700ms
+   ✓ Prompt 01: shared per-hex geometry > native atlas: every eligible two-port land mask forms one continuous path, and three/six ports share a hub  736ms
+   ✓ Prompt 01: shared per-hex geometry > vector fallback: every eligible two-port land mask forms one continuous path, and three/six ports share a hub  342ms
+   ✓ Prompt 01: shared per-hex geometry > real simulated donkey follows each road through a mountain pass, including hub and elevation transitions and delivery  341ms
+ ✓ tests/vehicleDetails.test.ts (5 tests) 191ms
+ ✓ tests/namedGameStore.test.ts (10 tests) 2930ms
+   ✓ named slots schema upgrade and transactions > migrates actual pre10 v1 once across two connections without modifying the source  608ms
+   ✓ named slots schema upgrade and transactions > migrates actual section10 v1 once across two connections without modifying the source  396ms
+   ✓ named slots schema upgrade and transactions > separates duplicate names and seeds, preserves rename and guards stale/deleted writes  515ms
+   ✓ rolling revisions > retains latest plus three distinct successful revisions; restores as a new revision  567ms
+ ✓ tests/mapGestures.test.ts (7 tests) 6ms
+ ✓ tests/waterwayArt.test.ts (2 tests) 181ms
+ ✓ tests/buildingArt.test.ts (3 tests) 60ms
+ ✓ tests/transportArt.test.ts (5 tests) 58ms
+ ✓ tests/wharfManagement.test.ts (3 tests) 77ms
+ ✓ tests/saveScheduler.test.ts (3 tests) 34ms
+ ✓ tests/expeditionArt.test.ts (3 tests) 55ms
+ ✓ tests/deliveryPopups.test.ts (3 tests) 14ms
+ ✓ tests/technologyTree.test.ts (3 tests) 485ms
+ ✓ tests/storageHealth.test.ts (3 tests) 218ms
+ ✓ tests/discovery.test.ts (2 tests) 152ms
+ ✓ tests/gameSave.test.ts (3 tests) 2298ms
+   ✓ browser local save slot > restores snapshot and camera/settings and supplies title-screen metadata  1743ms
+   ✓ browser local save slot > commits one replaceable slot across store instances, leaves old save unchanged on failure  551ms
+ ✓ tests/terrainCache.test.ts (2 tests) 710ms
+   ✓ static terrain layer cache inputs > bounds the complete 721-tile world and rejects oversized worlds  647ms
+ ✓ tests/saveThumbnail.test.ts (2 tests) 360ms
+ ✓ tests/largeFog.test.ts (2 tests) 88ms
+ ✓ tests/conflictArt.test.ts (1 test) 6ms
+ ✓ tests/portableSave.test.ts (8 tests) 8732ms
+   ✓ portable saves > exports and imports pre10 plain and gzip; deterministic continuation  1997ms
+   ✓ portable saves > exports and imports section10 plain and gzip; deterministic continuation  2613ms
+   ✓ portable saves > preserves the actual escalated settler charge and quota through a portable round trip  2513ms
+   ✓ portable saves > rejects malformed, unsafe, unsupported and invalid game data  1161ms
+ ✓ tests/economicsDialog.test.ts (2 tests) 274ms
+ ✓ tests/fullMapPreview.test.ts (4 tests) 8720ms
+   ✓ read-only full-map inspector > fits every generated hex in a desktop and portrait viewport, including Huge  5642ms
+   ✓ read-only full-map inspector > shows and picks a hidden tile without observing it or changing the simulation snapshot  582ms
+   ✓ read-only full-map inspector > uses viewport-local drawing when zoomed instead of drawing all Huge tiles  1963ms
+   ✓ read-only full-map inspector > uses actual water, dry shores and cargo catalogue markers on all three generators  525ms
+ ✓ tests/saveCodec.test.ts (5 tests) 11795ms
+   ✓ Section 11.01 versioned codec > reads actual pre-10 v1, preserves map, fog, old unlocks, accounting and source data  1091ms
+   ✓ Section 11.01 versioned codec > round-trips actual Section 10 moving mixed freight and national/company tech, projects and conflict mode  1915ms
+   ✓ Section 11.01 versioned codec > preserves undefined properties, negative zero, fog and huge map state  8544ms
+
+ Test Files  27 passed (27)
+      Tests  125 passed (125)
+   Start at  17:14:08
+   Duration  15.81s (transform 8.60s, setup 0ms, collect 33.95s, tests 43.92s, environment 22ms, prepare 8.61s)

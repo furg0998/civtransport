@@ -1,0 +1,59 @@
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> @civtransport/sim@0.1.0 test
+> vitest run --exclude **/regionalGeography*.test.ts
+
+
+ RUN  v3.2.7 /workspace/scratch/a7441b7b6481/civtransport/packages/sim
+
+ ✓ tests/discovery.test.ts (8 tests) 549ms
+   ✓ 08a shared discovery > starts with exactly radius five, including every fixed starter opportunity across seeds  364ms
+ ✓ tests/expeditions.test.ts (9 tests) 846ms
+   ✓ 08d protects all three bridge-free starter trails across 20 hydrology seeds, preserving freshwater, lakes and branches  363ms
+ ✓ tests/civilisation.test.ts (14 tests) 995ms
+   ✓ 05 established civilisation rules > independent development is deterministic, and does not debit or require the player  411ms
+ ✓ tests/technology.test.ts (7 tests) 389ms
+ ✓ tests/scenarios.test.ts (8 tests) 2018ms
+   ✓ Branch 2: Simulation Variables, Economy & Tech Tree Scenarios > Scenario B: Player delivering Food, Wood & Stone accelerates city growth, triggers new settlements, and turns a healthy profit  1196ms
+   ✓ Branch 2: Simulation Variables, Economy & Tech Tree Scenarios > Scenario C: neutral-weight legacy comparison (Runner, Donkey, Horse, Horse & Cart) pays back profitably  344ms
+ ✓ tests/cityLimit.test.ts (2 tests) 2250ms
+   ✓ map-size settlement limits > has the requested caps, 50 distinct names and still starts with one capital  1375ms
+   ✓ map-size settlement limits > counts pending reservations and permits progress beyond the old five-city cap  873ms
+ ✓ tests/independentOrders.test.ts (22 tests) 403ms
+ ✓ tests/terrainAccess.test.ts (5 tests) 567ms
+   ✓ terrain access is a simulation rule, not an artwork hint > retains possible routes to starter industries across sampled seeds and all fixed resources on seed 42  304ms
+ ✓ tests/cargoCatalog.test.ts (10 tests) 363ms
+ ✓ tests/fleetManagement.test.ts (8 tests) 152ms
+ ✓ tests/materialProducers.test.ts (3 tests) 484ms
+ ✓ tests/endurance.test.ts (6 tests) 233ms
+stdout | tests/ancientProgression.test.ts > reaches Ancient in a fresh regional game using real food deliveries and cash, not debug unlocks
+fresh-seed-42 {"month":7,"cargo":40,"cash":9,"company":["timber_bridges","surveying","warehousing"],"nation":[]}
+
+ ✓ tests/ancientProgression.test.ts (4 tests) 276ms
+ ✓ tests/waterways.test.ts (22 tests) 3449ms
+   ✓ 07a hydrography > preserves placements and validates 20 seeded inland/coastal graphs  1841ms
+   ✓ 07g loading and economics > preserves new-map freshwater city eligibility over 120 months  409ms
+   ✓ founds actual eligible settlements when growth preconditions are met  941ms
+ ✓ tests/conflict.test.ts (13 tests) 3485ms
+   ✓ 09a optional camps > leaves peaceful worlds and legacy saves unchanged  2547ms
+ ✓ tests/operatingCosts.test.ts (3 tests) 140ms
+ ✓ tests/roadRoute.test.ts (8 tests) 143ms
+ ✓ tests/enterprise.test.ts (4 tests) 221ms
+ ✓ tests/payments.test.ts (4 tests) 86ms
+ ✓ tests/industry.test.ts (3 tests) 84ms
+ ✓ tests/cloneVehicle.test.ts (7 tests) 170ms
+ ✓ tests/evidenceFixture.test.ts (1 test) 67ms
+ ✓ tests/profitability.test.ts (6 tests) 33ms
+ ✓ tests/cargoLots.test.ts (4 tests) 79ms
+ ✓ tests/capacity.test.ts (4 tests) 34ms
+ ✓ tests/saveGame.test.ts (4 tests) 5741ms
+   ✓ versioned simulation saves > resumes moving vehicles, parties, cooldowns, clocks, reservations and identifiers exactly  1231ms
+   ✓ bounded new-game world sizes > generates all selected sizes deterministically with viable observed starter industries  3404ms
+   ✓ bounded new-game world sizes > serializes and restores a huge world without changing map or generation seed  1075ms
+
+ Test Files  26 passed (26)
+      Tests  189 passed (189)
+   Start at  00:18:37
+   Duration  7.12s (transform 2.02s, setup 0ms, collect 10.08s, tests 23.26s, environment 8ms, prepare 3.36s)
+
+SIM_EXIT=0

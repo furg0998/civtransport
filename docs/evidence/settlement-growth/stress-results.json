@@ -1,0 +1,181 @@
+{
+  "stress": [
+    {
+      "label": "baseline",
+      "seed": 42,
+      "at12": 7,
+      "at24": 7,
+      "at36": 7,
+      "at48": 7,
+      "maxPending": 3,
+      "maxFoundingsInRollingYear": 6,
+      "foundingMonths": [
+        3,
+        5,
+        6,
+        7,
+        7,
+        9
+      ]
+    },
+    {
+      "label": "baseline",
+      "seed": 71,
+      "at12": 7,
+      "at24": 7,
+      "at36": 7,
+      "at48": 7,
+      "maxPending": 3,
+      "maxFoundingsInRollingYear": 6,
+      "foundingMonths": [
+        2,
+        4,
+        5,
+        6,
+        7,
+        7
+      ]
+    },
+    {
+      "label": "baseline",
+      "seed": 123,
+      "at12": 10,
+      "at24": 11,
+      "at36": 11,
+      "at48": 11,
+      "maxPending": 5,
+      "maxFoundingsInRollingYear": 10,
+      "foundingMonths": [
+        1,
+        3,
+        5,
+        5,
+        7,
+        7,
+        8,
+        8,
+        11,
+        12
+      ]
+    },
+    {
+      "label": "paced",
+      "seed": 42,
+      "at12": 3,
+      "at24": 5,
+      "at36": 7,
+      "at48": 8,
+      "maxPending": 2,
+      "maxFoundingsInRollingYear": 2,
+      "foundingMonths": [
+        3,
+        4,
+        16,
+        16,
+        28,
+        32,
+        42
+      ]
+    },
+    {
+      "label": "paced",
+      "seed": 71,
+      "at12": 3,
+      "at24": 5,
+      "at36": 7,
+      "at48": 7,
+      "maxPending": 1,
+      "maxFoundingsInRollingYear": 2,
+      "foundingMonths": [
+        2,
+        5,
+        14,
+        17,
+        27,
+        30
+      ]
+    },
+    {
+      "label": "paced",
+      "seed": 123,
+      "at12": 3,
+      "at24": 5,
+      "at36": 7,
+      "at48": 9,
+      "maxPending": 2,
+      "maxFoundingsInRollingYear": 2,
+      "foundingMonths": [
+        1,
+        3,
+        14,
+        15,
+        28,
+        30,
+        43,
+        43
+      ]
+    }
+  ],
+  "supported": [
+    {
+      "label": "baseline",
+      "seed": 42,
+      "firstFounding": 43,
+      "at24": 1,
+      "at48": 2,
+      "at72": 4,
+      "at120": 8,
+      "maxFoundingsInRollingYear": 3
+    },
+    {
+      "label": "baseline",
+      "seed": 71,
+      "firstFounding": 42,
+      "at24": 1,
+      "at48": 2,
+      "at72": 5,
+      "at120": 8,
+      "maxFoundingsInRollingYear": 3
+    },
+    {
+      "label": "baseline",
+      "seed": 123,
+      "firstFounding": 41,
+      "at24": 1,
+      "at48": 2,
+      "at72": 5,
+      "at120": 11,
+      "maxFoundingsInRollingYear": 4
+    },
+    {
+      "label": "paced",
+      "seed": 42,
+      "firstFounding": 48,
+      "at24": 1,
+      "at48": 1,
+      "at72": 4,
+      "at120": 6,
+      "maxFoundingsInRollingYear": 2
+    },
+    {
+      "label": "paced",
+      "seed": 71,
+      "firstFounding": 47,
+      "at24": 1,
+      "at48": 2,
+      "at72": 4,
+      "at120": 7,
+      "maxFoundingsInRollingYear": 2
+    },
+    {
+      "label": "paced",
+      "seed": 123,
+      "firstFounding": 46,
+      "at24": 1,
+      "at48": 2,
+      "at72": 4,
+      "at120": 7,
+      "maxFoundingsInRollingYear": 2
+    }
+  ]
+}

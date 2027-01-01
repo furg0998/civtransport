@@ -190,6 +190,8 @@ export class AppController {
     if(this.spriteViewer)this.closeSpriteViewer();
   }
 
+  public get simulationRunning():boolean {return !this.paused&&!this.spriteViewer;}
+
   public saveView():SavedView {
     return {camera:{...this.renderer.camera},speed:this.speed,paused:this.paused,
       tooltipsEnabled:this.tooltipsEnabled,showTransportBars:this.showTransportBars};
@@ -1022,6 +1024,7 @@ export class AppController {
     const camp=this.sim.knownCamps.find(c=>c.pos.q===tile.q&&c.pos.r===tile.r);
     if(camp){statsHtml='<div class="tile-stats"><div class="stat-row"><span>Rebel encampment</span><strong>'+(camp.visible?'Observed':'Last known sighting')+'</strong></div></div>';}
     else if (city) {
+      const settlement=tile.building==='city_hall'&&!this.sim.options.legacySettlement?this.sim.settlementStatus():null;
       const defence=this.sim.civicDefence(city.id);
       const repair=this.sim.civicRepairRequests(city.id);
       const proj = city.activeProject && this.sim.isDiscovered(city.activeProject.targetCoord) ? city.activeProject : null;
@@ -1038,6 +1041,8 @@ export class AppController {
           <div class="stat-row"><span>Food Resilience</span><strong>${city.foodResilienceMonths.toFixed(1)} / ${city.foodResilienceCap} mo</strong></div>
           <div class="stat-row"><span>City Wealth</span><strong>${Math.round(city.wealth)}</strong></div>
           <div class="stat-row"><span>Project</span><strong>${projText}</strong></div>
+          ${settlement?`<div class="stat-row" title="Successful town foundings in the last 12 game months; planned expeditions reserve capacity"><span>Settled / 12 mo</span><strong>${settlement.recentFoundings}/${settlement.limit} · ${settlement.pending} reserved</strong></div>
+          <div class="stat-row" title="Minimum residents and treasury wealth to prepare the next national settler"><span>Next settler needs</span><strong>${settlement.minimumPopulation} pop · ${settlement.minimumWealth} wealth</strong></div>`:''}
           ${tile.building==='city_hall'?`<div class="stat-row"><span>Produces</span><strong title="${cargoWeightDescription('mail')}">${cargoWeightLabel('mail')} · ${cargoWeightClass('mail').label}</strong></div><div class="stat-row"><span>Mail stock</span><strong>${Math.floor(tile.stockpile.mail)}</strong></div>`: ''}
         </div>
       `;

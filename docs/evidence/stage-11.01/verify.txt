@@ -1,0 +1,126 @@
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> civtransport@0.1.0 verify
+> npm run typecheck && npm test && npm run build
+
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> civtransport@0.1.0 typecheck
+> npm run typecheck --workspace=@civtransport/sim && npm run typecheck --workspace=@civtransport/web
+
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> @civtransport/sim@0.1.0 typecheck
+> tsc -p tsconfig.json --noEmit
+
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> @civtransport/web@0.1.0 typecheck
+> tsc -p tsconfig.json --noEmit
+
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> civtransport@0.1.0 test
+> npm run test --workspace=@civtransport/sim && npm run test --workspace=@civtransport/web
+
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> @civtransport/sim@0.1.0 test
+> vitest run
+
+
+ RUN  v3.2.7 /workspace/scratch/a7441b7b6481/civtransport/packages/sim
+
+ ✓ tests/independentOrders.test.ts (22 tests) 933ms
+ ✓ tests/discovery.test.ts (8 tests) 1297ms
+   ✓ 08a shared discovery > starts with exactly radius five, including every fixed starter opportunity across seeds  733ms
+ ✓ tests/civilisation.test.ts (14 tests) 1504ms
+   ✓ 05 established civilisation rules > independent development is deterministic, and does not debit or require the player  725ms
+ ✓ tests/expeditions.test.ts (9 tests) 1865ms
+   ✓ 08b autonomous adventurers > aligned dirt road improves discovery reach; no unknown route or open-water traversal  302ms
+   ✓ 08d protects all three bridge-free starter trails across 20 hydrology seeds, preserving freshwater, lakes and branches  778ms
+ ✓ tests/endurance.test.ts (6 tests) 534ms
+ ✓ tests/technology.test.ts (7 tests) 1225ms
+   ✓ technology registry and national ownership > preserves legacy ten unlock IDs and persistent delivered cargo on reload, without duplicating effects  362ms
+ ✓ tests/terrainAccess.test.ts (5 tests) 820ms
+   ✓ terrain access is a simulation rule, not an artwork hint > retains possible routes to starter industries across sampled seeds and all fixed resources on seed 42  573ms
+ ✓ tests/roadRoute.test.ts (8 tests) 341ms
+ ✓ tests/scenarios.test.ts (8 tests) 4060ms
+   ✓ Branch 2: Simulation Variables, Economy & Tech Tree Scenarios > Scenario A: Civilisation develops independently without any player input  858ms
+   ✓ Branch 2: Simulation Variables, Economy & Tech Tree Scenarios > Scenario B: Player delivering Food, Wood & Stone accelerates city growth, triggers new settlements, and turns a healthy profit  2520ms
+   ✓ Branch 2: Simulation Variables, Economy & Tech Tree Scenarios > Scenario C: neutral-weight legacy comparison (Runner, Donkey, Horse, Horse & Cart) pays back profitably  405ms
+stdout | tests/ancientProgression.test.ts > reaches Ancient in a fresh regional game using real food deliveries and cash, not debug unlocks
+fresh-seed-42 {"month":7,"cargo":40,"cash":9,"company":["timber_bridges","surveying","warehousing"],"nation":[]}
+
+ ✓ tests/ancientProgression.test.ts (4 tests) 370ms
+ ✓ tests/cargoLots.test.ts (4 tests) 111ms
+ ✓ tests/fleetManagement.test.ts (8 tests) 541ms
+ ✓ tests/cargoCatalog.test.ts (10 tests) 626ms
+ ✓ tests/conflict.test.ts (13 tests) 5395ms
+   ✓ 09a optional camps > leaves peaceful worlds and legacy saves unchanged  3534ms
+   ✓ 09a optional camps > seeds deterministic reachable camps after grace, persists independently of title  427ms
+   ✓ 09d autonomous infantry > musters once after report; three trained defenders defeat a two-unit wave with a possible casualty  406ms
+   ✓ 09 owner playtest follow-up > alerts on camp exploration before any scout leaves, sends a funded defender, clears the camp and returns  545ms
+ ✓ tests/waterways.test.ts (22 tests) 5360ms
+   ✓ 07a hydrography > preserves placements and validates 20 seeded inland/coastal graphs  2608ms
+   ✓ 07g loading and economics > preserves new-map freshwater city eligibility over 120 months  955ms
+   ✓ founds actual eligible settlements when growth preconditions are met  1439ms
+ ✓ tests/profitability.test.ts (6 tests) 73ms
+ ✓ tests/payments.test.ts (4 tests) 229ms
+ ✓ tests/capacity.test.ts (4 tests) 48ms
+ ✓ tests/industry.test.ts (3 tests) 125ms
+ ✓ tests/operatingCosts.test.ts (3 tests) 245ms
+ ✓ tests/cloneVehicle.test.ts (7 tests) 214ms
+ ✓ tests/enterprise.test.ts (4 tests) 283ms
+ ✓ tests/evidenceFixture.test.ts (1 test) 111ms
+ ✓ tests/materialProducers.test.ts (3 tests) 698ms
+   ✓ autonomous material producers in regional games > builds lumber_camp on forest, pays with city wealth, survives save/load and produces wood  443ms
+ ✓ tests/cityLimit.test.ts (2 tests) 1372ms
+   ✓ map-size settlement limits > has the requested caps, 50 distinct names and still starts with one capital  820ms
+   ✓ map-size settlement limits > counts pending reservations and permits progress beyond the old five-city cap  548ms
+ ✓ tests/saveGame.test.ts (4 tests) 6805ms
+   ✓ versioned simulation saves > resumes moving vehicles, parties, cooldowns, clocks, reservations and identifiers exactly  1603ms
+   ✓ bounded new-game world sizes > generates all selected sizes deterministically with viable observed starter industries  3707ms
+   ✓ bounded new-game world sizes > serializes and restores a huge world without changing map or generation seed  1427ms
+ ✓ tests/regionalGeography.test.ts (13 tests) 78523ms
+   ✓ regional-v1 geography (new game only) > validates 20 inland and 20 coastal seeds on Small  3241ms
+   ✓ regional-v1 geography (new game only) > validates 20 inland and 20 coastal seeds on Medium  5521ms
+   ✓ regional-v1 geography (new game only) > validates 20 inland and 20 coastal seeds on Large  12032ms
+   ✓ regional-v1 geography (new game only) > validates 20 inland and 20 coastal seeds on Huge  25844ms
+   ✓ regional-v1 geography (new game only) > replays seeded worlds, changes geography between seeds and round-trips stored old/new maps  436ms
+   ✓ regional-v1 geography (new game only) > can physically found an observed settlement when the existing economy gates are satisfied  307ms
+   ✓ regional-v1 geography (new game only) > makes an actual first delivery with starting money, no bridge, no knowledge cheats  1874ms
+   ✓ regional-v2 continental sea geography > generates 2 distinct continents with sea passages on Small  336ms
+   ✓ regional-v2 continental sea geography > generates 3 distinct continents with sea passages on Medium  1453ms
+   ✓ regional-v2 continental sea geography > generates 4 distinct continents with sea passages on Large  6495ms
+   ✓ regional-v2 continental sea geography > generates 5 distinct continents with sea passages on Huge  20581ms
+   ✓ regional-v2 continental sea geography > replays a continental seed, ignores the old optional coast flag and preserves saved world data  335ms
+⎯⎯⎯⎯⎯⎯ Unhandled Errors ⎯⎯⎯⎯⎯⎯
+
+Vitest caught 1 unhandled error during the test run.
+This might cause false positive tests. Resolve unhandled errors to make sure your tests are not affected.
+
+⎯⎯⎯⎯⎯⎯ Unhandled Error ⎯⎯⎯⎯⎯⎯⎯
+Error: [vitest-worker]: Timeout calling "onTaskUpdate"
+ ❯ Object.onTimeoutError ../../node_modules/vitest/dist/chunks/rpc.-pEldfrD.js:53:10
+ ❯ Timeout._onTimeout ../../node_modules/vitest/dist/chunks/index.B521nVV-.js:59:62
+ ❯ listOnTimeout node:internal/timers:685:17
+ ❯ processTimers node:internal/timers:618:7
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯
+
+
+ Test Files  27 passed (27)
+      Tests  202 passed (202)
+     Errors  1 error
+   Start at  00:16:47
+   Duration  80.47s (transform 4.08s, setup 0ms, collect 16.68s, tests 113.71s, environment 7ms, prepare 4.73s)
+
+npm error Lifecycle script `test` failed with error:
+npm error code 1
+npm error path /workspace/scratch/a7441b7b6481/civtransport/packages/sim
+npm error workspace @civtransport/sim@0.1.0
+npm error location /workspace/scratch/a7441b7b6481/civtransport/packages/sim
+npm error command failed
+npm error command sh -c vitest run
+VERIFY_EXIT=1

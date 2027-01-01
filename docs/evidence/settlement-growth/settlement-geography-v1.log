@@ -1,0 +1,44 @@
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> @civtransport/sim@0.1.0 test
+> vitest run tests/regionalGeography.test.ts -t regional-v1
+
+
+ RUN  v3.2.7 /workspace/scratch/a7441b7b6481/civtransport/packages/sim
+
+ ✓ tests/regionalGeography.test.ts (13 tests | 6 skipped) 62053ms
+   ✓ regional-v1 geography (new game only) > validates 20 inland and 20 coastal seeds on Small  1198ms
+   ✓ regional-v1 geography (new game only) > validates 20 inland and 20 coastal seeds on Medium  3937ms
+   ✓ regional-v1 geography (new game only) > validates 20 inland and 20 coastal seeds on Large  18999ms
+   ✓ regional-v1 geography (new game only) > validates 20 inland and 20 coastal seeds on Huge  31542ms
+   ✓ regional-v1 geography (new game only) > replays seeded worlds, changes geography between seeds and round-trips stored old/new maps  948ms
+   ✓ regional-v1 geography (new game only) > can physically found an observed settlement when the existing economy gates are satisfied  1099ms
+   ✓ regional-v1 geography (new game only) > makes an actual first delivery with starting money, no bridge, no knowledge cheats  4327ms
+⎯⎯⎯⎯⎯⎯ Unhandled Errors ⎯⎯⎯⎯⎯⎯
+
+Vitest caught 1 unhandled error during the test run.
+This might cause false positive tests. Resolve unhandled errors to make sure your tests are not affected.
+
+⎯⎯⎯⎯⎯⎯ Unhandled Error ⎯⎯⎯⎯⎯⎯⎯
+Error: [vitest-worker]: Timeout calling "onTaskUpdate"
+ ❯ Object.onTimeoutError ../../node_modules/vitest/dist/chunks/rpc.-pEldfrD.js:53:10
+ ❯ Timeout._onTimeout ../../node_modules/vitest/dist/chunks/index.B521nVV-.js:59:62
+ ❯ listOnTimeout node:internal/timers:685:17
+ ❯ processTimers node:internal/timers:618:7
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯
+
+
+ Test Files  1 passed (1)
+      Tests  7 passed | 6 skipped (13)
+     Errors  1 error
+   Start at  16:36:21
+   Duration  64.89s (transform 1.15s, setup 0ms, collect 1.40s, tests 62.05s, environment 0ms, prepare 321ms)
+
+npm error Lifecycle script `test` failed with error:
+npm error code 1
+npm error path /workspace/scratch/a7441b7b6481/civtransport/packages/sim
+npm error workspace @civtransport/sim@0.1.0
+npm error location /workspace/scratch/a7441b7b6481/civtransport/packages/sim
+npm error command failed
+npm error command sh -c vitest run tests/regionalGeography.test.ts -t regional-v1
