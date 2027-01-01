@@ -1,0 +1,16 @@
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> @civtransport/sim@0.1.0 test
+> vitest run tests/regionalGeography.test.ts -t regional-v1 geography.*Huge
+
+
+ RUN  v3.2.7 /workspace/scratch/a7441b7b6481/civtransport/packages/sim
+
+ ✓ tests/regionalGeography.test.ts (13 tests | 12 skipped) 46251ms
+   ✓ regional-v1 geography (new game only) > validates 20 inland and 20 coastal seeds on Huge  46246ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed | 12 skipped (13)
+   Start at  16:38:13
+   Duration  49.96s (transform 1.45s, setup 0ms, collect 1.78s, tests 46.25s, environment 8ms, prepare 311ms)
+
