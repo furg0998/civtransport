@@ -55,7 +55,7 @@ describe('08c physical settlements',()=>{
     until(s,()=>s.state.cities.length===2,40);
     const child=s.state.cities[1];expect(child.population).toBe(10);expect(child.foodDemand).toBe(10*C.FOOD_PER_POP);
     expect(s.getTile(child.center)!.productionRate.mail).toBe(10*C.MAIL_PER_POP);expect(nearFreshwater(s.state.tiles,child.center)).toBe(true);
-    expect(s.state.settlementReservations).toEqual({});expect(s.state.populationLedger.settlementCharges).toBe(C.SETTLING_WEALTH_COST);
+    expect(s.state.settlementReservations).toEqual({});expect(s.state.populationLedger.settlementCharges).toBe(g.settlementWealthCost);
     expect(s.state.populationLedger.settlementRefunds).toBe(0);reconcile(s);expect(c.population).toBeLessThan(60);
   });
   it('occupied target cancels and refunds once only after physical return',()=>{
@@ -65,7 +65,7 @@ describe('08c physical settlements',()=>{
     expect(s.state.settlementReservations).toEqual({});expect(g.status).toBe('returning');
     expect(s.state.populationLedger.settlementRefunds).toBe(0);
     until(s,()=>s.state.expeditionEvents.some(e=>e.action==='return'&&e.id===g.id),40);
-    expect(s.state.cities).toHaveLength(1);expect(s.state.populationLedger.settlementRefunds).toBe(C.SETTLING_WEALTH_COST);
+    expect(s.state.cities).toHaveLength(1);expect(s.state.populationLedger.settlementRefunds).toBe(g.settlementWealthCost);
     expect(s.state.expeditionEvents.filter(e=>e.action==='cancel'&&e.id===g.id)).toHaveLength(1);reconcile(s);
   });
   it('rejects inaccessible freshwater and insufficient wealth or residents',()=>{

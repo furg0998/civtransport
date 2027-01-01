@@ -1,0 +1,20 @@
+{
+  "desktop": {
+    "national_summary": true,
+    "next_requirement": true,
+    "errors": [],
+    "atlas_blocked": false
+  },
+  "mobile": {
+    "national_summary": true,
+    "next_requirement": true,
+    "errors": [],
+    "atlas_blocked": false
+  },
+  "fallback": {
+    "national_summary": true,
+    "next_requirement": true,
+    "errors": [],
+    "atlas_blocked": true
+  }
+}

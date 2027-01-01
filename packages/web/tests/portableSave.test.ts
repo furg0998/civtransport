@@ -3,7 +3,8 @@ import {readFileSync} from 'node:fs';
 import {gunzipSync,gzipSync} from 'node:zlib';
 import {IDBFactory} from 'fake-indexeddb';
 import {decodeSavePayload,encodeSavePayload} from '../src/ui/saveCodec.js';
-import {restoreSavedGame,type SavedGame} from '../src/ui/gameSave.js';
+import {GameSimulation} from '@civtransport/sim';
+import {createSavedGame,restoreSavedGame,type SavedGame} from '../src/ui/gameSave.js';
 import {NamedGameStore} from '../src/ui/namedGameStore.js';
 import {makePortableFile,readPortableFile,portableFilename,recoveryFile,PORTABLE_MAGIC} from '../src/ui/portableSave.js';
 const fixture=(name:string)=>decodeSavePayload(gunzipSync(readFileSync(new URL('./fixtures/save-v1/'+name+'.json.gz',import.meta.url))).toString()) as SavedGame;
@@ -19,6 +20,21 @@ describe('portable saves',()=>{
       for(const dt of [.012,.17,1,12]){a.sim.step(dt);b.sim.step(dt);expect(b.sim.snapshot()).toStrictEqual(a.sim.snapshot());}
     }
   },30000);
+  it('preserves the actual escalated settler charge and quota through a portable round trip',async()=>{
+    const sim=new GameSimulation(42,15,{discovery:'all'}),c=sim.state.cities[0];
+    c.population=75;c.housingCapacity=100;c.wealth=300;c.foodDeliveredThisMonth=30;c.foodResilienceMonths=6;c.settlerProgress=100;
+    sim.step(12);
+    const g=sim.state.expeditions.find(e=>e.kind==='settler')!;
+    expect(g.settlementWealthCost).toBe(100);
+    const game=createSavedGame(sim,fixture('section10').view);
+    const {blob}=await makePortableFile('Expansion',game,true);
+    const imported=await readPortableFile(blob),restored=restoreSavedGame(imported.game).sim;
+    expect(restored.snapshot()).toStrictEqual(sim.snapshot());
+    expect(restored.settlementStatus()).toEqual(sim.settlementStatus());
+    for(const dt of [.1,5,12,24]){sim.step(dt);restored.step(dt);expect(restored.snapshot()).toStrictEqual(sim.snapshot());}
+    const bad=structuredClone(game);bad.simulation.state.expeditions.find(e=>e.kind==='settler')!.settlementWealthCost=-1;
+    await expect(readPortableFile(file(bad))).rejects.toThrow(/expedition|incompatible/i);
+  });
   it('imports identical names as independent new slots',async()=>{
     const f=new IDBFactory() as unknown as globalThis.IDBFactory,store=new NamedGameStore(f);
     const data=await readPortableFile(file(fixture('section10'),{id:'not-trusted'}));
