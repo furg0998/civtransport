@@ -359,6 +359,8 @@ export interface Expedition {
   kind:'adventurer'|'settler';
   homeId:string;
   playerOwned?:boolean;
+  /** Actual refundable treasury charge. Absent on older settlers (65). */
+  settlementWealthCost?:number;
   people:number;
   pos:HexCoord;
   nextPos?:HexCoord;

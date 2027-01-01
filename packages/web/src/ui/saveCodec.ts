@@ -199,7 +199,8 @@ function validateReferences(snapshot: SimulationSnapshot) {
     own(VEHICLE_DEFS,v.kind) && coord(v.pos) && operating(v.operating), 'retired carrier');
   for (const e of s.expeditions) require(sequence(e.id,'exp-',r.nextExpeditionId) && city(e.homeId) &&
     coord(e.pos) && optionalCoord(e.nextPos) && optionalCoord(e.target) && coords(e.path) && unit(e.progress) &&
-    ['adventurer','settler'].includes(e.kind) && ['outbound','returning','stranded'].includes(e.status), 'expedition');
+    ['adventurer','settler'].includes(e.kind) && ['outbound','returning','stranded'].includes(e.status) &&
+    (e.settlementWealthCost===undefined||e.kind==='settler'&&Number.isSafeInteger(e.settlementWealthCost)&&e.settlementWealthCost>=0), 'expedition');
   for (const [key,id] of Object.entries(s.settlementReservations)) require(keys.has(key) && expeditionIds.has(id) &&
     s.expeditions.some(e => e.id === id && e.kind === 'settler' && e.target && hexKey(e.target) === key), 'settlement reservation');
   for (const [key,stock] of Object.entries(s.stationCargoLots)) {
