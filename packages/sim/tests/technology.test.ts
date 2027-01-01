@@ -1,5 +1,5 @@
 import {describe,it,expect} from 'vitest';
-import {GameSimulation,SIM_CONFIG,TECH_REGISTRY,TECH_BRANCHES,validateTechRegistry,ageProgress,researchAge,lifetimeCargoDelivered,unmetTechPrerequisites,getTechDef,type TechDefinition} from '../src/index.js';
+import {GameSimulation,SIM_CONFIG,TECH_REGISTRY,TECH_BRANCHES,validateTechRegistry,ageProgress,researchAge,lifetimeCargoDelivered,unmetTechPrerequisites,eligibleNationalResearch,getTechDef,type TechDefinition} from '../src/index.js';
 
 describe('technology registry and national ownership',()=>{
   it('validates a single registry with three branches per track, non-vacuous core and disabled future nodes',()=>{
@@ -108,5 +108,71 @@ describe('10.03 cumulative research investment',()=>{
     const s=new GameSimulation(42);s.state.civTechsUnlocked=['granaries','masonry'];
     expect(researchAge(s.state,'civ')).toBe(1);
     expect(researchAge(s.state,'player')).toBe(1);
+  });
+  it('advances company age through all three Early Settlement branch pairs, keeps incomplete third branch researchable, and blocks Classical even after Ancient branch pairs',()=>{
+    const p1Transport=['pack_saddles','cargo_baskets','animal_husbandry'] as const;
+    const p1Infra=['timber_bridges'] as const;
+    const p1Ent=['surveying','warehousing'] as const;
+    for(const [a,b,rem] of [[p1Transport,p1Infra,p1Ent],[p1Transport,p1Ent,p1Infra],[p1Infra,p1Ent,p1Transport]] as const){
+      const s=new GameSimulation(42);
+      s.state.playerMoney=5000;s.state.metrics.totalUnitsDelivered.food=500;
+      s.state.playerTechsUnlocked=[...a,...b];
+      expect(researchAge(s.state,'player')).toBe(2);
+      expect(s.previewPlayerResearch(rem[0]).ok).toBe(true);
+    }
+    // Partial progress across all three branches (no 2 complete) stays in Age 1.
+    const partial=new GameSimulation(42);
+    partial.state.playerTechsUnlocked=['pack_saddles','surveying'];
+    expect(researchAge(partial.state,'player')).toBe(1);
+
+    // All 3 Ancient core branch pairs for both tracks satisfy Age 2 completion, while Classical (Age 3) stays planned and rejected.
+    const p2Pairs=[
+      ['handcarts','reinforced_axles','cobblestone_roads','structural_carpentry'],
+      ['handcarts','reinforced_axles','waystation_network','industrial_enterprise'],
+      ['cobblestone_roads','structural_carpentry','waystation_network','industrial_enterprise'],
+    ] as const;
+    for(const pair of p2Pairs){
+      const s=new GameSimulation(42);
+      s.state.playerMoney=10000;s.state.metrics.totalUnitsDelivered.food=1000;
+      s.state.playerTechsUnlocked=[...p1Transport,...p1Infra,...pair];
+      expect(ageProgress(s.state,'player',2).complete).toBeGreaterThanOrEqual(2);
+      expect(s.researchPlayerTech('improved_hulls').ok).toBe(false);
+      expect(s.researchPlayerTech('arch_construction').ok).toBe(false);
+    }
+    const c2Pairs=[
+      ['irrigation','mineral_extraction','timber_processing','stone_cutting','metallurgy','metalworking'],
+      ['irrigation','mineral_extraction','urban_planning','permanent_housing','public_works'],
+      ['timber_processing','stone_cutting','metallurgy','metalworking','urban_planning','permanent_housing','public_works'],
+    ] as const;
+    for(const pair of c2Pairs){
+      const s=new GameSimulation(42);
+      s.state.civTechsUnlocked=['granaries','forestry','masonry','writing',...pair];
+      expect(ageProgress(s.state,'civ',2).complete).toBeGreaterThanOrEqual(2);
+      expect(eligibleNationalResearch(s.state).every(t=>t.age<=2)).toBe(true);
+    }
+  });
+  it('migrates legacy v1 snapshots without Section 10 fields and preserves state across live research',()=>{
+    const base=new GameSimulation(42,15,{mode:'peaceful'});
+    base.state.metrics.totalUnitsDelivered.food=40;
+    base.state.civTechsUnlocked=['granaries'];
+    base.state.civActiveResearch='forestry';
+    base.state.playerTechsUnlocked=['pack_saddles'];
+    const raw=JSON.parse(JSON.stringify(base.snapshot()));
+    delete raw.state.metrics.totalResearchSpent;
+    for(const key of ['planks','blocks','copper_ore','tools','luxury_goods']){
+      delete raw.state.metrics.totalUnitsDelivered[key];
+      for(const tile of raw.state.tiles)delete tile.stockpile[key];
+    }
+    const restored=GameSimulation.fromSnapshot(raw);
+    expect(restored.hasCivTech('granaries')).toBe(true);
+    expect(restored.hasPlayerTech('pack_saddles')).toBe(true);
+    expect(restored.state.metrics.totalResearchSpent).toBe(0);
+    expect(restored.state.metrics.totalUnitsDelivered.planks).toBe(0);
+    expect(lifetimeCargoDelivered(restored.state)).toBe(40);
+    const cashBefore=restored.state.playerMoney;
+    expect(restored.researchPlayerTech('timber_bridges').ok).toBe(true);
+    expect(restored.state.playerMoney).toBe(cashBefore-140);
+    expect(restored.state.metrics.totalResearchSpent).toBe(140);
+    expect(lifetimeCargoDelivered(restored.state)).toBe(40);
   });
 });

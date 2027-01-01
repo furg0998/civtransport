@@ -23,6 +23,10 @@ Only the simulation owns gameplay and migration. Do not regenerate a world, repl
 5. Add a deterministic fixture with the new field mid-action, missing from a real old fixture, present with valid values, and corrupt or unsupported values. Assert strict snapshot and view equivalence after `createSavedGame` / `restoreSavedGame`, then compare several identical fixed simulation steps, including money, cargo and IDs. Test lossless JSON and gzip portable round-trip, migration, corrupt validation and restore from an earlier backup.
 6. Run focused tests, `npm run test:regression`, `npm run verify`, and actual browser flows with native IndexedDB. Use `scripts/browser-save-smoke.py` with local Vite/Chromium. Record fixture commit source and sizes, exact commands/results, limitations and screenshots. Measure a representative mature Huge world over at least 10 seconds versus identical baseline; do not make an FPS claim from unit tests.
 
+## Legacy research accounting
+
+A pre-Section-10 v1 snapshot can omit `metrics.totalResearchSpent`. The simulation defaults it to zero on restore, and the Section 11 validator permits that absent field so automatic legacy-slot migration and portable imports can reach the simulation loader. A present invalid counter is still rejected at the browser save boundary. Existing finite nonnegative spending, player cash, cargo counters and unlocked technologies remain unchanged.
+
 ## Settlement pacing compatibility
 
 The 2027-01-01 pacing update derives the rolling twelve-month national settlement quota from chronological existing expedition `found` events, not a save-time reset or a new version. The only new authoritative snapshot field is optional `Expedition.settlementWealthCost`. Newly dispatched settler parties record their exact escalating charge; old parties without the field already paid 65 and recover 65 on physical return. History and costs are validated before restore; existing settlements, routes, reservations and residents are never replayed, repriced or removed. The derived history cache is not persisted. Older saves with over-quota pending settlers wait at valid targets.

@@ -1,0 +1,23 @@
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> @civtransport/sim@0.1.0 test
+> vitest run tests/technology.test.ts tests/settlementPolicy.test.ts tests/saveGame.test.ts
+
+
+ RUN  v3.2.7 /workspace/scratch/a7441b7b6481/civtransport/packages/sim
+
+ ✓ tests/technology.test.ts (9 tests) 876ms
+ ✓ tests/settlementPolicy.test.ts (6 tests) 2522ms
+   ✓ national expansion pacing > scales population/wealth by already established and reserved towns, leaves a treasury floor, and caps late escalation  411ms
+   ✓ national expansion pacing > reserves at most two national slots, charges the second tier, and allows no third physical founding inside a rolling year  306ms
+   ✓ national expansion pacing > refunds the precise charge for cancellation, including historical absent-charge parties  360ms
+   ✓ national expansion pacing > preserves the derived quota and refundable charge after a full-size save/restore  1059ms
+ ✓ tests/saveGame.test.ts (4 tests) 7161ms
+   ✓ versioned simulation saves > resumes moving vehicles, parties, cooldowns, clocks, reservations and identifiers exactly  1033ms
+   ✓ bounded new-game world sizes > generates all selected sizes deterministically with viable observed starter industries  3935ms
+   ✓ bounded new-game world sizes > serializes and restores a huge world without changing map or generation seed  2145ms
+
+ Test Files  3 passed (3)
+      Tests  19 passed (19)
+   Start at  17:11:50
+   Duration  9.71s (transform 1.47s, setup 0ms, collect 4.36s, tests 10.56s, environment 1ms, prepare 792ms)

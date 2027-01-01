@@ -1,0 +1,146 @@
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> civtransport@0.1.0 verify
+> npm run typecheck && npm test && npm run build
+
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> civtransport@0.1.0 typecheck
+> npm run typecheck --workspace=@civtransport/sim && npm run typecheck --workspace=@civtransport/web
+
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> @civtransport/sim@0.1.0 typecheck
+> tsc -p tsconfig.json --noEmit
+
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> @civtransport/web@0.1.0 typecheck
+> tsc -p tsconfig.json --noEmit
+
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> civtransport@0.1.0 test
+> npm run test --workspace=@civtransport/sim && npm run test --workspace=@civtransport/web
+
+npm warn Unknown env config "http-proxy". This will stop working in the next major version of npm. See `npm help npmrc` for supported config options.
+
+> @civtransport/sim@0.1.0 test
+> vitest run
+
+
+ RUN  v3.2.7 /workspace/scratch/a7441b7b6481/civtransport/packages/sim
+
+ ✓ tests/independentOrders.test.ts (22 tests) 870ms
+ ✓ tests/technology.test.ts (9 tests) 1831ms
+   ✓ technology registry and national ownership > validates a single registry with three branches per track, non-vacuous core and disabled future nodes  423ms
+   ✓ 10.03 cumulative research investment > requires cash and cumulative accepted units and never spends life experience  338ms
+ ✓ tests/expeditions.test.ts (9 tests) 1790ms
+   ✓ 08b autonomous adventurers > dispatches once, conserves population, observes only physically reached tiles and reserves home cost  366ms
+   ✓ 08d protects all three bridge-free starter trails across 20 hydrology seeds, preserving freshwater, lakes and branches  673ms
+ ✓ tests/civilisation.test.ts (14 tests) 2389ms
+   ✓ 05 established civilisation rules > banks two months per twelve positive-surplus months, capped; equality is not surplus  468ms
+   ✓ 05 established civilisation rules > independent development is deterministic, and does not debit or require the player  1035ms
+   ✓ 05 established civilisation rules > ordinary transport spending cannot select or instantly complete a city project; cargo assists an existing AI house  304ms
+ ✓ tests/discovery.test.ts (8 tests) 440ms
+ ✓ tests/endurance.test.ts (6 tests) 469ms
+ ✓ tests/scenarios.test.ts (8 tests) 4259ms
+   ✓ Branch 2: Simulation Variables, Economy & Tech Tree Scenarios > Scenario A: Civilisation develops independently without any player input  780ms
+   ✓ Branch 2: Simulation Variables, Economy & Tech Tree Scenarios > Scenario B: Player delivering Food, Wood & Stone accelerates city growth, triggers new settlements, and turns a healthy profit  1912ms
+   ✓ Branch 2: Simulation Variables, Economy & Tech Tree Scenarios > Scenario C: neutral-weight legacy comparison (Runner, Donkey, Horse, Horse & Cart) pays back profitably  838ms
+ ✓ tests/roadRoute.test.ts (8 tests) 648ms
+ ✓ tests/terrainAccess.test.ts (5 tests) 3085ms
+   ✓ terrain access is a simulation rule, not an artwork hint > allows every entry and exit while retaining the six stable art variants  857ms
+   ✓ terrain access is a simulation rule, not an artwork hint > retains possible routes to starter industries across sampled seeds and all fixed resources on seed 42  2122ms
+stdout | tests/ancientProgression.test.ts > reaches Ancient in a fresh regional game using real food deliveries and cash, not debug unlocks
+fresh-seed-42 {"month":7,"cargo":40,"cash":9,"company":["timber_bridges","surveying","warehousing"],"nation":[]}
+
+ ✓ tests/conflict.test.ts (13 tests) 9035ms
+   ✓ 09a optional camps > leaves peaceful worlds and legacy saves unchanged  4385ms
+   ✓ 09a optional camps > seeds deterministic reachable camps after grace, persists independently of title  1069ms
+   ✓ 09d autonomous infantry > musters once after report; three trained defenders defeat a two-unit wave with a possible casualty  1155ms
+   ✓ 09 owner playtest follow-up > alerts on camp exploration before any scout leaves, sends a funded defender, clears the camp and returns  1278ms
+   ✓ 09 owner playtest follow-up > cash recruits consume cash and residents once, train without freight, survive save/load, and reconcile with the cash ledger  375ms
+ ✓ tests/ancientProgression.test.ts (4 tests) 1770ms
+   ✓ Ancient civil and maritime improvements > adds permanent housing capacity once after a timed in-place project  330ms
+   ✓ Ancient civil and maritime improvements > separates sea and freshwater routes, upgrades dock storage and moves mixed cargo across sea  391ms
+   ✓ reaches Ancient in a fresh regional game using real food deliveries and cash, not debug unlocks  886ms
+ ✓ tests/waterways.test.ts (22 tests) 9177ms
+   ✓ 07a hydrography > preserves placements and validates 20 seeded inland/coastal graphs  3373ms
+   ✓ 07g loading and economics > preserves new-map freshwater city eligibility over 120 months  1760ms
+   ✓ founds actual eligible settlements when growth preconditions are met  3543ms
+ ✓ tests/cargoLots.test.ts (4 tests) 324ms
+ ✓ tests/profitability.test.ts (6 tests) 430ms
+ ✓ tests/fleetManagement.test.ts (8 tests) 1154ms
+   ✓ transporter pause/resume and sale > parks and resumes runner with original cargo and route while still assessing upkeep  422ms
+ ✓ tests/cargoCatalog.test.ts (10 tests) 1407ms
+   ✓ cargo registration contract > initializes independent complete records and valid weight/payment/UI properties for every registered cargo  507ms
+   ✓ cargo registration contract > produces, stages and pays for ordinary freight food without special engine branches  353ms
+ ✓ tests/payments.test.ts (4 tests) 821ms
+   ✓ 06c shared payment curves > real relay uses original distance and age, station bonus once, same city benefits  523ms
+ ✓ tests/settlementPolicy.test.ts (6 tests) 8715ms
+   ✓ national expansion pacing > scales population/wealth by already established and reserved towns, leaves a treasury floor, and caps late escalation  944ms
+   ✓ national expansion pacing > reserves at most two national slots, charges the second tier, and allows no third physical founding inside a rolling year  1059ms
+   ✓ national expansion pacing > grandfathers old travelling parties but waits at the valid site until the founding quota opens  549ms
+   ✓ national expansion pacing > refunds the precise charge for cancellation, including historical absent-charge parties  1797ms
+   ✓ national expansion pacing > prevents inland leapfrogging while permitting nearby frontier and the first capital  920ms
+   ✓ national expansion pacing > preserves the derived quota and refundable charge after a full-size save/restore  3425ms
+ ✓ tests/cloneVehicle.test.ts (7 tests) 843ms
+   ✓ clone independent road transporter > buys a fresh runner at its origin and copies repeat/cargo/loading orders independently  352ms
+ ✓ tests/capacity.test.ts (4 tests) 129ms
+ ✓ tests/operatingCosts.test.ts (3 tests) 271ms
+ ✓ tests/enterprise.test.ts (4 tests) 1064ms
+   ✓ survey moves from a chosen city to a known frontier without charging residents  644ms
+ ✓ tests/industry.test.ts (3 tests) 450ms
+   ✓ 10.04 processing > produces only from real input, exactly consumes recipe and preserves bounded output  341ms
+ ✓ tests/materialProducers.test.ts (3 tests) 892ms
+   ✓ autonomous material producers in regional games > builds quarry on hills, pays with city wealth, survives save/load and produces stone  494ms
+ ✓ tests/evidenceFixture.test.ts (1 test) 229ms
+ ✓ tests/cityLimit.test.ts (2 tests) 2671ms
+   ✓ map-size settlement limits > has the requested caps, 50 distinct names and still starts with one capital  1669ms
+   ✓ map-size settlement limits > counts pending reservations and permits progress beyond the old five-city cap  959ms
+ ✓ tests/saveGame.test.ts (4 tests) 13477ms
+   ✓ versioned simulation saves > resumes moving vehicles, parties, cooldowns, clocks, reservations and identifiers exactly  2502ms
+   ✓ bounded new-game world sizes > generates all selected sizes deterministically with viable observed starter industries  8170ms
+   ✓ bounded new-game world sizes > serializes and restores a huge world without changing map or generation seed  2655ms
+ ✓ tests/regionalGeography.test.ts (13 tests) 137374ms
+   ✓ regional-v1 geography (new game only) > validates 20 inland and 20 coastal seeds on Small  2117ms
+   ✓ regional-v1 geography (new game only) > validates 20 inland and 20 coastal seeds on Medium  12086ms
+   ✓ regional-v1 geography (new game only) > validates 20 inland and 20 coastal seeds on Large  23726ms
+   ✓ regional-v1 geography (new game only) > validates 20 inland and 20 coastal seeds on Huge  37445ms
+   ✓ regional-v1 geography (new game only) > replays seeded worlds, changes geography between seeds and round-trips stored old/new maps  1727ms
+   ✓ regional-v1 geography (new game only) > can physically found an observed settlement when the existing economy gates are satisfied  878ms
+   ✓ regional-v1 geography (new game only) > makes an actual first delivery with starting money, no bridge, no knowledge cheats  4642ms
+   ✓ regional-v2 continental sea geography > generates 2 distinct continents with sea passages on Small  826ms
+   ✓ regional-v2 continental sea geography > generates 3 distinct continents with sea passages on Medium  3027ms
+   ✓ regional-v2 continental sea geography > generates 4 distinct continents with sea passages on Large  19414ms
+   ✓ regional-v2 continental sea geography > generates 5 distinct continents with sea passages on Huge  30201ms
+   ✓ regional-v2 continental sea geography > replays a continental seed, ignores the old optional coast flag and preserves saved world data  1186ms
+⎯⎯⎯⎯⎯⎯ Unhandled Errors ⎯⎯⎯⎯⎯⎯
+
+Vitest caught 1 unhandled error during the test run.
+This might cause false positive tests. Resolve unhandled errors to make sure your tests are not affected.
+
+⎯⎯⎯⎯⎯⎯ Unhandled Error ⎯⎯⎯⎯⎯⎯⎯
+Error: [vitest-worker]: Timeout calling "onTaskUpdate"
+ ❯ Object.onTimeoutError ../../node_modules/vitest/dist/chunks/rpc.-pEldfrD.js:53:10
+ ❯ Timeout._onTimeout ../../node_modules/vitest/dist/chunks/index.B521nVV-.js:59:62
+ ❯ listOnTimeout node:internal/timers:685:17
+ ❯ processTimers node:internal/timers:618:7
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯
+
+
+ Test Files  28 passed (28)
+      Tests  210 passed (210)
+     Errors  1 error
+   Start at  17:12:43
+   Duration  139.78s (transform 4.41s, setup 0ms, collect 27.46s, tests 206.01s, environment 12ms, prepare 9.13s)
+
+npm error Lifecycle script `test` failed with error:
+npm error code 1
+npm error path /workspace/scratch/a7441b7b6481/civtransport/packages/sim
+npm error workspace @civtransport/sim@0.1.0
+npm error location /workspace/scratch/a7441b7b6481/civtransport/packages/sim
+npm error command failed
+npm error command sh -c vitest run

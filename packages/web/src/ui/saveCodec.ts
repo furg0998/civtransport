@@ -113,7 +113,10 @@ function validateReferences(snapshot: SimulationSnapshot) {
   require(record(s.metrics) && cargoCounts(s.metrics.totalUnitsDelivered) &&
     [s.metrics.totalDeliveries,s.metrics.totalRevenue,s.metrics.totalInfrastructureSpent,s.metrics.totalVehicleSpent,
       s.metrics.totalVehicleSales,s.metrics.totalUpkeepSpent,s.metrics.totalOperatingAssessed,s.metrics.totalOperatingPaid,
-      s.metrics.totalOperatingUnpaid,s.metrics.totalResearchSpent].every(nonnegative), 'economy metrics');
+      s.metrics.totalOperatingUnpaid].every(nonnegative) &&
+    // Pre-Section-10 v1 saves can lack this counter. The simulation owns the
+    // zero default; explicitly malformed present values still fail validation.
+    (s.metrics.totalResearchSpent === undefined || nonnegative(s.metrics.totalResearchSpent)), 'economy metrics');
   require(record(s.populationLedger) && [s.populationLedger.initial,s.populationLedger.births,s.populationLedger.deaths,
     s.populationLedger.settlementCharges,s.populationLedger.settlementRefunds,s.populationLedger.legacyCreated].every(nonnegative),'population ledger');
   const operating = (value: unknown) => record(value) && nonnegative(value.physicalHexes) && nonnegative(value.seconds) &&
